@@ -1,5 +1,10 @@
 package com.novavpn.app.ui.components
 
+import android.graphics.AnimatedImageDrawable
+import android.graphics.ImageDecoder
+import android.os.Build
+import android.widget.ImageView
+import androidx.annotation.RequiresApi
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -16,6 +21,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.novavpn.app.R
 import com.novavpn.app.ui.theme.Nova
 import kotlin.math.PI
 import kotlin.math.cos
@@ -23,15 +30,40 @@ import kotlin.math.floor
 import kotlin.math.sin
 
 /**
- * The glowing lime sphere. Plain Canvas drawing (no shaders), so it is light and works on every API level.
+ * The glowing lime sphere with smoke inside.
  *
- *  - outer ~15% of the radius: bright glowing edge (from the base gradient)
- *  - inside: soft smoke. Streams of puffs travel along smooth curved flow lines, spreading and fading as they go
- *
- * [speed] > 1 makes the smoke move faster (used while connecting).
+ * Android 9+ plays a pre-rendered seamless loop (res/raw/orb_smoke.webp, made by tools/generate_orb_smoke.py):
+ * real smoke, but almost no work for the phone. Older versions draw a simpler version with Canvas ([CanvasOrb]).
+ * [speed] > 1 makes the Canvas version faster; the clip always plays at its own pace.
  */
 @Composable
 fun OrbView(modifier: Modifier = Modifier, speed: Float = 1f) {
+    if (Build.VERSION.SDK_INT >= 28) ClipOrb(modifier) else CanvasOrb(modifier, speed)
+}
+
+@RequiresApi(28)
+@Composable
+private fun ClipOrb(modifier: Modifier) {
+    AndroidView(
+        modifier = modifier,
+        factory = { context ->
+            ImageView(context).apply {
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                val drawable = ImageDecoder.decodeDrawable(ImageDecoder.createSource(context.resources, R.raw.orb_smoke))
+                setImageDrawable(drawable)
+                (drawable as? AnimatedImageDrawable)?.apply {
+                    repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
+                    start()
+                }
+            }
+        },
+        onRelease = { view -> (view.drawable as? AnimatedImageDrawable)?.stop() },
+    )
+}
+
+/** Fallback for Android 8: soft smoke puffs drawn with Canvas. */
+@Composable
+private fun CanvasOrb(modifier: Modifier, speed: Float) {
     val infinite = rememberInfiniteTransition(label = "orb")
     val t by infinite.animateFloat(
         initialValue = 0f,
