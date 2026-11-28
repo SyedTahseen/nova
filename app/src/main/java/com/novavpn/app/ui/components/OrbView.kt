@@ -14,6 +14,8 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.lerp
 import com.novavpn.app.ui.theme.Nova
@@ -23,11 +25,13 @@ import kotlin.math.floor
 import kotlin.math.sin
 
 /**
- * The glowing lime sphere with soft smoke inside. Drawn with plain Canvas (no shaders), so it is light and works
- * on every API level. [speed] > 1 makes the smoke move faster (used while connecting).
+ * The glowing lime sphere. Plain Canvas drawing (no shaders), so it is light and works on every API level.
  *
- * The smoke is a handful of streams. Each stream keeps releasing soft puffs from one spot low in the sphere;
- * every puff rises, sways, spreads out and fades away, like smoke from a cigarette.
+ *  - outer ~15% of the radius: bright glowing edge (from the base gradient)
+ *  - inside: soft translucent smoke rays that fade in, drift and fade out; they sweep around the middle, so the
+ *    centre is left slightly clear without any dark disc
+ *
+ * [speed] > 1 makes the smoke move faster (used while connecting).
  */
 @Composable
 fun OrbView(modifier: Modifier = Modifier, speed: Float = 1f) {
@@ -47,8 +51,8 @@ fun OrbView(modifier: Modifier = Modifier, speed: Float = 1f) {
         // Outer glow
         drawCircle(
             brush = Brush.radialGradient(
-                0f to Nova.Lime.copy(alpha = 0.34f),
-                0.55f to Nova.Lime.copy(alpha = 0.11f),
+                0f to Nova.Lime.copy(alpha = 0.42f),
+                0.55f to Nova.Lime.copy(alpha = 0.14f),
                 1f to Color.Transparent,
                 center = c,
                 radius = r * 1.5f,
@@ -57,13 +61,13 @@ fun OrbView(modifier: Modifier = Modifier, speed: Float = 1f) {
             center = c,
         )
 
-        // Body (dark in the middle, only a mild lift at the edge)
+        // Body: dark olive inside, bright glowing band over the outer ~15%
         drawCircle(
             brush = Brush.radialGradient(
                 0f to Nova.OrbDeep,
-                0.58f to Nova.OrbMid,
-                0.88f to lerp(Nova.OrbMid, Nova.OrbBright, 0.55f),
-                1f to lerp(Nova.OrbBright, Nova.OrbGlow, 0.25f),
+                0.5f to Nova.OrbMid,
+                0.85f to Nova.OrbBright,
+                1f to Nova.OrbGlow,
                 center = c,
                 radius = r,
             ),
@@ -72,54 +76,51 @@ fun OrbView(modifier: Modifier = Modifier, speed: Float = 1f) {
         )
 
         clipPath(Path().apply { addOval(Rect(c, r)) }) {
-            val streams = 6
-            val puffs = 8
-            for (i in 0 until streams) {
-                val loops = 2 + i % 2                                   // whole number -> seamless loop
-                // each stream has one source, low in the sphere and spread left to right
-                val sx = c.x + r * (-0.65f + 1.3f * hash(i, 0, 1))
-                val sy = c.y + r * (0.15f + 0.65f * hash(i, 0, 2))
-                val sway = r * (0.16f + 0.14f * hash(i, 0, 3))          // how far it wanders sideways
-                val phase = hash(i, 0, 4) * tau
-                val lean = (hash(i, 0, 5) - 0.5f) * 0.5f * r            // slight drift to one side
+            val count = 9
+            for (i in 0 until count) {
+                val n = 2 + i % 3                                  // 2–4 lives per loop -> seamless repeat
+                val x = n * t / tau + i * 0.37f
+                val u = x - floor(x)                               // progress through this life, 0..1
+                val life = ((floor(x).toInt() % n) + n) % n        // which life (new random layout each time)
+                val env = sin(PI.toFloat() * u).let { it * it }    // fade in, fade out
+                if (env < 0.01f) continue
 
-                for (k in 0 until puffs) {
-                    val x = loops * t / tau + i * 0.37f + k.toFloat() / puffs
-                    val a = x - floor(x)                                 // age of this puff, 0..1
-                    val env = sin(PI.toFloat() * a).let { it * it }      // fade in, fade out
-                    if (env < 0.01f) continue
+                // Where it lives: ring-shaped zone between 0.45r and 0.80r, so the very middle stays clear.
+                val ang0 = hash(i, life, 1) * tau
+                val rad0 = 0.45f + 0.35f * hash(i, life, 2)
+                val sweep = (hash(i, life, 3) - 0.5f) * 1.6f       // slowly slides around the middle
+                val a = ang0 + sweep * (u - 0.5f)
+                val hx = c.x + cos(a) * r * rad0
+                val hy = c.y + sin(a) * r * rad0
 
-                    val wobble = sin(tau * 1.3f * a + phase + k * 0.9f) * sway * (0.25f + a)
-                    val px = sx + wobble + lean * a
-                    val py = sy - r * 1.05f * a                          // rises
-                    val pr = r * (0.07f + 0.17f * a)                     // spreads as it ages
-                    val tint = lerp(Nova.Lime, Color.White, 0.30f + 0.2f * hash(i, k, 6))
+                // Direction: roughly sideways to the radius (sweeping round the centre), tilted a little.
+                val dirA = a + PI.toFloat() / 2f + (hash(i, life, 4) - 0.5f) * 1.0f + 0.5f * (u - 0.5f)
+                val dx = cos(dirA); val dy = sin(dirA)
+                val px = -dy; val py = dx
+                val len = r * (0.6f + 0.4f * hash(i, life, 5))
+                val amp = r * (0.06f + 0.10f * hash(i, life, 6))
+                val seed = hash(i, life, 7) * tau
 
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            0f to tint.copy(alpha = 0.16f * env),
-                            1f to Color.Transparent,
-                            center = Offset(px, py),
-                            radius = pr,
-                        ),
-                        radius = pr,
-                        center = Offset(px, py),
-                    )
+                // four points along the ray, nudged sideways by a travelling wave -> a gentle S that keeps moving
+                fun q(j: Int): Offset {
+                    val along = (j - 1.5f) * len / 3f
+                    val wob = amp * sin(tau * (u + 0.27f * j) + seed)
+                    return Offset(hx + dx * along + px * wob, hy + dy * along + py * wob)
                 }
-            }
+                val q0 = q(0); val q1 = q(1); val q2 = q(2); val q3 = q(3)
+                val path = Path().apply {
+                    moveTo(q0.x, q0.y)
+                    cubicTo(q1.x, q1.y, q2.x, q2.y, q3.x, q3.y)
+                }
 
-            // gentle fade so the very middle stays dark behind the status text
-            drawCircle(
-                brush = Brush.radialGradient(
-                    0f to Nova.OrbDeep.copy(alpha = 0.85f),
-                    0.5f to Nova.OrbDeep.copy(alpha = 0.85f),
-                    1f to Color.Transparent,
-                    center = c,
-                    radius = r * 0.45f,
-                ),
-                radius = r * 0.45f,
-                center = c,
-            )
+                val tint = lerp(Nova.Lime, Color.White, (i % 4) / 5f)
+                val w = r * (0.09f + 0.05f * hash(i, life, 8)) * (0.7f + 0.8f * u)   // spreads as it ages
+
+                // feathered edge -> body -> brighter core: reads as translucent smoke, not a line
+                drawPath(path, tint.copy(alpha = 0.07f * env), style = Stroke(w * 1.7f, cap = StrokeCap.Round))
+                drawPath(path, tint.copy(alpha = 0.12f * env), style = Stroke(w, cap = StrokeCap.Round))
+                drawPath(path, tint.copy(alpha = 0.17f * env), style = Stroke(w * 0.4f, cap = StrokeCap.Round))
+            }
         }
     }
 }
