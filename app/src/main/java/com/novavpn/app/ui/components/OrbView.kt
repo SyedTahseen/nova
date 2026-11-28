@@ -1,10 +1,5 @@
 package com.novavpn.app.ui.components
 
-import android.graphics.drawable.AnimatedImageDrawable
-import android.graphics.ImageDecoder
-import android.os.Build
-import android.widget.ImageView
-import androidx.annotation.RequiresApi
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -14,68 +9,51 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import com.novavpn.app.R
 import com.novavpn.app.ui.theme.Nova
 import kotlin.math.PI
 import kotlin.math.cos
-import kotlin.math.floor
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
  * The glowing lime sphere with smoke inside.
  *
- * Android 9+ plays a pre-rendered seamless loop (res/raw/orb_smoke.webp, made by tools/generate_orb_smoke.py):
- * real smoke, but almost no work for the phone. Older versions draw a simpler version with Canvas ([CanvasOrb]).
- * [speed] > 1 makes the Canvas version faster; the clip always plays at its own pace.
+ * Same idea as the map pin in Outrun: still images, animated in code. The smoke is two still textures
+ * (res/drawable-nodpi/orb_smoke_a.webp and _b.webp, made by tools/generate_orb_textures.py). Three layers
+ * (A, B and a mirrored A) each drift on their own slow path, turn a little, breathe in size and fade in and out,
+ * so the smoke keeps changing without any video or frame sequence. It is drawn every screen frame, so it is smooth.
+ *
+ * Inside: dark middle, colour and glow gathered at the edge. [speed] > 1 makes everything move faster.
  */
 @Composable
 fun OrbView(modifier: Modifier = Modifier, speed: Float = 1f) {
-    if (Build.VERSION.SDK_INT >= 28) ClipOrb(modifier) else CanvasOrb(modifier, speed)
-}
+    val smokeA = ImageBitmap.imageResource(R.drawable.orb_smoke_a)
+    val smokeB = ImageBitmap.imageResource(R.drawable.orb_smoke_b)
 
-@RequiresApi(28)
-@Composable
-private fun ClipOrb(modifier: Modifier) {
-    AndroidView(
-        modifier = modifier,
-        factory = { context ->
-            ImageView(context).apply {
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                val drawable = ImageDecoder.decodeDrawable(ImageDecoder.createSource(context.resources, R.raw.orb_smoke))
-                setImageDrawable(drawable)
-                (drawable as? AnimatedImageDrawable)?.apply {
-                    repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
-                    start()
-                }
-            }
-        },
-        onRelease = { view -> (view.drawable as? AnimatedImageDrawable)?.stop() },
-    )
-}
-
-/** Fallback for Android 8: soft smoke puffs drawn with Canvas. */
-@Composable
-private fun CanvasOrb(modifier: Modifier, speed: Float) {
     val infinite = rememberInfiniteTransition(label = "orb")
+    // One loop of 90 s. Every motion below uses a whole number of cycles per loop, so it repeats without a jump.
     val t by infinite.animateFloat(
         initialValue = 0f,
         targetValue = (2 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(tween((48000 / speed).toInt(), easing = LinearEasing)),
+        animationSpec = infiniteRepeatable(tween((90000 / speed).toInt(), easing = LinearEasing)),
         label = "t",
     )
 
     Canvas(modifier) {
         val c = center
         val r = size.minDimension / 2f * 0.76f
-        val tau = 2f * PI.toFloat()
 
         // Outer glow
         drawCircle(
@@ -90,7 +68,7 @@ private fun CanvasOrb(modifier: Modifier, speed: Float) {
             center = c,
         )
 
-        // Body: dark olive through the middle 72%, colour and glow gathered at the edge
+        // Body: dark olive through the middle, colour and glow gathered at the edge
         drawCircle(
             brush = Brush.radialGradient(
                 0f to Nova.OrbDeep,
@@ -105,50 +83,50 @@ private fun CanvasOrb(modifier: Modifier, speed: Float) {
             center = c,
         )
 
+        // Smoke layers, clipped to the sphere. Each texture is drawn 3x the sphere's radius wide, so moving it
+        // never uncovers an edge (the texture fades to nothing at its own round edge anyway).
+        val side = (3f * r).roundToInt()
+        val dst = IntSize(side, side)
+        val dstOffset = IntOffset((c.x - side / 2f).roundToInt(), (c.y - side / 2f).roundToInt())
+
         clipPath(Path().apply { addOval(Rect(c, r)) }) {
-            val streams = 7
-            val puffs = 12
-            for (i in 0 until streams) {
-                val loops = 2 + i % 2                                  // whole number -> seamless loop
-                // Each stream has one source and one smooth curved flow line that all its puffs follow.
-                val sx = c.x + r * (-0.7f + 1.4f * hash(i, 0, 1))
-                val sy = c.y + r * (0.05f + 0.75f * hash(i, 0, 2))
-                val heading = -PI.toFloat() / 2f + (hash(i, 0, 3) - 0.5f) * 2.2f   // mostly upward, some sideways
-                val bend = (hash(i, 0, 4) - 0.5f) * 0.9f * r                       // the flow line curves gently
-                val reach = r * (1.0f + 0.4f * hash(i, 0, 5))                      // how far a puff travels in its life
-                val dx = cos(heading); val dy = sin(heading)
-                val px = -dy; val py = dx
-                val tint = lerp(Nova.Lime, Color.White, 0.25f + 0.25f * hash(i, 0, 6))
-
-                for (k in 0 until puffs) {
-                    val x = loops * t / tau + i * 0.37f + k.toFloat() / puffs
-                    val a = x - floor(x)                                 // age of this puff, 0..1
-                    val env = sin(PI.toFloat() * a).let { it * it }      // fade in, fade out
-                    if (env < 0.01f) continue
-
-                    // the puff just moves along the flow line: forward + a smooth bend (no wriggling)
-                    val cx = sx + dx * reach * a + px * bend * a * a
-                    val cy = sy + dy * reach * a + py * bend * a * a
-                    val pr = r * (0.07f + 0.16f * a)                     // spreads as it ages
-
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            0f to tint.copy(alpha = 0.14f * env),
-                            1f to Color.Transparent,
-                            center = Offset(cx, cy),
-                            radius = pr,
-                        ),
-                        radius = pr,
-                        center = Offset(cx, cy),
+            fun drawLayer(img: ImageBitmap, dx: Float, dy: Float, deg: Float, zoom: Float, alpha: Float, mirror: Boolean) {
+                withTransform({
+                    translate(dx, dy)
+                    rotate(deg, c)
+                    scale(if (mirror) -zoom else zoom, zoom, c)
+                }) {
+                    drawImage(
+                        image = img,
+                        dstOffset = dstOffset,
+                        dstSize = dst,
+                        alpha = alpha.coerceIn(0f, 1f),
+                        filterQuality = FilterQuality.Medium,
                     )
                 }
             }
+
+            // A: drifts on a lazy loop, turns a little each way
+            drawLayer(
+                smokeA,
+                dx = 0.18f * r * cos(3f * t), dy = 0.18f * r * sin(4f * t),
+                deg = 14f * sin(2f * t), zoom = 1f + 0.06f * sin(5f * t),
+                alpha = 0.82f + 0.18f * sin(3f * t + 1f), mirror = false,
+            )
+            // B: a different picture on a different path, turning the other way
+            drawLayer(
+                smokeB,
+                dx = 0.20f * r * sin(5f * t + 1f), dy = 0.20f * r * cos(3f * t),
+                deg = -16f * sin(3f * t + 2f), zoom = 1f + 0.07f * cos(4f * t),
+                alpha = 0.72f + 0.28f * sin(2f * t + 2f), mirror = false,
+            )
+            // C: A again, mirrored, so the same shapes never line up twice
+            drawLayer(
+                smokeA,
+                dx = 0.16f * r * sin(4f * t + 2f), dy = 0.16f * r * cos(5f * t),
+                deg = 12f * sin(4f * t + 1f), zoom = 1.05f + 0.05f * sin(3f * t),
+                alpha = 0.55f + 0.25f * sin(5f * t + 3f), mirror = true,
+            )
         }
     }
-}
-
-/** Repeatable pseudo-random number in 0..1 for an (a, b, slot) triple. */
-private fun hash(a: Int, b: Int, slot: Int): Float {
-    val v = sin(a * 127.1f + b * 311.7f + slot * 74.7f) * 43758.547f
-    return v - floor(v)
 }
