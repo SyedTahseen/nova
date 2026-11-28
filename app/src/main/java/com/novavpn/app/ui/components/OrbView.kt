@@ -1,6 +1,6 @@
 package com.novavpn.app.ui.components
 
-import android.graphics.AnimatedImageDrawable
+import android.graphics.drawable.AnimatedImageDrawable
 import android.graphics.ImageDecoder
 import android.os.Build
 import android.widget.ImageView
