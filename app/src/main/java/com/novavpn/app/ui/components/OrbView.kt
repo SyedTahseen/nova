@@ -9,41 +9,44 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import com.novavpn.app.R
-import com.novavpn.app.ui.theme.Nova
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
+// The design frame (tools/orb_design_frame.png) is split into two images by tools/generate_orb_assets.py:
+//   orb_base     1170 px square: glowing edge + bloom + plain dark body. Sphere radius is 443 px in it.
+//   orb_ribbons   780 px square: the glowing ribbons from inside the sphere, as colour + transparency, same scale.
+private const val BASE_PX = 1170f
+private const val RIBBONS_PX = 780f
+private const val SPHERE_R_PX = 443f
+
 /**
- * The glowing lime sphere with smoke inside.
+ * The glowing lime orb from the design: overlapping translucent light ribbons inside a bright glowing edge.
  *
- * Same idea as the map pin in Outrun: still images, animated in code. The smoke is two still textures
- * (res/drawable-nodpi/orb_smoke_a.webp and _b.webp, made by tools/generate_orb_textures.py). Three layers
- * (A, B and a mirrored A) each drift on their own slow path, turn a little, breathe in size and fade in and out,
- * so the smoke keeps changing without any video or frame sequence. It is drawn every screen frame, so it is smooth.
+ * Like the map pin in Outrun, it is still images animated in code (no video, no frame sequence), so it is drawn
+ * on every screen frame and stays smooth. At t = 0 the two images lie exactly on top of each other and give the
+ * design frame back; after that the ribbons slowly turn, drift and swell, and two more copies of them (mirrored
+ * and turned over) fade in and out on their own slow cycles, so the ribbons keep crossing and re-forming.
+ * The edge and bloom never move.
  *
- * Inside: dark middle, colour and glow gathered at the edge. [speed] > 1 makes everything move faster.
+ * [speed] > 1 makes everything move faster (used while connecting).
  */
 @Composable
 fun OrbView(modifier: Modifier = Modifier, speed: Float = 1f) {
-    val smokeA = ImageBitmap.imageResource(R.drawable.orb_smoke_a)
-    val smokeB = ImageBitmap.imageResource(R.drawable.orb_smoke_b)
+    val base = ImageBitmap.imageResource(R.drawable.orb_base)
+    val ribbons = ImageBitmap.imageResource(R.drawable.orb_ribbons)
 
     val infinite = rememberInfiniteTransition(label = "orb")
-    // One loop of 90 s. Every motion below uses a whole number of cycles per loop, so it repeats without a jump.
+    // One loop of 90 s. Every motion below is a whole number of cycles per loop, so it repeats without a jump,
+    // and every motion is zero at t = 0, so the loop always passes through the exact design frame.
     val t by infinite.animateFloat(
         initialValue = 0f,
         targetValue = (2 * PI).toFloat(),
@@ -53,80 +56,53 @@ fun OrbView(modifier: Modifier = Modifier, speed: Float = 1f) {
 
     Canvas(modifier) {
         val c = center
-        val r = size.minDimension / 2f * 0.76f
+        val r = size.minDimension / 2f * 0.76f      // sphere radius on screen
+        val px = r / SPHERE_R_PX                    // screen pixels per image pixel
 
-        // Outer glow
-        drawCircle(
-            brush = Brush.radialGradient(
-                0f to Nova.Lime.copy(alpha = 0.42f),
-                0.55f to Nova.Lime.copy(alpha = 0.14f),
-                1f to Color.Transparent,
-                center = c,
-                radius = r * 1.5f,
-            ),
-            radius = r * 1.5f,
-            center = c,
-        )
-
-        // Body: dark olive through the middle, colour and glow gathered at the edge
-        drawCircle(
-            brush = Brush.radialGradient(
-                0f to Nova.OrbDeep,
-                0.72f to Nova.OrbDeep,
-                0.87f to Nova.OrbMid,
-                0.94f to Nova.OrbBright,
-                1f to Nova.OrbGlow,
-                center = c,
-                radius = r,
-            ),
-            radius = r,
-            center = c,
-        )
-
-        // Smoke layers, clipped to the sphere. Each texture is drawn 3x the sphere's radius wide, so moving it
-        // never uncovers an edge (the texture fades to nothing at its own round edge anyway).
-        val side = (3f * r).roundToInt()
-        val dst = IntSize(side, side)
-        val dstOffset = IntOffset((c.x - side / 2f).roundToInt(), (c.y - side / 2f).roundToInt())
-
-        clipPath(Path().apply { addOval(Rect(c, r)) }) {
-            fun drawLayer(img: ImageBitmap, dx: Float, dy: Float, deg: Float, zoom: Float, alpha: Float, mirror: Boolean) {
-                withTransform({
-                    translate(dx, dy)
-                    rotate(deg, c)
-                    scale(if (mirror) -zoom else zoom, zoom, c)
-                }) {
-                    drawImage(
-                        image = img,
-                        dstOffset = dstOffset,
-                        dstSize = dst,
-                        alpha = alpha.coerceIn(0f, 1f),
-                        filterQuality = FilterQuality.Medium,
-                    )
-                }
-            }
-
-            // A: drifts on a lazy loop, turns a little each way
-            drawLayer(
-                smokeA,
-                dx = 0.18f * r * cos(3f * t), dy = 0.18f * r * sin(4f * t),
-                deg = 14f * sin(2f * t), zoom = 1f + 0.06f * sin(5f * t),
-                alpha = 0.82f + 0.18f * sin(3f * t + 1f), mirror = false,
-            )
-            // B: a different picture on a different path, turning the other way
-            drawLayer(
-                smokeB,
-                dx = 0.20f * r * sin(5f * t + 1f), dy = 0.20f * r * cos(3f * t),
-                deg = -16f * sin(3f * t + 2f), zoom = 1f + 0.07f * cos(4f * t),
-                alpha = 0.72f + 0.28f * sin(2f * t + 2f), mirror = false,
-            )
-            // C: A again, mirrored, so the same shapes never line up twice
-            drawLayer(
-                smokeA,
-                dx = 0.16f * r * sin(4f * t + 2f), dy = 0.16f * r * cos(5f * t),
-                deg = 12f * sin(4f * t + 1f), zoom = 1.05f + 0.05f * sin(3f * t),
-                alpha = 0.55f + 0.25f * sin(5f * t + 3f), mirror = true,
-            )
+        fun place(imgPx: Float): Pair<IntOffset, IntSize> {
+            val side = (imgPx * px).roundToInt()
+            return IntOffset((c.x - side / 2f).roundToInt(), (c.y - side / 2f).roundToInt()) to IntSize(side, side)
         }
+
+        // Edge, bloom and dark body: exactly as designed, never moves.
+        val (baseOffset, baseSize) = place(BASE_PX)
+        drawImage(image = base, dstOffset = baseOffset, dstSize = baseSize, filterQuality = FilterQuality.Medium)
+
+        val (ribOffset, ribSize) = place(RIBBONS_PX)
+        fun ribbonLayer(dx: Float, dy: Float, deg: Float, zoom: Float, alpha: Float, mirror: Boolean) {
+            if (alpha <= 0.01f) return
+            withTransform({
+                translate(dx, dy)
+                rotate(deg, c)
+                scale(if (mirror) -zoom else zoom, zoom, c)
+            }) {
+                drawImage(
+                    image = ribbons,
+                    dstOffset = ribOffset,
+                    dstSize = ribSize,
+                    alpha = alpha.coerceIn(0f, 1f),
+                    filterQuality = FilterQuality.Medium,
+                )
+            }
+        }
+
+        // Main ribbons: the design's own, slowly turning and drifting (all zero at t = 0).
+        ribbonLayer(
+            dx = 0.04f * r * sin(3f * t), dy = 0.04f * r * sin(2f * t),
+            deg = 20f * sin(2f * t), zoom = 1f + 0.03f * sin(4f * t),
+            alpha = 1f, mirror = false,
+        )
+        // Mirrored copy: fades in and out (0 at t = 0), turning the other way.
+        ribbonLayer(
+            dx = 0.05f * r * sin(5f * t), dy = -0.04f * r * sin(3f * t),
+            deg = -22f * sin(3f * t), zoom = 1.02f + 0.03f * (1f - cos(4f * t)) / 2f,
+            alpha = 0.30f * (1f - cos(3f * t)) / 2f, mirror = true,
+        )
+        // Turned-over copy: slower cycle.
+        ribbonLayer(
+            dx = -0.04f * r * sin(4f * t), dy = 0.05f * r * sin(5f * t),
+            deg = 170f + 14f * sin(5f * t), zoom = 1.04f + 0.03f * (1f - cos(2f * t)) / 2f,
+            alpha = 0.25f * (1f - cos(2f * t)) / 2f, mirror = false,
+        )
     }
 }
