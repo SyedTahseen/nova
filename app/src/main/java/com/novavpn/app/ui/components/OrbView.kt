@@ -27,7 +27,8 @@ import kotlin.math.floor
 import kotlin.math.roundToInt
 
 // The orb is a loop of 24 frames (res/drawable-nodpi/orb_f00..orb_f23). Frame 0 is the design exactly; the ribbons flow
-// inside a rim that stays still, and the loop closes (frame 24 = frame 0).
+// inside a rim that stays still, and the loop closes (frame 24 = frame 0). Each frame is a square with the sphere
+// filling it edge to edge.
 private val FRAME_IDS = intArrayOf(
     R.drawable.orb_f00,
     R.drawable.orb_f01,
@@ -55,8 +56,6 @@ private val FRAME_IDS = intArrayOf(
     R.drawable.orb_f23
 )
 
-// The sphere fills this share of each frame; the rest is a clear margin so the soft edge is never cut off.
-private const val SPHERE_FRAC = 0.94f
 private const val LOOP_MS = 14000f
 
 /** Decoded once, shared by every OrbView. */
@@ -101,8 +100,9 @@ fun OrbView(modifier: Modifier = Modifier, speed: Float = 1f) {
         // Bloom around the rim
         drawCircle(
             brush = Brush.radialGradient(
-                0.0f to Nova.Lime.copy(alpha = 0.50f),     // hidden behind the sphere
-                0.757f to Nova.Lime.copy(alpha = 0.50f),   // the rim (r) is 1 / 1.32 of the radius
+                0.0f to Color.Transparent,
+                0.74f to Nova.Lime.copy(alpha = 0.0f),
+                0.77f to Nova.Lime.copy(alpha = 0.50f),
                 0.84f to Nova.Lime.copy(alpha = 0.22f),
                 0.92f to Nova.Lime.copy(alpha = 0.07f),
                 1.0f to Color.Transparent,
@@ -117,7 +117,7 @@ fun OrbView(modifier: Modifier = Modifier, speed: Float = 1f) {
         val n = list.size
         val i = floor(t).toInt().coerceIn(0, n - 1)
         val f = t - i
-        val side = (r * 2f / SPHERE_FRAC).roundToInt()
+        val side = (r * 2f).roundToInt()
         val offset = IntOffset((c.x - side / 2f).roundToInt(), (c.y - side / 2f).roundToInt())
         val dst = IntSize(side, side)
 
