@@ -23,11 +23,7 @@ object Nova {
     val Green = Color(0xFF9BE15D)
     val Gray = Color(0xFF5A5A60)
 
-    // Decorative gradients (orb, banner, glow) and small UI details
-    val OrbDeep = Color(0xFF262E00)
-    val OrbMid = Color(0xFF6E8400)
-    val OrbBright = Color(0xFFD0EC00)
-    val OrbGlow = Color(0xFFF1FF7A)
+    // Decorative gradients (banner, glow) and small UI details
     val GlowTop = Color(0xFF3A4200)
     val GlowMid = Color(0xFF141800)
     val BannerBase = Color(0xFF0C0C0D)
