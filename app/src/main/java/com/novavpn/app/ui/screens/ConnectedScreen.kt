@@ -60,9 +60,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.zIndex
 import com.novavpn.app.ui.components.ChevronIcon
+import com.novavpn.app.ui.components.MatteGlassBar
+import com.novavpn.app.ui.components.MatteGlassBorder
+import com.novavpn.app.ui.components.MatteGlassTint
 import com.novavpn.app.ui.components.OrbView
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.runtime.mutableIntStateOf
 import com.novavpn.app.ui.components.SlideDirection
 import com.novavpn.app.ui.components.SlideToggle
 import com.novavpn.app.ui.theme.Nova
@@ -98,6 +103,9 @@ fun ConnectedScreen(
         VpnStatus.Disconnected -> "Disconnected"
     }
     val live = vpn.status == VpnStatus.Connected
+    // where the orb sits on screen, so the matte-glass country bar can blur the part of it that is behind the bar
+    var orbTopLeft by remember { mutableStateOf(Offset.Zero) }
+    var orbSizePx by remember { mutableIntStateOf(0) }
 
     Box(
         Modifier
@@ -122,66 +130,50 @@ fun ConnectedScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             // Orb + status + timer. Takes all spare height; the orb's bottom edge rests on the location card.
-            BoxWithConstraints(
-                Modifier.fillMaxWidth().weight(1f)
-                    // glass test: the big orb is drawn lower down and sticks up into this area, so keep the text on top of it
-                    .then(if (GLASS_TEST) Modifier.zIndex(1f) else Modifier),
-            ) {
-                if (GLASS_TEST) {
-                    Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp)) {
-                        StatusBlock(statusText, live, elapsedSec)
-                    }
-                } else {
-                    val rimDiameter = minOf(maxWidth * 0.84f, maxHeight - 8.dp)
-                    val orbSize = rimDiameter / 0.76f          // OrbView draws its rim at 76% of its size
-                    Box(
-                        Modifier
-                            .align(Alignment.BottomCenter)
-                            .offset(y = orbSize * 0.12f)       // rim bottom = box bottom
-                            .requiredSize(orbSize),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        OrbView(Modifier.fillMaxSize(), speed = if (live) 1f else 2.5f)
-                        StatusBlock(statusText, live, elapsedSec)
+            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+                val rimDiameter = minOf(maxWidth * 0.84f, maxHeight - 8.dp)
+                val orbSize = rimDiameter / 0.76f          // OrbView draws its rim at 76% of its size
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .offset(y = orbSize * 0.12f + ORB_UNDER_BAR) // rim bottom sinks this far behind the country bar
+                        .requiredSize(orbSize)
+                        .onGloballyPositioned { orbTopLeft = it.positionInRoot(); orbSizePx = it.size.width },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    OrbView(Modifier.fillMaxSize(), speed = if (live) 1f else 2.5f)
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        val statusColor by animateColorAsState(
+                            if (live) Nova.Lime else Nova.White.copy(alpha = 0.85f),
+                            tween(Motion.Long, easing = Motion.Standard), label = "statusColor",
+                        )
+                        AnimatedContent(
+                            targetState = statusText,
+                            transitionSpec = { statusTransition() },
+                            label = "statusText",
+                        ) { text ->
+                            Text(text, color = statusColor, style = NovaType.Status)
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            formatElapsed(elapsedSec),
+                            color = Nova.White,
+                            style = NovaType.Timer,
+                            textAlign = TextAlign.Center,
+                        )
                     }
                 }
             }
 
-            // Location card – same shape, padding and button as a server row (RegionRow): 74dp tall
-            val cardShape = NovaShapes.Pill
-            if (GLASS_TEST) {
-                GlassBarGrid(
-                    label = vpn.regionLabel ?: "Germany",
-                    orbSpeed = if (live) 1f else 2.5f,
-                    onClick = onOpenRegions,
-                )
-            } else Row(
-                Modifier
-                    .fillMaxWidth()
-                    .pressable(cardShape, Press.Card, onClick = onOpenRegions)
-                    .background(Nova.Card)
-                    .border(1.dp, Nova.CardBorder, cardShape)
-                    .padding(start = 26.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    vpn.regionLabel ?: "",
-                    color = Nova.White,
-                    style = NovaType.Body,
-                    modifier = Modifier.weight(1f),
-                )
-                val btnShape = NovaShapes.Control
-                Box(
-                    Modifier
-                        .size(54.dp)
-                        .clip(btnShape)
-                        .background(Nova.CardRaised)
-                        .border(1.dp, Nova.CardBorder, btnShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    ChevronIcon(Nova.White, Modifier.size(22.dp))
-                }
-            }
+            // Location card (matte glass) – same shape and height as a server row (RegionRow)
+            MatteGlassBar(
+                label = vpn.regionLabel ?: "",
+                orbTopLeft = orbTopLeft,
+                orbSizePx = orbSizePx,
+                orbSpeed = if (live) 1f else 2.5f,
+                onClick = onOpenRegions,
+                modifier = Modifier.fillMaxWidth(),
+            )
 
             var lastWarning by remember { mutableStateOf(vpn.warning) }
             if (vpn.warning != null) lastWarning = vpn.warning
@@ -201,7 +193,7 @@ fun ConnectedScreen(
             Spacer(Modifier.height(4.dp))
 
             // Speed cards
-            if (!GLASS_TEST) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 SpeedCard("Download", speed.downMbps, DOWN_REF, Modifier.weight(1f))
                 SpeedCard("Upload", speed.upMbps, UP_REF, Modifier.weight(1f))
             }
@@ -220,32 +212,8 @@ fun ConnectedScreen(
     }
 }
 
-/** TEMPORARY: true shows the glass-bar comparison (GlassBarTest.kt) instead of the location bar + speed cards. */
-private const val GLASS_TEST = true
-
-@Composable
-private fun StatusBlock(statusText: String, live: Boolean, elapsedSec: Long) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        val statusColor by animateColorAsState(
-            if (live) Nova.Lime else Nova.White.copy(alpha = 0.85f),
-            tween(Motion.Long, easing = Motion.Standard), label = "statusColor",
-        )
-        AnimatedContent(
-            targetState = statusText,
-            transitionSpec = { statusTransition() },
-            label = "statusText",
-        ) { text ->
-            Text(text, color = statusColor, style = NovaType.Status)
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            formatElapsed(elapsedSec),
-            color = Nova.White,
-            style = NovaType.Timer,
-            textAlign = TextAlign.Center,
-        )
-    }
-}
+/** How far the orb's bottom edge sinks behind the country bar so the glass has something to show. */
+private val ORB_UNDER_BAR = 37.dp
 
 /** Speed (Mb/s) that fills a bar when nothing faster has been seen recently; the scale grows if traffic exceeds it. */
 private const val DOWN_REF = 15f
@@ -260,8 +228,8 @@ private fun SpeedCard(title: String, mbps: Float, refMbps: Float, modifier: Modi
     Column(
         modifier
             .clip(shape)
-            .background(Nova.Card.copy(alpha = 0.92f))
-            .border(1.dp, Nova.CardBorder, shape)
+            .background(MatteGlassTint)
+            .border(1.dp, MatteGlassBorder, shape)
             .padding(start = 12.dp, end = 12.dp, top = 11.dp, bottom = 16.dp),
     ) {
         Text(title, color = Nova.TextMuted, style = NovaType.CardTitle, modifier = Modifier.padding(start = 2.dp))
