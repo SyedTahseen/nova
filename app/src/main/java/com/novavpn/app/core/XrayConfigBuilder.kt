@@ -6,7 +6,7 @@ import org.json.JSONObject
 /** Builds the Xray JSON config: one TUN inbound -> proxy outbound for the selected server. */
 object XrayConfigBuilder {
 
-    fun build(server: ServerLink, logPath: String? = null): String {
+    fun build(server: ServerLink, logPath: String? = null, blockAds: Boolean = false): String {
         val root = JSONObject()
 
         val log = JSONObject().put("loglevel", "warning")
@@ -44,9 +44,21 @@ object XrayConfigBuilder {
                 .put(JSONObject().put("tag", "block").put("protocol", "blackhole")),
         )
 
+        val rules = JSONArray()
+        if (blockAds) {
+            // NetShield: ad / tracker domains go to the blackhole outbound.
+            val domains = JSONArray()
+            NetShield.blockedDomains.forEach { domains.put("domain:$it") }
+            rules.put(
+                JSONObject()
+                    .put("type", "field")
+                    .put("domain", domains)
+                    .put("outboundTag", "block"),
+            )
+        }
         root.put(
             "routing",
-            JSONObject().put("domainStrategy", "AsIs").put("rules", JSONArray()),
+            JSONObject().put("domainStrategy", "AsIs").put("rules", rules),
         )
 
         return root.toString()

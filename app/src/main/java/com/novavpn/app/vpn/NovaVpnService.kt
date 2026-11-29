@@ -19,6 +19,8 @@ import com.novavpn.app.R
 import com.novavpn.app.core.ServerLink
 import com.novavpn.app.core.XrayConfigBuilder
 import com.novavpn.app.core.XrayCore
+import com.novavpn.app.data.SettingsStore
+import com.novavpn.app.data.SplitMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -41,6 +43,12 @@ class NovaVpnService : VpnService() {
     private var tun: ParcelFileDescriptor? = null
     private var connectJob: Job? = null
     private var speedJob: Job? = null
+    private var watchJob: Job? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        SettingsStore.init(this)
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
@@ -68,8 +76,11 @@ class NovaVpnService : VpnService() {
     private suspend fun connect(id: String?, label: String, link: String) {
         VpnController.update { VpnState(VpnStatus.Connecting, id, label) }
         VpnController.setSpeed(Speed())
+        // A tunnel (or kill-switch blackhole) from before this connect: if this attempt fails, keep blocking.
+        val hadTunnel = tun != null
         try {
             speedJob?.cancel()
+            watchJob?.cancel()
             teardownCore()
 
             val server = ServerLink.parse(link)
@@ -80,7 +91,8 @@ class NovaVpnService : VpnService() {
 
             val logFile = XrayCore.logFile(applicationContext)
             runCatching { logFile.delete() }
-            val config = XrayConfigBuilder.build(server, logFile.absolutePath)
+            val settings = SettingsStore.state.value
+            val config = XrayConfigBuilder.build(server, logFile.absolutePath, blockAds = settings.netShield)
 
             val builder = Builder()
                 .setSession(label)
@@ -91,8 +103,7 @@ class NovaVpnService : VpnService() {
                 .addRoute("::", 0)
                 .addDnsServer("1.1.1.1")
                 .addDnsServer("8.8.8.8")
-            // Xray's own outbound sockets must not loop back into the tunnel.
-            runCatching { builder.addDisallowedApplication(packageName) }
+            applySplitTunnel(builder, settings.splitMode, settings.splitApps)
 
             val pfd = builder.establish() ?: error("VPN permission was revoked")
             tun = pfd
@@ -107,19 +118,86 @@ class NovaVpnService : VpnService() {
             }
             notifyUpdate(notification("Connected", label))
             startSpeedMonitor()
+            startWatchdog(label)
             verifyTunnel(id)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
             val reason = e.message ?: "Connection failed"
             val detail = XrayCore.logTail(applicationContext)
+            val message = if (detail != null && detail !in reason) "$reason\n$detail" else reason
             teardownCore()
-            VpnController.update {
-                VpnState(error = if (detail != null && detail !in reason) "$reason\n$detail" else reason)
-            }
             VpnController.setSpeed(Speed())
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
+            if (hadTunnel && SettingsStore.state.value.killSwitch && blockAllTraffic()) {
+                VpnController.update { VpnState(error = "$message\nKill switch is blocking traffic. Reconnect or disconnect.") }
+                notifyUpdate(notification("Kill switch active", "Traffic is blocked"))
+            } else {
+                VpnController.update { VpnState(error = message) }
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
+            }
+        }
+    }
+
+    /**
+     * Android allows either "only these apps" or "all except these apps", never both.
+     * Nova itself is always outside the tunnel so Xray's own connection to the server doesn't loop back into it.
+     */
+    private fun applySplitTunnel(builder: Builder, mode: SplitMode, apps: Set<String>) {
+        val others = apps - packageName
+        if (mode == SplitMode.Only && others.isNotEmpty()) {
+            val added = others.count { runCatching { builder.addAllowedApplication(it) }.isSuccess }
+            if (added > 0) return // Nova is not allowed, so it is outside the tunnel already
+        }
+        runCatching { builder.addDisallowedApplication(packageName) }
+        if (mode == SplitMode.Exclude) {
+            others.forEach { runCatching { builder.addDisallowedApplication(it) } }
+        }
+    }
+
+    /**
+     * Kill switch: replace the tunnel with one that routes everything and reads nothing, so every packet is dropped.
+     * Nova itself stays outside so it can still reconnect. Returns false if the system refused to create it.
+     */
+    private fun blockAllTraffic(): Boolean {
+        return try {
+            val pfd = Builder()
+                .setSession("Kill switch")
+                .addAddress("10.10.14.1", 30)
+                .addRoute("0.0.0.0", 0)
+                .addAddress("fd00:10:14::1", 126)
+                .addRoute("::", 0)
+                .also { runCatching { it.addDisallowedApplication(packageName) } }
+                .establish()
+            tun = pfd
+            pfd != null
+        } catch (e: Throwable) {
+            false
+        }
+    }
+
+    /** Notices the Xray core dying on its own (the tunnel is silently dead then) and applies the kill switch. */
+    private fun startWatchdog(label: String) {
+        watchJob?.cancel()
+        watchJob = scope.launch {
+            while (isActive) {
+                delay(2000)
+                if (XrayCore.isRunning) continue
+                speedJob?.cancel()
+                val detail = XrayCore.logTail(applicationContext)
+                val message = "Connection lost" + (detail?.let { "\n$it" } ?: "")
+                teardownCore()
+                VpnController.setSpeed(Speed())
+                if (SettingsStore.state.value.killSwitch && blockAllTraffic()) {
+                    VpnController.update { VpnState(error = "$message\nKill switch is blocking traffic. Reconnect or disconnect.") }
+                    notifyUpdate(notification("Kill switch active", "Traffic is blocked"))
+                } else {
+                    VpnController.update { VpnState(error = message) }
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelf()
+                }
+                return@launch
+            }
         }
     }
 
@@ -161,6 +239,7 @@ class NovaVpnService : VpnService() {
         VpnController.update { it.copy(status = VpnStatus.Disconnecting) }
         connectJob?.cancel()
         speedJob?.cancel()
+        watchJob?.cancel()
         scope.launch {
             teardownCore()
             VpnController.update { VpnState() }

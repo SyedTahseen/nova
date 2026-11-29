@@ -22,12 +22,14 @@ import com.novavpn.app.ui.screens.HomeScreen
 import com.novavpn.app.ui.screens.REGION_ROW_START
 import com.novavpn.app.ui.screens.RegionsScreen
 import com.novavpn.app.ui.screens.SettingsScreen
+import com.novavpn.app.ui.screens.SplitTunnelScreen
+import com.novavpn.app.data.SettingsStore
 import com.novavpn.app.ui.theme.Nova
 import com.novavpn.app.vpn.VpnController
 import com.novavpn.app.vpn.VpnStatus
 
 /** The screens of the app. Exactly one is shown at a time; Settings and Regions slide over the main screen. */
-private enum class Screen { Home, Connected, Settings, Regions }
+private enum class Screen { Home, Connected, Settings, Regions, SplitTunnel }
 
 @Composable
 fun NovaApp(
@@ -59,19 +61,33 @@ fun NovaApp(
         sub = "regions"
     }
 
+    val selected = vm.region(selectedId)
+
+    // Split tunneling settings when the picker was opened; if they changed, the live tunnel is rebuilt on the way out.
+    var splitSnapshot by rememberSaveable { mutableStateOf("") }
+    fun splitKey(): String = SettingsStore.state.value.let { "${it.splitMode}|${it.splitApps.sorted().joinToString(",")}" }
+    fun reconnectIfUp() {
+        if (vpn.status == VpnStatus.Connected) selected?.let(connect)
+    }
+
     fun goBack() {
-        sub = if (sub == "regions") regionsParent else "main"
+        if (sub == "split" && splitSnapshot != splitKey()) reconnectIfUp()
+        sub = when (sub) {
+            "regions" -> regionsParent
+            "split" -> "settings"
+            else -> "main"
+        }
         openAddOnShow = false
     }
     // Regions registers its own handler for closing the search field first; that one wins while searching.
     BackHandler(enabled = sub != "main") { goBack() }
 
-    val selected = vm.region(selectedId)
     val inSession = vpn.status != VpnStatus.Disconnected
 
     val screen = when (sub) {
         "settings" -> Screen.Settings
         "regions" -> Screen.Regions
+        "split" -> Screen.SplitTunnel
         else -> if (inSession) Screen.Connected else Screen.Home
     }
 
@@ -81,6 +97,9 @@ fun NovaApp(
             modifier = Modifier.fillMaxSize(),
             transitionSpec = {
                 when {
+                    // Split tunneling is a sub page of Settings: rises from the bottom like Regions.
+                    initialState == Screen.SplitTunnel -> panelTransition(entering = false, fromLeft = false)
+                    targetState == Screen.SplitTunnel -> panelTransition(entering = true, fromLeft = false)
                     // Closing a panel: it slides back the way it came, over the screen below.
                     initialState == Screen.Regions -> panelTransition(entering = false, fromLeft = false)
                     initialState == Screen.Settings -> panelTransition(entering = false, fromLeft = true)
@@ -120,12 +139,14 @@ fun NovaApp(
 
                 Screen.Settings -> SettingsScreen(
                     onBack = { goBack() },
-                    onOpenRegions = { openRegions("settings") },
-                    onRefreshPings = {
-                        vm.refreshPings()
-                        Toast.makeText(context, "Re-testing servers…", Toast.LENGTH_SHORT).show()
+                    onOpenSplitTunnel = {
+                        splitSnapshot = splitKey()
+                        sub = "split"
                     },
+                    onReconnect = { reconnectIfUp() },
                 )
+
+                Screen.SplitTunnel -> SplitTunnelScreen(onBack = { goBack() })
 
                 Screen.Regions -> RegionsScreen(
                     vm = vm,
