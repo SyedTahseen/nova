@@ -46,7 +46,7 @@ fun NovaApp(
 
     // "main" = Home or Connected (depending on the VPN), otherwise the name of the open sub screen.
     var sub by rememberSaveable { mutableStateOf("main") }
-    // Where Back from Regions goes: Regions can be opened from Home, Connected and Settings.
+    // Where Back from Regions goes: Regions can be opened from Home and Connected.
     var regionsParent by rememberSaveable { mutableStateOf("main") }
     var openAddOnShow by rememberSaveable { mutableStateOf(false) }
     // Home's region row lives here so its scroll position survives opening Settings/Regions and coming back.
@@ -118,14 +118,7 @@ fun NovaApp(
                     },
                 )
 
-                Screen.Settings -> SettingsScreen(
-                    onBack = { goBack() },
-                    onOpenRegions = { openRegions("settings") },
-                    onRefreshPings = {
-                        vm.refreshPings()
-                        Toast.makeText(context, "Re-testing servers…", Toast.LENGTH_SHORT).show()
-                    },
-                )
+                Screen.Settings -> SettingsScreen(onBack = { goBack() })
 
                 Screen.Regions -> RegionsScreen(
                     vm = vm,

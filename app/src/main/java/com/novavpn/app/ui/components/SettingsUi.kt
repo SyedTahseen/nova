@@ -1,0 +1,396 @@
+package com.novavpn.app.ui.components
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Text
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Fill
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.dp
+import com.novavpn.app.ui.Motion
+import com.novavpn.app.ui.Press
+import com.novavpn.app.ui.pressable
+import com.novavpn.app.ui.theme.Nova
+import com.novavpn.app.ui.theme.NovaShapes
+import com.novavpn.app.ui.theme.NovaSpace
+import com.novavpn.app.ui.theme.NovaType
+
+// Building blocks of the Settings screen: grouped rows, switch, icons and the theme picker.
+
+/** Icons used by settings rows. Drawn on a canvas so no icon library is needed. */
+enum class SettingsGlyph { Shield, Bolt, Globe, Server, Split, Bell, Text, Data, Info, Lock, Wifi, Doc, Sliders }
+
+@Composable
+fun SettingsIcon(glyph: SettingsGlyph, color: Color, modifier: Modifier = Modifier.size(22.dp)) {
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val st = Stroke(1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        fun p(x: Float, y: Float) = Offset(w * x, h * y)
+        fun line(a: Offset, b: Offset) = drawLine(color, a, b, st.width, StrokeCap.Round)
+        fun path(build: Path.() -> Unit) = drawPath(Path().apply(build), color, style = st)
+
+        when (glyph) {
+            SettingsGlyph.Shield -> path {
+                moveTo(w * .5f, h * .12f)
+                lineTo(w * .82f, h * .24f)
+                lineTo(w * .82f, h * .5f)
+                cubicTo(w * .82f, h * .72f, w * .65f, h * .86f, w * .5f, h * .92f)
+                cubicTo(w * .35f, h * .86f, w * .18f, h * .72f, w * .18f, h * .5f)
+                lineTo(w * .18f, h * .24f)
+                close()
+            }
+            SettingsGlyph.Bolt -> path {
+                moveTo(w * .56f, h * .08f)
+                lineTo(w * .22f, h * .56f)
+                lineTo(w * .5f, h * .56f)
+                lineTo(w * .44f, h * .92f)
+                lineTo(w * .78f, h * .42f)
+                lineTo(w * .5f, h * .42f)
+                close()
+            }
+            SettingsGlyph.Globe -> {
+                drawCircle(color, w * .4f, p(.5f, .5f), style = st)
+                drawOval(color, p(.33f, .1f), Size(w * .34f, h * .8f), style = st)
+                line(p(.1f, .5f), p(.9f, .5f))
+            }
+            SettingsGlyph.Server -> {
+                drawRoundRect(color, p(.16f, .16f), Size(w * .68f, h * .26f), CornerRadius(w * .08f), style = st)
+                drawRoundRect(color, p(.16f, .58f), Size(w * .68f, h * .26f), CornerRadius(w * .08f), style = st)
+                drawCircle(color, w * .03f, p(.3f, .29f), style = Fill)
+                drawCircle(color, w * .03f, p(.3f, .71f), style = Fill)
+            }
+            SettingsGlyph.Split -> {
+                path { moveTo(w * .12f, h * .5f); lineTo(w * .42f, h * .5f) }
+                path { moveTo(w * .42f, h * .5f); lineTo(w * .6f, h * .26f); lineTo(w * .88f, h * .26f) }
+                path { moveTo(w * .42f, h * .5f); lineTo(w * .6f, h * .74f); lineTo(w * .88f, h * .74f) }
+            }
+            SettingsGlyph.Bell -> {
+                path {
+                    moveTo(w * .22f, h * .74f)
+                    lineTo(w * .78f, h * .74f)
+                    moveTo(w * .3f, h * .74f)
+                    lineTo(w * .3f, h * .44f)
+                    cubicTo(w * .3f, h * .14f, w * .7f, h * .14f, w * .7f, h * .44f)
+                    lineTo(w * .7f, h * .74f)
+                }
+                line(p(.43f, .86f), p(.57f, .86f))
+            }
+            SettingsGlyph.Text -> {
+                path { moveTo(w * .18f, h * .82f); lineTo(w * .5f, h * .18f); lineTo(w * .82f, h * .82f) }
+                line(p(.3f, .6f), p(.7f, .6f))
+            }
+            SettingsGlyph.Data -> {
+                drawOval(color, p(.2f, .14f), Size(w * .6f, h * .24f), style = st)
+                line(p(.2f, .26f), p(.2f, .74f))
+                line(p(.8f, .26f), p(.8f, .74f))
+                drawArc(color, 0f, 180f, false, p(.2f, .62f), Size(w * .6f, h * .24f), style = st)
+                drawArc(color, 0f, 180f, false, p(.2f, .38f), Size(w * .6f, h * .24f), style = st)
+            }
+            SettingsGlyph.Info -> {
+                drawCircle(color, w * .4f, p(.5f, .5f), style = st)
+                line(p(.5f, .46f), p(.5f, .7f))
+                drawCircle(color, w * .035f, p(.5f, .3f), style = Fill)
+            }
+            SettingsGlyph.Lock -> {
+                drawRoundRect(color, p(.2f, .44f), Size(w * .6f, h * .42f), CornerRadius(w * .09f), style = st)
+                path {
+                    moveTo(w * .32f, h * .44f)
+                    lineTo(w * .32f, h * .32f)
+                    cubicTo(w * .32f, h * .1f, w * .68f, h * .1f, w * .68f, h * .32f)
+                    lineTo(w * .68f, h * .44f)
+                }
+            }
+            SettingsGlyph.Wifi -> {
+                listOf(.2f, .34f, .48f).forEach { r ->
+                    drawArc(
+                        color, 225f, 90f, false,
+                        p(.5f - r, .78f - r), Size(w * r * 2, h * r * 2), style = st,
+                    )
+                }
+                drawCircle(color, w * .045f, p(.5f, .78f), style = Fill)
+            }
+            SettingsGlyph.Doc -> {
+                drawRoundRect(color, p(.22f, .12f), Size(w * .56f, h * .76f), CornerRadius(w * .08f), style = st)
+                line(p(.36f, .38f), p(.64f, .38f))
+                line(p(.36f, .54f), p(.64f, .54f))
+                line(p(.36f, .7f), p(.52f, .7f))
+            }
+            SettingsGlyph.Sliders -> {
+                line(p(.14f, .3f), p(.86f, .3f))
+                line(p(.14f, .7f), p(.86f, .7f))
+                drawCircle(Nova.Card, w * .12f, p(.36f, .3f), style = Fill)
+                drawCircle(color, w * .12f, p(.36f, .3f), style = st)
+                drawCircle(Nova.Card, w * .12f, p(.64f, .7f), style = Fill)
+                drawCircle(color, w * .12f, p(.64f, .7f), style = st)
+            }
+        }
+    }
+}
+
+/** On/off switch. Purely visual: the row around it handles the tap. */
+@Composable
+fun NovaSwitch(checked: Boolean) {
+    val track by animateColorAsState(if (checked) Nova.Lime else Nova.BarTrack, tween(Motion.Short), label = "switchTrack")
+    val knob by animateColorAsState(if (checked) Nova.Black else Nova.IconMuted, tween(Motion.Short), label = "switchKnob")
+    val x by animateDpAsState(if (checked) 23.dp else 3.dp, tween(Motion.Short, easing = Motion.Standard), label = "switchX")
+    Box(
+        Modifier
+            .size(width = 52.dp, height = 30.dp)
+            .clip(CircleShape)
+            .background(track),
+    ) {
+        Box(
+            Modifier
+                .offset(x = x, y = 3.dp)
+                .size(24.dp)
+                .clip(CircleShape)
+                .background(knob),
+        )
+    }
+}
+
+/** Card that holds a group of settings rows. */
+@Composable
+fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .chipSurface(NovaShapes.Pill),
+        content = content,
+    )
+}
+
+/** Heading above a [SettingsGroup]. */
+@Composable
+fun SettingsHeading(text: String) {
+    Text(
+        text,
+        color = Nova.White,
+        style = NovaType.Heading,
+        modifier = Modifier.padding(start = NovaSpace.Xs, top = NovaSpace.L, bottom = 2.dp),
+    )
+}
+
+@Composable
+private fun SettingsRowBase(
+    glyph: SettingsGlyph,
+    title: String,
+    subtitle: String?,
+    divider: Boolean,
+    onClick: (() -> Unit)?,
+    trailing: @Composable () -> Unit,
+) {
+    Column {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .then(if (onClick != null) Modifier.pressable(RectangleShape, 1f, role = Role.Button, onClick = onClick) else Modifier)
+                .heightIn(min = 56.dp)
+                .padding(horizontal = NovaSpace.L, vertical = NovaSpace.S),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SettingsIcon(glyph, Nova.White)
+            Column(Modifier.weight(1f).padding(start = 14.dp, end = NovaSpace.S)) {
+                Text(title, color = Nova.White, style = NovaType.BodyStrong)
+                if (subtitle != null) {
+                    Text(subtitle, color = Nova.TextMuted, style = NovaType.Small, modifier = Modifier.padding(top = 1.dp))
+                }
+            }
+            trailing()
+        }
+        if (divider) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 52.dp)
+                    .height(1.dp)
+                    .background(Nova.CardBorder),
+            )
+        }
+    }
+}
+
+/** Row with an on/off switch. */
+@Composable
+fun SettingsToggleRow(
+    glyph: SettingsGlyph,
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    subtitle: String? = null,
+    divider: Boolean = true,
+) {
+    SettingsRowBase(glyph, title, subtitle, divider, onClick = { onCheckedChange(!checked) }) {
+        NovaSwitch(checked)
+    }
+}
+
+/** Row that shows its current value and a chevron; tapping opens a menu with [options]. */
+@Composable
+fun SettingsChoiceRow(
+    glyph: SettingsGlyph,
+    title: String,
+    options: List<String>,
+    selected: String,
+    onSelect: (String) -> Unit,
+    subtitle: String? = null,
+    divider: Boolean = true,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        SettingsRowBase(glyph, title, subtitle, divider, onClick = { open = true }) {
+            Text(selected, color = Nova.TextMuted, style = NovaType.Secondary)
+            ChevronIcon(Nova.TextMuted, Modifier.size(20.dp))
+        }
+        NovaDropdownMenu(
+            expanded = open,
+            onDismissRequest = { open = false },
+            offset = DpOffset(0.dp, (-8).dp),
+        ) {
+            options.forEach { o ->
+                NovaMenuItem(o, checked = o == selected) { onSelect(o); open = false }
+            }
+        }
+    }
+}
+
+/** Row that only shows a chevron (opens a page later). */
+@Composable
+fun SettingsLinkRow(
+    glyph: SettingsGlyph,
+    title: String,
+    onClick: () -> Unit,
+    value: String? = null,
+    subtitle: String? = null,
+    divider: Boolean = true,
+) {
+    SettingsRowBase(glyph, title, subtitle, divider, onClick = onClick) {
+        if (value != null) Text(value, color = Nova.TextMuted, style = NovaType.Secondary)
+        ChevronIcon(Nova.TextMuted, Modifier.size(20.dp))
+    }
+}
+
+/** Row with a value on the right and nothing to tap. */
+@Composable
+fun SettingsInfoRow(glyph: SettingsGlyph, title: String, value: String, divider: Boolean = true) {
+    SettingsRowBase(glyph, title, null, divider, onClick = null) {
+        Text(value, color = Nova.TextMuted, style = NovaType.Secondary)
+    }
+}
+
+// --- appearance picker ------------------------------------------------------------------------
+
+enum class ThemeChoice(val label: String) { System("System"), Light("Light"), Dark("Dark") }
+
+/** Three phone previews (System / Light / Dark); the selected one gets a lime outline and a check. */
+@Composable
+fun AppearancePicker(selected: ThemeChoice, onSelect: (ThemeChoice) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .chipSurface(NovaShapes.Pill)
+            .padding(horizontal = NovaSpace.M, vertical = NovaSpace.M),
+        horizontalArrangement = Arrangement.spacedBy(NovaSpace.S),
+    ) {
+        ThemeChoice.values().forEach { c ->
+            val sel = c == selected
+            Column(
+                Modifier
+                    .weight(1f)
+                    .pressable(NovaShapes.Control, Press.Small, role = Role.RadioButton, onClick = { onSelect(c) }),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                val outline by animateColorAsState(if (sel) Nova.Lime else Color.Transparent, tween(Motion.Short), label = "themeOutline")
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(104.dp)
+                        .clip(NovaShapes.Control)
+                        .border(2.dp, outline, NovaShapes.Control),
+                ) {
+                    ThemePreview(c)
+                    if (sel) {
+                        Box(
+                            Modifier
+                                .align(Alignment.BottomStart)
+                                .padding(6.dp)
+                                .size(22.dp)
+                                .clip(CircleShape)
+                                .background(Nova.Lime),
+                            contentAlignment = Alignment.Center,
+                        ) { CheckIcon(Nova.Black, Modifier.size(14.dp)) }
+                    }
+                }
+                Text(
+                    c.label,
+                    color = if (sel) Nova.White else Nova.TextMuted,
+                    style = NovaType.Secondary,
+                    modifier = Modifier.padding(top = NovaSpace.S, bottom = 2.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemePreview(choice: ThemeChoice) {
+    val light = Color(0xFFF2F2F4)
+    val lightBar = Color(0xFFDADADF)
+    val dark = Color(0xFF1C1C1F)
+    val darkBar = Color(0xFF36363B)
+    Canvas(Modifier.fillMaxWidth().height(104.dp)) {
+        fun drawMock(bg: Color, bar: Color, notch: Color, clipLeft: Float, clipRight: Float) {
+            // Everything is drawn full-size and cut to the [clipLeft, clipRight] fraction of the width.
+            clipRect(size.width * clipLeft, 0f, size.width * clipRight, size.height) {
+                drawRect(bg)
+                drawRoundRect(notch, Offset(size.width * .36f, size.height * .1f), Size(size.width * .28f, size.height * .07f), CornerRadius(size.height))
+                drawRoundRect(bar, Offset(size.width * .2f, size.height * .3f), Size(size.width * .6f, size.height * .1f), CornerRadius(size.height))
+                drawRoundRect(bar, Offset(size.width * .2f, size.height * .46f), Size(size.width * .36f, size.height * .06f), CornerRadius(size.height))
+                drawRoundRect(bar, Offset(size.width * .2f, size.height * .62f), Size(size.width * .6f, size.height * .3f), CornerRadius(size.height * .1f))
+            }
+        }
+        when (choice) {
+            ThemeChoice.Light -> drawMock(light, lightBar, Color(0xFF111113), 0f, 1f)
+            ThemeChoice.Dark -> drawMock(dark, darkBar, Color.Black, 0f, 1f)
+            ThemeChoice.System -> {
+                drawMock(light, lightBar, Color(0xFF111113), 0f, .5f)
+                drawMock(dark, darkBar, Color.Black, .5f, 1f)
+            }
+        }
+    }
+}
