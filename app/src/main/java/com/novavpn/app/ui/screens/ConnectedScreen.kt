@@ -62,6 +62,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.novavpn.app.ui.components.ChevronIcon
 import com.novavpn.app.ui.components.OrbView
+import com.novavpn.app.ui.components.PILL_OVERLAY_ALPHA
+import com.novavpn.app.ui.components.chipSurface
 import com.novavpn.app.ui.components.SlideDirection
 import com.novavpn.app.ui.components.SlideToggle
 import com.novavpn.app.ui.theme.Nova
@@ -161,8 +163,7 @@ fun ConnectedScreen(
                 Modifier
                     .fillMaxWidth()
                     .pressable(cardShape, Press.Card, onClick = onOpenRegions)
-                    .background(Nova.Card)
-                    .border(1.dp, Nova.CardBorder, cardShape)
+                    .chipSurface(cardShape, fillAlpha = PILL_OVERLAY_ALPHA)
                     .padding(start = 26.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
