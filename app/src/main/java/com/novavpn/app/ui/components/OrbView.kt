@@ -16,6 +16,8 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.geometry.Rect
@@ -155,7 +157,7 @@ fun OrbView(modifier: Modifier = Modifier, speed: Float = 1f) {
     }
 }
 
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCopy(
+private fun DrawScope.drawCopy(
     bitmap: android.graphics.Bitmap,
     current: Current,
     verts: FloatArray,
