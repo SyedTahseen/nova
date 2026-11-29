@@ -25,13 +25,6 @@ Three screens from the design: **Home** (map + region chips + slide-to-connect),
 - Signal icon colour on the Regions list is a live TCP ping to each server (green < 120 ms, orange < 250 ms, red slower, grey unreachable).
 - Picking a different region while connected switches the tunnel without disconnecting first.
 
-## Settings
-
-- **NetShield** blocks a built-in list of ad / tracker / analytics domains (`core/NetShield.kt`) through Xray routing; it reads the domain from TLS / HTTP / QUIC traffic. It is not a malware or phishing feed.
-- **Kill switch**: if Xray dies or a reconnect fails, the tunnel is replaced by one that drops all traffic until you reconnect or disconnect. For protection that also covers Nova being closed or killed, use Android's *Always-on VPN* + *Block connections without VPN* (the Settings row opens it).
-- **Split tunneling**: bypass selected apps, or send only selected apps through the VPN (`VpnService.Builder` allowed / disallowed applications).
-- **Support**: contact email is `SUPPORT_EMAIL` in `ui/screens/SettingsScreen.kt` (placeholder, change it); "Share diagnostics" sends app/device info and the core log, never server links.
-
 ## Known gaps / things to check
 
 - **Not compiled or run yet.** It was written without an Android SDK or network, so expect to fix a few compile errors on first sync.

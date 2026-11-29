@@ -14,7 +14,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.core.content.ContextCompat
 import com.novavpn.app.data.Region
-import com.novavpn.app.data.SettingsStore
 import com.novavpn.app.ui.NovaApp
 import com.novavpn.app.ui.theme.NovaTheme
 import com.novavpn.app.vpn.VpnController
@@ -43,7 +42,6 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
-        SettingsStore.init(this)
 
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
