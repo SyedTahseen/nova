@@ -41,7 +41,7 @@ import com.novavpn.app.ui.theme.NovaType
  * is open but not yet wired to the VPN service. Each one gets connected later, one by one.
  */
 @Composable
-fun SettingsScreen(onBack: () -> Unit) {
+fun SettingsScreen(onBack: () -> Unit, onOpenSplitTunnel: () -> Unit) {
     val context = LocalContext.current
     val version = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
@@ -61,9 +61,6 @@ fun SettingsScreen(onBack: () -> Unit) {
     var allowLan by rememberSaveable { mutableStateOf(true) }
     var ipv6 by rememberSaveable { mutableStateOf(false) }
     var mtu by rememberSaveable { mutableStateOf("1500") }
-
-    // Apps
-    var perAppMode by rememberSaveable { mutableStateOf("All apps") }
 
     // App
     var notifications by rememberSaveable { mutableStateOf(true) }
@@ -118,9 +115,10 @@ fun SettingsScreen(onBack: () -> Unit) {
 
         SettingsHeading("Apps")
         SettingsGroup {
-            SettingsChoiceRow(
+            SettingsLinkRow(
                 SettingsGlyph.Split, "Split tunneling",
-                listOf("All apps", "Only selected", "All except selected"), perAppMode, { perAppMode = it },
+                onClick = onOpenSplitTunnel,
+                value = com.novavpn.app.data.SplitTunnel.summary(context),
                 divider = false,
             )
         }

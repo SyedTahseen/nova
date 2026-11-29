@@ -91,8 +91,8 @@ class NovaVpnService : VpnService() {
                 .addRoute("::", 0)
                 .addDnsServer("1.1.1.1")
                 .addDnsServer("8.8.8.8")
-            // Xray's own outbound sockets must not loop back into the tunnel.
-            runCatching { builder.addDisallowedApplication(packageName) }
+            // Split tunneling; also keeps Xray's own outbound sockets out of the tunnel.
+            com.novavpn.app.data.SplitTunnel.apply(builder, applicationContext)
 
             val pfd = builder.establish() ?: error("VPN permission was revoked")
             tun = pfd

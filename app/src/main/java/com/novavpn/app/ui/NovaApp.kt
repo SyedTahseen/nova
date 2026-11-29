@@ -22,12 +22,13 @@ import com.novavpn.app.ui.screens.HomeScreen
 import com.novavpn.app.ui.screens.REGION_ROW_START
 import com.novavpn.app.ui.screens.RegionsScreen
 import com.novavpn.app.ui.screens.SettingsScreen
+import com.novavpn.app.ui.screens.SplitTunnelScreen
 import com.novavpn.app.ui.theme.Nova
 import com.novavpn.app.vpn.VpnController
 import com.novavpn.app.vpn.VpnStatus
 
 /** The screens of the app. Exactly one is shown at a time; Settings and Regions slide over the main screen. */
-private enum class Screen { Home, Connected, Settings, Regions }
+private enum class Screen { Home, Connected, Settings, Regions, Apps }
 
 @Composable
 fun NovaApp(
@@ -60,7 +61,11 @@ fun NovaApp(
     }
 
     fun goBack() {
-        sub = if (sub == "regions") regionsParent else "main"
+        sub = when (sub) {
+            "regions" -> regionsParent
+            "apps" -> "settings"
+            else -> "main"
+        }
         openAddOnShow = false
     }
     // Regions registers its own handler for closing the search field first; that one wins while searching.
@@ -72,6 +77,7 @@ fun NovaApp(
     val screen = when (sub) {
         "settings" -> Screen.Settings
         "regions" -> Screen.Regions
+        "apps" -> Screen.Apps
         else -> if (inSession) Screen.Connected else Screen.Home
     }
 
@@ -82,6 +88,8 @@ fun NovaApp(
             transitionSpec = {
                 when {
                     // Closing a panel: it slides back the way it came, over the screen below.
+                    initialState == Screen.Apps -> panelTransition(entering = false, fromLeft = false)
+                    targetState == Screen.Apps -> panelTransition(entering = true, fromLeft = false)
                     initialState == Screen.Regions -> panelTransition(entering = false, fromLeft = false)
                     initialState == Screen.Settings -> panelTransition(entering = false, fromLeft = true)
                     // Opening: Regions rises from the bottom, Settings comes in from the left.
@@ -118,7 +126,9 @@ fun NovaApp(
                     },
                 )
 
-                Screen.Settings -> SettingsScreen(onBack = { goBack() })
+                Screen.Settings -> SettingsScreen(onBack = { goBack() }, onOpenSplitTunnel = { sub = "apps" })
+
+                Screen.Apps -> SplitTunnelScreen(onBack = { goBack() })
 
                 Screen.Regions -> RegionsScreen(
                     vm = vm,

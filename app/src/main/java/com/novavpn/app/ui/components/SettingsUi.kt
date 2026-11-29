@@ -59,7 +59,7 @@ fun SettingsIcon(glyph: SettingsGlyph, color: Color, modifier: Modifier = Modifi
     Canvas(modifier) {
         val w = size.width
         val h = size.height
-        val st = Stroke(1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val st = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
         fun p(x: Float, y: Float) = Offset(w * x, h * y)
         fun line(a: Offset, b: Offset) = drawLine(color, a, b, st.width, StrokeCap.Round)
         fun path(build: Path.() -> Unit) = drawPath(Path().apply(build), color, style = st)
