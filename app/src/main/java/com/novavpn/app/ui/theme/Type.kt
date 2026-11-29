@@ -17,7 +17,7 @@ object NovaType {
     val Headline = TextStyle(fontSize = 29.sp, lineHeight = 32.sp, fontWeight = FontWeight.SemiBold)  // promo banner title
     val ScreenTitle = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
     val Title = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.SemiBold)     // card titles
-    val Status = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Medium)      // "Connected"
+    val Status = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Normal)      // "Connected"
     val CardTitle = TextStyle(fontSize = 17.sp)                                   // "Download" / "Upload" labels, speed unit
     val Heading = TextStyle(fontSize = 19.sp, fontWeight = FontWeight.SemiBold)   // section headings
     val Button = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
