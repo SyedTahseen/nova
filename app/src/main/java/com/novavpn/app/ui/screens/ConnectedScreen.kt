@@ -122,7 +122,7 @@ fun ConnectedScreen(
         ) {
             // Orb + status + timer. Takes all spare height; the orb's bottom edge rests on the location card.
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
-                val rimDiameter = minOf(maxWidth * 0.75f, maxHeight - 8.dp)
+                val rimDiameter = minOf(maxWidth * 0.84f, maxHeight - 8.dp)
                 val orbSize = rimDiameter / 0.76f          // OrbView draws its rim at 76% of its size
                 Box(
                     Modifier
