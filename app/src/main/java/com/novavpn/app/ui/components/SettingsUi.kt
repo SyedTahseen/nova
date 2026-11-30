@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import com.novavpn.app.data.ThemeChoice
 import com.novavpn.app.ui.Motion
 import com.novavpn.app.ui.Press
 import com.novavpn.app.ui.pressable
@@ -166,7 +167,7 @@ fun SettingsIcon(glyph: SettingsGlyph, color: Color, modifier: Modifier = Modifi
 @Composable
 fun NovaSwitch(checked: Boolean) {
     val track by animateColorAsState(if (checked) Nova.Lime else Nova.BarTrack, tween(Motion.Short), label = "switchTrack")
-    val knob by animateColorAsState(if (checked) Nova.Black else Nova.IconMuted, tween(Motion.Short), label = "switchKnob")
+    val knob by animateColorAsState(if (checked) Nova.OnLime else Nova.IconMuted, tween(Motion.Short), label = "switchKnob")
     val x by animateDpAsState(if (checked) 23.dp else 3.dp, tween(Motion.Short, easing = Motion.Standard), label = "switchX")
     Box(
         Modifier
@@ -308,8 +309,6 @@ fun SettingsInfoRow(glyph: SettingsGlyph, title: String, value: String, divider:
 
 // --- appearance picker ------------------------------------------------------------------------
 
-enum class ThemeChoice(val label: String) { System("System"), Light("Light"), Dark("Dark") }
-
 /** Three phone previews (System / Light / Dark); the selected one gets a lime outline and a check. */
 @Composable
 fun AppearancePicker(selected: ThemeChoice, onSelect: (ThemeChoice) -> Unit) {
@@ -346,7 +345,7 @@ fun AppearancePicker(selected: ThemeChoice, onSelect: (ThemeChoice) -> Unit) {
                                 .clip(CircleShape)
                                 .background(Nova.Lime),
                             contentAlignment = Alignment.Center,
-                        ) { CheckIcon(Nova.Black, Modifier.size(14.dp)) }
+                        ) { CheckIcon(Nova.OnLime, Modifier.size(14.dp)) }
                     }
                 }
                 Text(

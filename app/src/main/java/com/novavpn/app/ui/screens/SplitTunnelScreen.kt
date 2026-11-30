@@ -185,6 +185,6 @@ private fun AppRow(app: AppEntry, checked: Boolean, enabled: Boolean, onToggle: 
                     else Modifier.border(1.5.dp, Nova.BarOff, RoundedCornerShape(8.dp)),
                 ),
             contentAlignment = Alignment.Center,
-        ) { if (checked) CheckIcon(Nova.Black, Modifier.size(16.dp)) }
+        ) { if (checked) CheckIcon(Nova.OnLime, Modifier.size(16.dp)) }
     }
 }

@@ -6,6 +6,8 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
+import android.net.Network
 import android.net.TrafficStats
 import android.net.VpnService
 import android.os.Build
@@ -19,11 +21,16 @@ import com.novavpn.app.R
 import com.novavpn.app.core.ServerLink
 import com.novavpn.app.core.XrayConfigBuilder
 import com.novavpn.app.core.XrayCore
+import com.novavpn.app.data.AppSettings
+import com.novavpn.app.data.SplitTunnel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
@@ -37,10 +44,18 @@ import java.net.UnknownHostException
 
 class NovaVpnService : VpnService() {
 
+    /** What the user asked to connect to. */
+    private class Target(val id: String?, val label: String, val link: String)
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var tun: ParcelFileDescriptor? = null
     private var connectJob: Job? = null
     private var speedJob: Job? = null
+
+    private var netCallback: ConnectivityManager.NetworkCallback? = null
+
+    /** Pinged when the device's default network changed or came back; wakes the health check and reconnect waits. */
+    private val netSignal = Channel<Unit>(Channel.CONFLATED)
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
@@ -53,10 +68,12 @@ class NovaVpnService : VpnService() {
                     return START_NOT_STICKY
                 }
                 enterForeground(notification("Connecting…", label))
+                watchNetwork()
+                val target = Target(id, label, link)
                 val previous = connectJob
                 connectJob = scope.launch {
                     previous?.cancelAndJoin()
-                    connect(id, label, link)
+                    runSession(target)
                 }
             }
 
@@ -65,15 +82,74 @@ class NovaVpnService : VpnService() {
         return START_NOT_STICKY
     }
 
-    private suspend fun connect(id: String?, label: String, link: String) {
-        VpnController.update { VpnState(VpnStatus.Connecting, id, label) }
-        VpnController.setSpeed(Speed())
+    // --- session: connect, watch, reconnect -----------------------------------------------------
+
+    /**
+     * Lives as long as the user wants to be connected. The first connection failing ends it with the
+     * reason. Once connected, a dropped tunnel is either retried ("Reconnect automatically"), held
+     * shut ("Kill switch"), or reported as an error, depending on the settings.
+     */
+    private suspend fun runSession(t: Target) {
+        connectOnce(t, reconnecting = false)?.let { failSession(it); return }
+
+        while (true) {
+            var reason = watchTunnel()
+            val killSwitch = AppSettings.killSwitch(this)
+
+            if (!AppSettings.autoReconnect(this)) {
+                if (!killSwitch) { failSession(reason); return }
+                blockTraffic(t.label)
+                VpnController.update {
+                    VpnState(VpnStatus.Blocked, t.id, t.label, warning = "$reason. Traffic is blocked until you reconnect or disconnect.")
+                }
+                notifyUpdate(notification("Traffic blocked", t.label))
+                awaitCancellation()
+            }
+
+            // Reconnect, backing off between attempts. With the kill switch on, nothing leaks meanwhile.
+            if (killSwitch) blockTraffic(t.label) else XrayCore.stop()
+            var attempt = 0
+            while (true) {
+                VpnController.update {
+                    VpnState(VpnStatus.Connecting, t.id, t.label, warning = "$reason – reconnecting…")
+                }
+                notifyUpdate(notification("Reconnecting…", t.label))
+                val pause = RECONNECT_DELAYS_MS[minOf(attempt, RECONNECT_DELAYS_MS.lastIndex)]
+                withTimeoutOrNull(pause) { netSignal.receive() } // a network change cuts the wait short
+                val error = connectOnce(t, reconnecting = true)
+                if (error == null) break
+                reason = error.lineSequence().first()
+                attempt++
+                if (attempt < MAX_RECONNECT_ATTEMPTS) continue
+
+                // Out of attempts.
+                if (!killSwitch) { failSession(error); return }
+                VpnController.update {
+                    VpnState(VpnStatus.Blocked, t.id, t.label, warning = "Couldn't reconnect ($reason). Traffic is blocked until the network changes or you disconnect.")
+                }
+                notifyUpdate(notification("Traffic blocked", t.label))
+                netSignal.receive() // wait for the network to change, then try a fresh round
+                attempt = 0
+            }
+        }
+    }
+
+    /**
+     * Brings the tunnel up. Returns null on success, otherwise the reason it failed. On failure the
+     * core is stopped but the tunnel interface is left as it is: the caller either closes it
+     * ([failSession]) or keeps it to block traffic.
+     */
+    private suspend fun connectOnce(t: Target, reconnecting: Boolean): String? {
+        if (!reconnecting) {
+            VpnController.update { VpnState(VpnStatus.Connecting, t.id, t.label) }
+            VpnController.setSpeed(Speed())
+        }
         try {
             speedJob?.cancel()
-            teardownCore()
+            XrayCore.stop()
 
-            val server = ServerLink.parse(link)
-            if (server.host.endsWith("example.com") || "REPLACE" in link) {
+            val server = ServerLink.parse(t.link)
+            if (server.host.endsWith("example.com") || "REPLACE" in t.link) {
                 error("This is a placeholder server. Add your real server with the + button in Regions.")
             }
             preflight(server)
@@ -82,20 +158,11 @@ class NovaVpnService : VpnService() {
             runCatching { logFile.delete() }
             val config = XrayConfigBuilder.build(server, logFile.absolutePath)
 
-            val builder = Builder()
-                .setSession(label)
-                .setMtu(1500)
-                .addAddress("10.10.14.1", 30)
-                .addRoute("0.0.0.0", 0)
-                .addAddress("fd00:10:14::1", 126)
-                .addRoute("::", 0)
-                .addDnsServer("1.1.1.1")
-                .addDnsServer("8.8.8.8")
-            // Split tunneling; also keeps Xray's own outbound sockets out of the tunnel.
-            com.novavpn.app.data.SplitTunnel.apply(builder, applicationContext)
-
-            val pfd = builder.establish() ?: error("VPN permission was revoked")
+            // Establishing again replaces the previous interface, so a blocking one never has a gap.
+            val pfd = newBuilder(t.label).establish() ?: error("VPN permission was revoked")
+            val previous = tun
             tun = pfd
+            runCatching { previous?.close() }
 
             XrayCore.start(applicationContext, config, pfd.fd)
 
@@ -103,24 +170,115 @@ class NovaVpnService : VpnService() {
             check(XrayCore.isRunning) { "Xray core failed to start" }
 
             VpnController.update {
-                VpnState(VpnStatus.Connected, id, label, connectedAtMs = System.currentTimeMillis())
+                VpnState(VpnStatus.Connected, t.id, t.label, connectedAtMs = System.currentTimeMillis())
             }
-            notifyUpdate(notification("Connected", label))
+            notifyUpdate(notification("Connected", t.label))
             startSpeedMonitor()
-            verifyTunnel(id)
+            verifyTunnel(t.id)
+            return null
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
             val reason = e.message ?: "Connection failed"
             val detail = XrayCore.logTail(applicationContext)
-            teardownCore()
-            VpnController.update {
-                VpnState(error = if (detail != null && detail !in reason) "$reason\n$detail" else reason)
-            }
-            VpnController.setSpeed(Speed())
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
+            XrayCore.stop()
+            return if (detail != null && detail !in reason) "$reason\n$detail" else reason
         }
+    }
+
+    /** Returns the reason once the tunnel stops working. Suspends for as long as it is healthy. */
+    private suspend fun watchTunnel(): String {
+        var failures = 0
+        var sinceProbe = 0L
+        while (true) {
+            // Check every few seconds, or soon after the device switched networks.
+            val networkChanged = withTimeoutOrNull(WATCH_TICK_MS) { netSignal.receive(); true } == true
+            if (networkChanged) delay(NETWORK_SETTLE_MS)
+            sinceProbe += if (networkChanged) NETWORK_SETTLE_MS else WATCH_TICK_MS
+
+            if (!XrayCore.isRunning) return "Connection lost"
+
+            if (networkChanged || sinceProbe >= PROBE_EVERY_MS) {
+                sinceProbe = 0
+                // Null = this libv2ray build can't measure; then only "core stopped" counts as a drop.
+                val ms = XrayCore.measureDelay(PROBE_URL)
+                if (ms != null && ms < 0) {
+                    failures++
+                    // Right after a network change one failed request is enough; otherwise ask twice.
+                    if (networkChanged || failures >= 2) return "Server stopped responding"
+                } else {
+                    failures = 0
+                }
+            }
+        }
+    }
+
+    /** Ends the session with an error the UI shows on the home screen. */
+    private fun failSession(reason: String) {
+        speedJob?.cancel()
+        teardownCore()
+        VpnController.update { VpnState(error = reason) }
+        VpnController.setSpeed(Speed())
+        stopWatchingNetwork()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    private fun newBuilder(label: String): Builder {
+        val builder = Builder()
+            .setSession(label)
+            .setMtu(1500)
+            .addAddress("10.10.14.1", 30)
+            .addRoute("0.0.0.0", 0)
+            .addAddress("fd00:10:14::1", 126)
+            .addRoute("::", 0)
+            .addDnsServer("1.1.1.1")
+            .addDnsServer("8.8.8.8")
+        // Split tunneling; also keeps Xray's own outbound sockets out of the tunnel.
+        SplitTunnel.apply(builder, applicationContext)
+        return builder
+    }
+
+    /**
+     * Kill switch: stops the core but keeps a tunnel interface nothing reads from. Apps still send
+     * into it and the packets go nowhere, so nothing reaches the network outside the VPN.
+     */
+    private fun blockTraffic(label: String) {
+        XrayCore.stop()
+        val previous = tun
+        tun = runCatching { newBuilder(label).establish() }.getOrNull()
+        runCatching { previous?.close() }
+    }
+
+    // --- network changes ------------------------------------------------------------------------
+
+    private fun watchNetwork() {
+        if (netCallback != null) return
+        val cm = getSystemService(ConnectivityManager::class.java) ?: return
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            private var last: Network? = null
+            private var lost = false
+
+            override fun onAvailable(network: Network) {
+                // The first callback just reports the current network; only a switch or a return counts.
+                if (lost || (last != null && last != network)) netSignal.trySend(Unit)
+                last = network
+                lost = false
+            }
+
+            override fun onLost(network: Network) {
+                if (network == last) lost = true
+            }
+        }
+        // This app is kept out of the tunnel, so this is the real (underlying) network.
+        if (runCatching { cm.registerDefaultNetworkCallback(callback) }.isSuccess) netCallback = callback
+    }
+
+    private fun stopWatchingNetwork() {
+        val callback = netCallback ?: return
+        netCallback = null
+        runCatching { getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(callback) }
+        netSignal.tryReceive()
     }
 
     /** Fails fast, with a readable reason, when the server can't even be resolved or reached. */
@@ -145,7 +303,7 @@ class NovaVpnService : VpnService() {
     private fun verifyTunnel(id: String?) {
         scope.launch {
             delay(800)
-            val ms = XrayCore.measureDelay("https://www.gstatic.com/generate_204") ?: return@launch
+            val ms = XrayCore.measureDelay(PROBE_URL) ?: return@launch
             if (ms < 0) {
                 val detail = XrayCore.logTail(applicationContext)
                 VpnController.update {
@@ -158,9 +316,10 @@ class NovaVpnService : VpnService() {
     }
 
     private fun disconnect() {
-        VpnController.update { it.copy(status = VpnStatus.Disconnecting) }
+        VpnController.update { it.copy(status = VpnStatus.Disconnecting, warning = null) }
         connectJob?.cancel()
         speedJob?.cancel()
+        stopWatchingNetwork()
         scope.launch {
             teardownCore()
             VpnController.update { VpnState() }
@@ -211,6 +370,7 @@ class NovaVpnService : VpnService() {
     }
 
     override fun onDestroy() {
+        stopWatchingNetwork()
         scope.cancel()
         teardownCore()
         VpnController.update { VpnState() }
@@ -267,5 +427,11 @@ class NovaVpnService : VpnService() {
     private companion object {
         const val CHANNEL_ID = "vpn_status"
         const val NOTIF_ID = 1
+        const val PROBE_URL = "https://www.gstatic.com/generate_204"
+        const val WATCH_TICK_MS = 10_000L
+        const val PROBE_EVERY_MS = 60_000L
+        const val NETWORK_SETTLE_MS = 1_500L
+        const val MAX_RECONNECT_ATTEMPTS = 6
+        val RECONNECT_DELAYS_MS = longArrayOf(1_000, 2_000, 4_000, 8_000, 15_000, 30_000)
     }
 }

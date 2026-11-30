@@ -215,7 +215,7 @@ private fun ScannerContent(onResult: (String) -> Unit, onClose: () -> Unit) {
                         selected = torchOn,
                         enabled = hasFlash,
                         onClick = { torchOn = !torchOn },
-                    ) { FlashIcon(if (torchOn) Nova.Lime else Nova.White, filled = torchOn, modifier = Modifier.size(20.dp)) }
+                    ) { FlashIcon(if (torchOn) Nova.LimeInk else Nova.White, filled = torchOn, modifier = Modifier.size(20.dp)) }
                 }
                 ScannerButton(
                     label = "Album",
@@ -238,7 +238,7 @@ private fun ScannerButton(
 ) {
     val shape = NovaShapes.Pill
     // Fully opaque in every state (the camera must not show through); selected = lime-tinted fill + lime outline.
-    val fill by animateColorAsState(if (selected) Color(0xFF292C1C) else Nova.Pill, tween(Motion.Short), label = "btnFill")
+    val fill by animateColorAsState(if (selected) (if (Nova.isDark) Color(0xFF292C1C) else Color(0xFFF1F7C8)) else Nova.Pill, tween(Motion.Short), label = "btnFill")
     val outline by animateColorAsState(if (selected) Nova.Lime else Nova.PillBorder, tween(Motion.Short), label = "btnBorder")
     Row(
         modifier
@@ -256,7 +256,7 @@ private fun ScannerButton(
             label,
             color = when {
                 !enabled -> Nova.Gray
-                selected -> Nova.Lime
+                selected -> Nova.LimeInk
                 else -> Nova.White
             },
             style = NovaType.Secondary,

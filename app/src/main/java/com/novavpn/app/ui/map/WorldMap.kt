@@ -312,7 +312,7 @@ fun WorldMap(
                 Modifier.size(30.dp).clip(CircleShape).background(Nova.Lime),
                 contentAlignment = Alignment.Center,
             ) {
-                SignalIcon(Nova.Black, Modifier.size(16.dp))
+                SignalIcon(Nova.OnLime, Modifier.size(16.dp))
             }
             Text(
                 selected.label,

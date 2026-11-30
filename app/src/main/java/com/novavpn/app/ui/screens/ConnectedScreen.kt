@@ -97,6 +97,7 @@ fun ConnectedScreen(
         VpnStatus.Connecting -> "Connecting…"
         VpnStatus.Disconnecting -> "Disconnecting…"
         VpnStatus.Disconnected -> "Disconnected"
+        VpnStatus.Blocked -> "Traffic blocked"
     }
     val live = vpn.status == VpnStatus.Connected
 
@@ -136,7 +137,7 @@ fun ConnectedScreen(
                     OrbView(Modifier.fillMaxSize(), speed = if (live) 1f else 2.5f)
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         val statusColor by animateColorAsState(
-                            if (live) Nova.Lime else Nova.White.copy(alpha = 0.85f),
+                            if (live) Nova.LimeInk else Nova.White.copy(alpha = 0.85f),
                             tween(Motion.Long, easing = Motion.Standard), label = "statusColor",
                         )
                         AnimatedContent(
@@ -216,7 +217,7 @@ fun ConnectedScreen(
                 labelColor = Nova.Red,
                 direction = SlideDirection.Left,
                 onComplete = onDisconnect,
-                enabled = vpn.status == VpnStatus.Connected || vpn.status == VpnStatus.Connecting,
+                enabled = vpn.status == VpnStatus.Connected || vpn.status == VpnStatus.Connecting || vpn.status == VpnStatus.Blocked,
             )
             Spacer(Modifier.height(16.dp))
         }

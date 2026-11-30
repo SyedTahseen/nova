@@ -491,7 +491,7 @@ private fun RegionsHeader(
                         onValueChange = onQueryChange,
                         singleLine = true,
                         textStyle = NovaType.Body.copy(color = Nova.White),
-                        cursorBrush = SolidColor(Nova.Lime),
+                        cursorBrush = SolidColor(Nova.LimeInk),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
                         modifier = Modifier.fillMaxWidth().focusRequester(focus),
@@ -610,7 +610,7 @@ private fun SubscriptionDialog(
                 NovaTextField(url, onUrlChange, "https://…", singleLine = false, keyboardType = KeyboardType.Uri)
                 NovaTextField(name, { name = it }, "Name (optional)", singleLine = true, keyboardType = KeyboardType.Text)
                 TextButton(onClick = { onUrlChange(onPaste()) }, enabled = !busy) {
-                    Text("Paste from clipboard", color = Nova.Lime)
+                    Text("Paste from clipboard", color = Nova.LimeInk)
                 }
                 if (busy) Text("Downloading…", color = Nova.TextMuted, style = NovaType.Caption)
                 error?.let { Text(it, color = Nova.Red, style = NovaType.Caption) }
@@ -619,7 +619,7 @@ private fun SubscriptionDialog(
         confirmButton = {
             val ok = url.isNotBlank() && !busy
             TextButton(onClick = { onSubmit(name, url) }, enabled = ok) {
-                Text("Add", color = if (ok) Nova.Lime else Nova.Gray)
+                Text("Add", color = if (ok) Nova.LimeInk else Nova.Gray)
             }
         },
         dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text("Cancel", color = Nova.White) } },
@@ -658,7 +658,7 @@ private fun ManualDialog(
                     NovaTextField(link, { link = it; error = null }, "vless://, vmess://, trojan://, ss://…", false, KeyboardType.Uri)
                     NovaTextField(linkName, { linkName = it }, "Name (optional)", true, KeyboardType.Text)
                     TextButton(onClick = { link = onPaste(); error = null }) {
-                        Text("Paste from clipboard", color = Nova.Lime)
+                        Text("Paste from clipboard", color = Nova.LimeInk)
                     }
                 } else {
                     NovaChipRow(protocols, f.protocol) { p ->
@@ -737,7 +737,7 @@ private fun ManualDialog(
                         e.message ?: "Check the fields"
                     }
                 }
-            }) { Text("Add", color = Nova.Lime) }
+            }) { Text("Add", color = Nova.LimeInk) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = Nova.White) } },
     )
@@ -782,7 +782,7 @@ private fun Banner(regions: List<Region>, onClick: () -> Unit) {
                 .background(Nova.White),
             contentAlignment = Alignment.Center,
         ) {
-            ChevronIcon(Nova.Black, Modifier.size(22.dp))
+            ChevronIcon(Nova.OnLime, Modifier.size(22.dp))
         }
 
         Row(
@@ -805,7 +805,7 @@ private fun Banner(regions: List<Region>, onClick: () -> Unit) {
                         .background(Nova.White)
                         .border(1.5.dp, Nova.BannerBase, CircleShape),
                     contentAlignment = Alignment.Center,
-                ) { Text("+", color = Nova.Black, style = NovaType.ButtonBold) }
+                ) { Text("+", color = Nova.OnLime, style = NovaType.ButtonBold) }
             }
             Text(
                 "Europe, USA, Canada",
@@ -832,7 +832,7 @@ private fun RegionRow(
     val bg by animateColorAsState(if (selected) Nova.Lime else Nova.Card, tween(Motion.Medium, easing = Motion.Standard), label = "rowBg")
     val rowBorder by animateColorAsState(if (selected) Nova.Lime else Nova.CardBorder, tween(Motion.Medium, easing = Motion.Standard), label = "rowBorder")
     val nameColor by animateColorAsState(
-        if (selected) Nova.Black else Nova.White.copy(alpha = 0.78f), tween(Motion.Medium), label = "rowName",
+        if (selected) Nova.OnLime else Nova.White.copy(alpha = 0.78f), tween(Motion.Medium), label = "rowName",
     )
     var menuOpen by remember { mutableStateOf(false) }
     val hasMenu = onCopy != null || onDelete != null
@@ -863,7 +863,7 @@ private fun RegionRow(
             if (pingMs != null) {
                 Text(
                     "$pingMs ms",
-                    color = if (selected) Nova.Black.copy(alpha = 0.7f) else Nova.TextMuted,
+                    color = if (selected) Nova.OnLime.copy(alpha = 0.7f) else Nova.TextMuted,
                     style = NovaType.Small,
                     modifier = Modifier.padding(end = 10.dp),
                 )
@@ -874,11 +874,11 @@ private fun RegionRow(
                     .size(54.dp)
                     .clip(btnShape)
                     .background(if (selected) Color.Transparent else Nova.CardRaised)
-                    .border(1.dp, if (selected) Nova.Black.copy(alpha = 0.85f) else Nova.CardBorder, btnShape),
+                    .border(1.dp, if (selected) Nova.OnLime.copy(alpha = 0.85f) else Nova.CardBorder, btnShape),
                 contentAlignment = Alignment.Center,
             ) {
                 if (selected) {
-                    CheckIcon(Nova.Black, Modifier.size(22.dp))
+                    CheckIcon(Nova.OnLime, Modifier.size(22.dp))
                 } else {
                     SignalIcon(pingColor(pingMs), Modifier.size(20.dp))
                 }

@@ -158,7 +158,7 @@ fun SlideToggle(
                 },
             contentAlignment = Alignment.Center,
         ) {
-            DotsGridIcon(Nova.IconMuted)
+            DotsGridIcon(Nova.KnobGlyph)
         }
     }
 }

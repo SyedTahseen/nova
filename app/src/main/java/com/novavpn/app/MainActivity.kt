@@ -2,7 +2,9 @@ package com.novavpn.app
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
@@ -12,11 +14,18 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.core.content.ContextCompat
+import com.novavpn.app.data.AppSettings
 import com.novavpn.app.data.Region
+import com.novavpn.app.data.ThemeChoice
 import com.novavpn.app.ui.NovaApp
 import com.novavpn.app.ui.theme.NovaTheme
 import com.novavpn.app.vpn.VpnController
+import com.novavpn.app.vpn.VpnStatus
 
 class MainActivity : ComponentActivity() {
 
@@ -37,10 +46,13 @@ class MainActivity : ComponentActivity() {
     ) { /* VPN works either way; the status notification is just hidden if denied. */ }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-        )
+        // Right colours from the first frame; the Compose side keeps them in sync when the theme changes.
+        val systemDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        applySystemBars(when (AppSettings.theme(this)) {
+            ThemeChoice.System -> systemDark
+            ThemeChoice.Light -> false
+            ThemeChoice.Dark -> true
+        })
         super.onCreate(savedInstanceState)
 
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -50,8 +62,28 @@ class MainActivity : ComponentActivity() {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
 
+        // Connect on a cold start only, and only once the VPN permission has been granted before,
+        // so opening the app never throws a system dialog at the user.
+        if (savedInstanceState == null &&
+            vm.autoConnect.value &&
+            VpnController.state.value.status == VpnStatus.Disconnected &&
+            VpnService.prepare(this) == null
+        ) {
+            vm.region(vm.selectedId.value)?.let { vm.markRecent(it.id); connect(it) }
+        }
+
         setContent {
-            NovaTheme {
+            val choice by vm.theme.collectAsStateWithLifecycle()
+            val dark = when (choice) {
+                ThemeChoice.System -> isSystemInDarkTheme()
+                ThemeChoice.Light -> false
+                ThemeChoice.Dark -> true
+            }
+            DisposableEffect(dark) {
+                applySystemBars(dark)
+                onDispose { }
+            }
+            NovaTheme(dark = dark) {
                 NovaApp(
                     vm = vm,
                     onConnect = ::connect,
@@ -59,6 +91,13 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    /** Status/navigation bar icons and the window background follow the theme. */
+    private fun applySystemBars(dark: Boolean) {
+        val style = if (dark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+        window.setBackgroundDrawable(ColorDrawable(if (dark) 0xFF000000.toInt() else 0xFFF2F2F5.toInt()))
     }
 
     private fun connect(region: Region) {

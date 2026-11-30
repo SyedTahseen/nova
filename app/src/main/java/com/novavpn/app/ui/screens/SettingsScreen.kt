@@ -1,5 +1,7 @@
 package com.novavpn.app.ui.screens
 
+import android.content.Intent
+import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -11,15 +13,19 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.novavpn.app.MainViewModel
+import com.novavpn.app.data.ProtocolPref
 import com.novavpn.app.data.SplitTunnel
 import com.novavpn.app.ui.components.AppearancePicker
 import com.novavpn.app.ui.components.SettingsChoiceRow
@@ -28,24 +34,52 @@ import com.novavpn.app.ui.components.SettingsGroup
 import com.novavpn.app.ui.components.SettingsHeading
 import com.novavpn.app.ui.components.SettingsInfoRow
 import com.novavpn.app.ui.components.SettingsLinkRow
+import com.novavpn.app.ui.components.NovaDialog
 import com.novavpn.app.ui.components.SettingsToggleRow
-import com.novavpn.app.ui.components.ThemeChoice
 import com.novavpn.app.ui.theme.Nova
 import com.novavpn.app.ui.theme.NovaType
 
 /**
- * Settings. Split tunneling is real; every other option is a placeholder for now: the values are
- * remembered while the screen is open but not yet wired to the VPN service. Each one gets connected
- * later, one by one.
+ * Settings. Appearance, Connection and Split tunneling are real. The remaining sections are
+ * placeholders for now: their values are remembered while the screen is open but not yet wired
+ * to the VPN service. Each one gets connected later, one by one.
  */
 @Composable
-fun SettingsScreen(onOpenSplitTunnel: () -> Unit) {
+fun SettingsScreen(vm: MainViewModel, onOpenSplitTunnel: () -> Unit) {
     val context = LocalContext.current
     val version = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
             .getOrNull() ?: "1.0"
     }
-    var theme by rememberSaveable { mutableStateOf(ThemeChoice.System.name) }
+    val theme by vm.theme.collectAsStateWithLifecycle()
+    val autoConnect by vm.autoConnect.collectAsStateWithLifecycle()
+    val killSwitch by vm.killSwitch.collectAsStateWithLifecycle()
+    val autoReconnect by vm.autoReconnect.collectAsStateWithLifecycle()
+    val protocol by vm.protocol.collectAsStateWithLifecycle()
+    var killSwitchInfo by rememberSaveable { mutableStateOf(false) }
+
+    if (killSwitchInfo) {
+        NovaDialog(
+            title = "Kill switch is on",
+            onDismissRequest = { killSwitchInfo = false },
+            text = {
+                Text(
+                    "If the connection drops while Nova is running, all traffic is blocked until it reconnects, so nothing leaks. " +
+                        "It can't protect you when the app is stopped or the phone restarts. For that, turn on Always-on VPN " +
+                        "and Block connections without VPN for Nova in Android's VPN settings.",
+                    color = Nova.TextMuted,
+                    style = NovaType.Secondary,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    killSwitchInfo = false
+                    runCatching { context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS)) }
+                }) { Text("VPN settings", color = Nova.LimeInk) }
+            },
+            dismissButton = { TextButton(onClick = { killSwitchInfo = false }) { Text("Got it", color = Nova.White) } },
+        )
+    }
 
     Column(
         Modifier
@@ -66,14 +100,31 @@ fun SettingsScreen(onOpenSplitTunnel: () -> Unit) {
         )
 
         SettingsHeading("Appearance")
-        AppearancePicker(ThemeChoice.valueOf(theme)) { theme = it.name }
+        AppearancePicker(theme) { vm.setTheme(it) }
 
         SettingsHeading("Connection")
         SettingsGroup {
-            Toggle(SettingsGlyph.Bolt, "Auto-connect", false, "Connect when the app opens")
-            Toggle(SettingsGlyph.Shield, "Kill switch", false, "Block traffic if the VPN drops")
-            Toggle(SettingsGlyph.Wifi, "Reconnect automatically", true)
-            Choice(SettingsGlyph.Lock, "Protocol", listOf("Auto", "VLESS", "VMess", "Trojan", "Shadowsocks"), "Auto", divider = false)
+            SettingsToggleRow(
+                SettingsGlyph.Bolt, "Auto-connect", autoConnect, { vm.setAutoConnect(it) },
+                subtitle = "Connect when the app opens",
+            )
+            SettingsToggleRow(
+                SettingsGlyph.Shield, "Kill switch", killSwitch,
+                { on -> vm.setKillSwitch(on); if (on) killSwitchInfo = true },
+                subtitle = "Block traffic if the VPN drops",
+            )
+            SettingsToggleRow(
+                SettingsGlyph.Wifi, "Reconnect automatically", autoReconnect, { vm.setAutoReconnect(it) },
+                subtitle = "Retry when the connection drops or the network changes",
+            )
+            SettingsChoiceRow(
+                SettingsGlyph.Lock, "Protocol",
+                options = ProtocolPref.values().map { it.label },
+                selected = protocol.label,
+                onSelect = { vm.setProtocol(ProtocolPref.fromLabel(it)) },
+                subtitle = if (protocol == ProtocolPref.Auto) "Use every server" else "Only ${protocol.label} servers are shown",
+                divider = false,
+            )
         }
 
         SettingsHeading("Network")

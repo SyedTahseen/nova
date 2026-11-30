@@ -79,7 +79,7 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
             .pressable(NovaShapes.Pill, Press.Pill, onClick = onClick)
             .background(Nova.Lime),
         contentAlignment = Alignment.Center,
-    ) { Text(text, color = Nova.Black, style = NovaType.Button) }
+    ) { Text(text, color = Nova.OnLime, style = NovaType.Button) }
 }
 
 /** Card with a title, a short explanation and one action. [overlay] makes it slightly see-through (over the map). */
@@ -332,12 +332,12 @@ fun NovaMenuItem(text: String, checked: Boolean = false, color: Color = Nova.Whi
         text = {
             Text(
                 text,
-                color = if (checked) Nova.Lime else color,
+                color = if (checked) Nova.LimeInk else color,
                 style = if (checked) NovaType.BodyStrong else NovaType.Body,
             )
         },
         trailingIcon = if (checked) {
-            { CheckIcon(Nova.Lime, Modifier.size(18.dp)) }
+            { CheckIcon(Nova.LimeInk, Modifier.size(18.dp)) }
         } else null,
         colors = menuItemColors(color),
         contentPadding = MenuItemPadding,
@@ -397,7 +397,7 @@ fun NovaChipRow(options: List<String>, selected: String, onSelect: (String) -> U
                     .padding(horizontal = 14.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                val textColor by animateColorAsState(if (sel) Nova.Lime else Nova.White, tween(Motion.Short), label = "chipText")
+                val textColor by animateColorAsState(if (sel) Nova.LimeInk else Nova.White, tween(Motion.Short), label = "chipText")
                 Text(o, color = textColor, style = NovaType.Caption)
             }
         }
@@ -434,7 +434,7 @@ fun NovaTextField(
             singleLine = singleLine,
             maxLines = if (singleLine) 1 else 4,
             textStyle = NovaType.Secondary.copy(color = Nova.White),
-            cursorBrush = SolidColor(Nova.Lime),
+            cursorBrush = SolidColor(Nova.LimeInk),
             keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
             modifier = Modifier.fillMaxWidth(),
         )

@@ -9,7 +9,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
-enum class VpnStatus { Disconnected, Connecting, Connected, Disconnecting }
+/** [Blocked]: the tunnel dropped and the kill switch is holding all traffic back until the user reconnects or disconnects. */
+enum class VpnStatus { Disconnected, Connecting, Connected, Disconnecting, Blocked }
 
 data class VpnState(
     val status: VpnStatus = VpnStatus.Disconnected,

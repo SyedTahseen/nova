@@ -74,6 +74,8 @@ fun HomeScreen(
     pills: List<Region>,
     selected: Region?,
     error: String?,
+    /** Name of the protocol the server list is narrowed to (Settings > Protocol), or null for all. */
+    protocolFilter: String? = null,
     onSelect: (Region) -> Unit,
     onOpenRegions: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -127,8 +129,12 @@ fun HomeScreen(
 
             if (selected == null) {
                 EmptyStateCard(
-                    title = "No servers yet",
-                    message = "Add a vless, vmess, trojan, ss, socks or wireguard link. The flag and location are taken from the proxy name, e.g. Germany.",
+                    title = if (protocolFilter != null) "No $protocolFilter servers" else "No servers yet",
+                    message = if (protocolFilter != null) {
+                        "Protocol is set to $protocolFilter in Settings, so other servers are hidden. Set it to Auto to see them all, or add a $protocolFilter server."
+                    } else {
+                        "Add a vless, vmess, trojan, ss, socks or wireguard link. The flag and location are taken from the proxy name, e.g. Germany."
+                    },
                     actionLabel = "Add server",
                     onAction = onAddServer,
                     modifier = Modifier.padding(horizontal = 16.dp),
@@ -226,7 +232,7 @@ private fun RegionChip(region: Region, selected: Boolean, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         FlagBadge(region.code, size = 30)
-        val labelColor by animateColorAsState(if (selected) Nova.Lime else Nova.White, tween(Motion.Short), label = "chipLabel")
+        val labelColor by animateColorAsState(if (selected) Nova.LimeInk else Nova.White, tween(Motion.Short), label = "chipLabel")
         Text(
             text = region.label,
             color = labelColor,

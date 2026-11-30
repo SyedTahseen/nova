@@ -2,4 +2,6 @@
 <resources>
     <color name="nova_black">#FF000000</color>
     <color name="nova_lime">#FFE4FF4F</color>
+    <!-- Window background before the first frame is drawn: light by default, black in the system dark theme. -->
+    <color name="nova_window">#FFF2F2F5</color>
 </resources>

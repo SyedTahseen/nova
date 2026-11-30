@@ -6,10 +6,13 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.novavpn.app.core.Countries
 import com.novavpn.app.core.ServerLink
+import com.novavpn.app.data.AppSettings
+import com.novavpn.app.data.ProtocolPref
 import com.novavpn.app.data.Region
 import com.novavpn.app.data.RegionRepository
 import com.novavpn.app.data.Subscription
 import com.novavpn.app.data.SubscriptionClient
+import com.novavpn.app.data.ThemeChoice
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -49,14 +52,55 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _subs = MutableStateFlow(RegionRepository.loadSubscriptions(app))
     val subscriptions: StateFlow<List<Subscription>> = _subs.asStateFlow()
 
+    // --- settings -----------------------------------------------------------------------------
+
+    private val _theme = MutableStateFlow(AppSettings.theme(app))
+    val theme: StateFlow<ThemeChoice> = _theme.asStateFlow()
+
+    private val _autoConnect = MutableStateFlow(AppSettings.autoConnect(app))
+    val autoConnect: StateFlow<Boolean> = _autoConnect.asStateFlow()
+
+    private val _killSwitch = MutableStateFlow(AppSettings.killSwitch(app))
+    val killSwitch: StateFlow<Boolean> = _killSwitch.asStateFlow()
+
+    private val _autoReconnect = MutableStateFlow(AppSettings.autoReconnect(app))
+    val autoReconnect: StateFlow<Boolean> = _autoReconnect.asStateFlow()
+
+    private val _protocol = MutableStateFlow(AppSettings.protocol(app))
+    val protocol: StateFlow<ProtocolPref> = _protocol.asStateFlow()
+
+    fun setTheme(v: ThemeChoice) { _theme.value = v; AppSettings.setTheme(getApplication(), v) }
+    fun setAutoConnect(v: Boolean) { _autoConnect.value = v; AppSettings.setAutoConnect(getApplication(), v) }
+    fun setKillSwitch(v: Boolean) { _killSwitch.value = v; AppSettings.setKillSwitch(getApplication(), v) }
+    fun setAutoReconnect(v: Boolean) { _autoReconnect.value = v; AppSettings.setAutoReconnect(getApplication(), v) }
+
+    /** Switches the protocol filter. A selected server that is now hidden is replaced (for this session only). */
+    private fun firstVisibleId(list: List<Region> = _regions.value): String? =
+        list.firstOrNull { _protocol.value.accepts(it) }?.id
+
+    fun setProtocol(v: ProtocolPref) {
+        _protocol.value = v
+        AppSettings.setProtocol(getApplication(), v)
+        val visible = _regions.value.filter { v.accepts(it) }
+        val savedSel = prefs.getString(KEY_SELECTED, null)
+        // Prefer the server the user last picked on purpose; otherwise the first one that is visible.
+        _selectedId.value = visible.firstOrNull { it.id == savedSel }?.id ?: visible.firstOrNull()?.id
+    }
+
+    // --- servers ------------------------------------------------------------------------------
+
+    /** Every server we know, whatever the protocol filter says. Saving and deleting work on this list. */
     private val _regions = MutableStateFlow(bundled + RegionRepository.loadCustom(app))
-    val regions: StateFlow<List<Region>> = _regions.asStateFlow()
+
+    /** The servers the user can see and use: [_regions] narrowed by the protocol filter. */
+    val regions: StateFlow<List<Region>> = combine(_regions, _protocol) { all, p -> all.filter { p.accepts(it) } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, _regions.value.filter { _protocol.value.accepts(it) })
 
     private val _selectedId = MutableStateFlow(
-        prefs.getString(KEY_SELECTED, null)?.takeIf { id -> _regions.value.any { it.id == id } }
-            ?: _regions.value.firstOrNull()?.id,
+        prefs.getString(KEY_SELECTED, null)?.takeIf { id -> regions.value.any { it.id == id } }
+            ?: regions.value.firstOrNull()?.id,
     )
-    /** Null while the server list is empty. */
+    /** Null while there is no visible server. */
     val selectedId: StateFlow<String?> = _selectedId.asStateFlow()
 
     private val _pings = MutableStateFlow<Map<String, Int?>>(emptyMap())
@@ -102,10 +146,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     @OptIn(FlowPreview::class)
     private val basePills: StateFlow<List<Region>> = run {
-        val byId = _regions.value.associateBy { it.id }
+        val byId = regions.value.associateBy { it.id }
         val saved = (prefs.getString(KEY_PILLS, "") ?: "").split(',').mapNotNull { byId[it] }
-        val initial = saved.ifEmpty { pickPills(_regions.value, _recent.value, emptyMap()) }
-        combine(_regions, _recent, _pings.debounce(1500)) { regions, recent, pings ->
+        val initial = saved.ifEmpty { pickPills(regions.value, _recent.value, emptyMap()) }
+        combine(regions, _recent, _pings.debounce(1500)) { regions, recent, pings ->
             pickPills(regions, recent, pings)
         }.onEach { list ->
             prefs.edit().putString(KEY_PILLS, list.joinToString(",") { it.id }).apply()
@@ -113,7 +157,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     val homePills: StateFlow<List<Region>> =
-        combine(basePills, _selectedId, _regions) { base, selId, regions ->
+        combine(basePills, _selectedId, regions) { base, selId, regions ->
             // Servers that were deleted since the list was saved must not linger.
             val live = regions.associateBy { it.id }
             withSelected(base.mapNotNull { live[it.id] }, selId?.let { live[it] })
@@ -154,7 +198,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun region(id: String?): Region? =
-        _regions.value.firstOrNull { it.id == id } ?: _regions.value.firstOrNull()
+        regions.value.firstOrNull { it.id == id } ?: regions.value.firstOrNull()
 
     fun select(id: String?) {
         _selectedId.value = id
@@ -231,7 +275,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (fresh.isNotEmpty()) {
             _regions.update { it + fresh }
             persist()
-            if (_selectedId.value == null) select(fresh.first().id)
+            if (_selectedId.value == null) firstVisibleId(fresh)?.let(::select)
             fresh.forEach(::pingOne)
         }
         return ImportResult(fresh.size, dup, if (fresh.isEmpty() && dup == 0) error else null)
@@ -336,8 +380,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         persist()
 
         val sel = _selectedId.value
-        if (sel == null) select(fresh.first().id)
-        else if (old.any { it.id == sel } && sel !in freshIds) select(_regions.value.firstOrNull()?.id)
+        if (sel == null) firstVisibleId(fresh)?.let(::select)
+        else if (old.any { it.id == sel } && sel !in freshIds) select(firstVisibleId())
         fresh.filter { it.id !in _pings.value }.forEach(::pingOne)
     }
 
@@ -382,7 +426,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (ids.isNotEmpty()) {
             _regions.update { list -> list.filter { it.id !in ids } }
             _pings.update { it - ids }
-            if (_selectedId.value in ids) select(_regions.value.firstOrNull()?.id)
+            if (_selectedId.value in ids) select(firstVisibleId())
         }
         persist()
     }

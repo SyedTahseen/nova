@@ -160,7 +160,7 @@ private fun Details(
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 links.forEach { (label, url) ->
                     Text(
-                        label, color = Nova.Lime, style = NovaType.Caption,
+                        label, color = Nova.LimeInk, style = NovaType.Caption,
                         modifier = Modifier.clickable { runCatching { uriHandler.openUri(url) } },
                     )
                 }
