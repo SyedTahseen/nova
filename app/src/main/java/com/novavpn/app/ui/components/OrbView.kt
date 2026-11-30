@@ -77,6 +77,15 @@ private val BLOBS = arrayOf(
     Blob(260f, -55f, 0.70f, 4), Blob(290f, 45f, 0.80f, 0),
 )
 
+/** The globe's own anticlockwise turn on the screen (one turn per 10 s), applied to the patches and the glow only. */
+private fun globeTurn(t: Float, out: FloatArray) {
+    val a = TAU * t / 10f
+    val x = out[0]
+    val y = out[1]
+    out[0] = x * cos(a) - y * sin(a)
+    out[1] = x * sin(a) + y * cos(a)
+}
+
 private fun smooth(a: Float, b: Float, x: Float): Float {
     val t = ((x - a) / (b - a)).coerceIn(0f, 1f)
     return t * t * (3f - 2f * t)
@@ -186,11 +195,10 @@ fun OrbView(
             r * 0.025f * sin(TAU * t / 20f + 1f),
             r * 0.035f * sin(TAU * t / 15f),
         )
-        // ... and turns as one piece, anticlockwise on the screen (one turn per 10 s): patches, rings and glow all ride
-        // the same rotation, so the patches stay put on the planet. Viewed slightly from below, rocking gently.
+        // ... and leans as one piece: viewed slightly from below, rocking and rolling gently (rings keep this motion)
         pose.set(
             elev = -(24f + 4f * sin(TAU * t / 20f)) * DEG,
-            roll = TAU * t / 10f,
+            roll = (-3f + 7f * sin(TAU * t / 30f + 1f)) * DEG,
         )
         // Only the inclined ring's node moves on its own, swinging it round the planet's axis
         ringB.node = (38f + 10f * sin(TAU * t / 30f + 0.5f)) * DEG
@@ -214,7 +222,7 @@ fun OrbView(
 /**
  * The light the planet gives off. Each colour blob throws its own soft halo, pushed out from the centre towards
  * the side of the planet the blob is on, and fading in and out as the blob turns to face us or away. So as the
- * planet turns, the glow around it turns with it, and its colours change with the side we see, and breathes slowly.
+ * globe turns, the glow around it turns with it, and breathes slowly.
  */
 private fun DrawScope.drawGlow(palette: PlanetPalette, pose: Pose, t: Float, c: Offset, r: Float, tmp: FloatArray) {
     val reach = r * 1.7f
@@ -222,9 +230,9 @@ private fun DrawScope.drawGlow(palette: PlanetPalette, pose: Pose, t: Float, c: 
     // A faint steady halo so the planet never sits on a bare background
     drawCircle(
         brush = Brush.radialGradient(
-            0f to palette.base[2].copy(alpha = 0.15f * breath),
-            0.58f to palette.base[2].copy(alpha = 0.15f * breath),
-            0.80f to palette.base[2].copy(alpha = 0.05f * breath),
+            0f to palette.base[2].copy(alpha = 0.10f * breath),
+            0.58f to palette.base[2].copy(alpha = 0.10f * breath),
+            0.80f to palette.base[2].copy(alpha = 0.035f * breath),
             1f to Color.Transparent,
             center = c, radius = reach,
         ),
@@ -234,11 +242,12 @@ private fun DrawScope.drawGlow(palette: PlanetPalette, pose: Pose, t: Float, c: 
         val lon = b.lon * DEG
         val lat = b.lat * DEG
         pose.view(cos(lat) * sin(lon), sin(lat), cos(lat) * cos(lon), tmp, 0)
+        globeTurn(t, tmp)
         val w = smooth(-0.6f, 0.8f, tmp[2])
         if (w <= 0.01f) continue
         val col = palette.blobs[b.color]
         val centre = Offset(c.x + tmp[0] * r * 0.5f, c.y - tmp[1] * r * 0.5f)
-        val a = 0.30f * w * breath
+        val a = 0.20f * w * breath
         drawCircle(
             brush = Brush.radialGradient(
                 0f to col.copy(alpha = a),
@@ -271,11 +280,12 @@ private fun DrawScope.drawSphere(
             radius = r, center = c,
         )
 
-        // Colour blobs: fixed on the planet, placed by the shared pose (the same one the rings and glow use)
+        // Colour blobs: fixed on the planet, placed by the shared pose, then turned with the globe (the glow follows the same turn)
         for (b in BLOBS) {
             val lon = b.lon * DEG
             val lat = b.lat * DEG
             pose.view(cos(lat) * sin(lon), sin(lat), cos(lat) * cos(lon), tmp, 0)
+            globeTurn(t, tmp)
             val sx = tmp[0]
             val sy = tmp[1]
             val z = tmp[2]
