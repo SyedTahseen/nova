@@ -49,6 +49,10 @@ object NovaSize {
     val ThemePreview = 104.dp  // phone preview tile in Appearance
     val SpeedBars = 56.dp      // the five speed meters on the Connected screen
     val Progress = 4.dp        // thin usage bar (subscription traffic)
+    val HintChevronWidth = 14.dp   // the three "swipe this way" chevrons on a slide control
+    val HintChevronHeight = 20.dp
+    val KnobGlyphWidth = 22.dp     // dot grid on the slide knob
+    val KnobGlyphHeight = 16.dp
     val ScannerFrame = 300.dp  // QR frame: at most this wide (or 70% of the screen)
     val ScannerFrameLift = 24.dp  // the QR frame sits this far above the screen's centre
     val ScannerCorner = 34.dp  // length of each lime corner bracket
@@ -87,6 +91,8 @@ object NovaIconSize {
 object NovaStroke {
     val Hairline = 1.dp    // borders and dividers
     val Emphasis = 2.dp    // selected outlines, icon strokes
+    val Hint = 1.6.dp      // the lighter strokes of the slide-hint chevrons
+    val Bracket = 4.dp     // the lime corner brackets of the QR frame
 }
 
 /** Shadow / glow sizes. Flat surfaces stay flat; only things that float get a shadow. */
@@ -108,6 +114,7 @@ object NovaAlpha {
     const val MapFade = 0.85f         // map edge fading into the background
     const val MapPulse = 0.5f         // strongest point of the expanding marker ring
     const val MapHalo = 0.25f         // soft glow behind the selected marker
+    const val Disabled = 0.4f         // a control that cannot be used right now (slide toggle)
 }
 
 /** Popup menu sizes (three-dot, +, per-server menus). Colours/corners: Nova.CardRaised, Nova.CardBorder, NovaShapes.Menu. */

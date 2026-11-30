@@ -6,16 +6,17 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
 import android.net.VpnService
 import android.os.Bundle
 import android.view.View
 import android.widget.RemoteViews
+import androidx.compose.ui.graphics.toArgb
 import com.novavpn.app.MainActivity
 import com.novavpn.app.R
 import com.novavpn.app.data.AppSettings
 import com.novavpn.app.data.Region
 import com.novavpn.app.data.RegionRepository
+import com.novavpn.app.ui.theme.Nova
 import com.novavpn.app.vpn.VpnController
 import com.novavpn.app.vpn.VpnStatus
 
@@ -47,8 +48,11 @@ class NovaWidget : AppWidgetProvider() {
         private const val KEY_SELECTED = "selected_region"
         private const val DEFAULT_DP = 160
 
-        private val AMBER = 0xFFFFB84D.toInt()
-        private val WHITE = Color.WHITE
+        // The widget is always dark, so it reads the app's dark palette: the same orange the app uses for
+        // "in progress" / warnings, and the same text colour, instead of colours of its own.
+        private val DARK = Nova.previewPalette(dark = true)
+        private val AMBER = DARK.orange.toArgb()
+        private val WHITE = DARK.text.toArgb()
 
         /** Redraws every widget on the home screen. Cheap no-op when there is none. */
         fun refresh(context: Context) {

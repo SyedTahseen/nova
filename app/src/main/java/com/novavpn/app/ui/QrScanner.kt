@@ -72,6 +72,7 @@ import com.novavpn.app.ui.theme.NovaRadius
 import com.novavpn.app.ui.theme.NovaShapes
 import com.novavpn.app.ui.theme.NovaSize
 import com.novavpn.app.ui.theme.NovaSpace
+import com.novavpn.app.ui.theme.NovaStroke
 import com.novavpn.app.ui.Press
 import com.novavpn.app.ui.theme.NovaType
 import java.util.concurrent.Executors
@@ -316,7 +317,7 @@ private fun FrameOverlay() {
         drawRoundRect(Color.Black, topLeft, Size(side, side), CornerRadius(radius), blendMode = BlendMode.Clear)
 
         val arm = NovaSize.ScannerCorner.toPx()
-        val sw = NovaSpace.Xs.toPx()
+        val sw = NovaStroke.Bracket.toPx()
         val l = topLeft.x
         val t = topLeft.y
         val r = l + side

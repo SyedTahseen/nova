@@ -4,6 +4,7 @@ import com.novavpn.app.ui.theme.NovaType
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -36,7 +37,9 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.IntOffset
 import com.novavpn.app.ui.Motion
 import com.novavpn.app.ui.returnSpring
+import com.novavpn.app.ui.stateSpec
 import com.novavpn.app.ui.theme.Nova
+import com.novavpn.app.ui.theme.NovaAlpha
 import com.novavpn.app.ui.theme.NovaElevation
 import com.novavpn.app.ui.theme.NovaShapes
 import com.novavpn.app.ui.theme.NovaSize
@@ -71,6 +74,8 @@ fun SlideToggle(
     val knobHeight = NovaSize.SlideKnobHeight
     val pad = (trackHeight - knobHeight) / 2
     val shape = NovaShapes.Full
+    // Cannot be used right now (e.g. while disconnecting): dim it like every other disabled control.
+    val dim by animateFloatAsState(if (enabled) 1f else NovaAlpha.Disabled, stateSpec(), label = "slideDim")
 
     val infinite = rememberInfiniteTransition(label = "hint")
     val phase by infinite.animateFloat(
@@ -89,6 +94,7 @@ fun SlideToggle(
         modifier
             .fillMaxWidth()
             .height(trackHeight)
+            .alpha(dim)
             .clip(shape)
             .background(Nova.Card)
             .border(NovaStroke.Hairline, Nova.CardBorder, shape),

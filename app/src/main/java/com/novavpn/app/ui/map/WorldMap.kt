@@ -277,13 +277,13 @@ fun WorldMap(
             val m = Offset(proj.x(selected.lon), proj.y(selected.lat))
             val t = ring.value
             drawCircle(
-                Nova.Lime.copy(alpha = (1f - t) * NovaAlpha.MapPulse),
+                Nova.LimeInk.copy(alpha = (1f - t) * NovaAlpha.MapPulse),
                 radius = NovaMapSize.PulseStart.toPx() + t * NovaMapSize.PulseTravel.toPx(),
                 center = m,
                 style = Stroke(NovaMapSize.PulseStroke.toPx()),
             )
-            drawCircle(Nova.Lime.copy(alpha = NovaAlpha.MapHalo), NovaMapSize.MarkerHalo.toPx(), m)
-            drawCircle(Nova.Lime, NovaMapSize.Marker.toPx(), m)
+            drawCircle(Nova.LimeInk.copy(alpha = NovaAlpha.MapHalo), NovaMapSize.MarkerHalo.toPx(), m)
+            drawCircle(Nova.LimeInk, NovaMapSize.Marker.toPx(), m)
         }
 
         // Floating label pill above the marker

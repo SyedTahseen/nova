@@ -14,8 +14,8 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import com.novavpn.app.ui.theme.NovaIconSize
+import com.novavpn.app.ui.theme.NovaSize
 import com.novavpn.app.ui.theme.NovaStroke
 
 /** Single chevron. [left] mirrors it. */
@@ -51,9 +51,9 @@ fun TripleChevron(color: Color, alphas: List<Float>, left: Boolean) {
         repeat(3) { i ->
             ChevronIcon(
                 color = color.copy(alpha = alphas[i]),
-                modifier = Modifier.size(14.dp, 20.dp),
+                modifier = Modifier.size(NovaSize.HintChevronWidth, NovaSize.HintChevronHeight),
                 left = left,
-                strokeWidth = 1.6.dp,
+                strokeWidth = NovaStroke.Hint,
             )
         }
     }
@@ -96,7 +96,7 @@ fun SignalIcon(color: Color, modifier: Modifier = Modifier.size(NovaIconSize.Md)
 
 /** 3x2 dot grid shown on the slider knob. */
 @Composable
-fun DotsGridIcon(color: Color, modifier: Modifier = Modifier.size(22.dp, 16.dp)) {
+fun DotsGridIcon(color: Color, modifier: Modifier = Modifier.size(NovaSize.KnobGlyphWidth, NovaSize.KnobGlyphHeight)) {
     Canvas(modifier) {
         val r = size.height * 0.085f
         for (row in 0..1) {
