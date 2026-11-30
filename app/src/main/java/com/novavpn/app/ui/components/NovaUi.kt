@@ -40,6 +40,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -418,13 +420,17 @@ fun NovaTextField(
     placeholder: String,
     singleLine: Boolean,
     keyboardType: KeyboardType,
+    modifier: Modifier = Modifier,
+    isError: Boolean = false,
+    /** Called when the keyboard's Done key is pressed; also turns that key into "Done". */
+    onDone: (() -> Unit)? = null,
 ) {
     Box(
-        Modifier
+        modifier
             .fillMaxWidth()
             .clip(NovaShapes.Field)
             .background(Nova.Card)
-            .border(1.dp, Nova.CardBorder, NovaShapes.Field)
+            .border(1.dp, if (isError) Nova.Red else Nova.CardBorder, NovaShapes.Field)
             .padding(horizontal = 14.dp, vertical = NovaSpace.M),
     ) {
         if (value.isEmpty()) Text(placeholder, color = Nova.TextMuted, style = NovaType.Secondary)
@@ -435,7 +441,11 @@ fun NovaTextField(
             maxLines = if (singleLine) 1 else 4,
             textStyle = NovaType.Secondary.copy(color = Nova.White),
             cursorBrush = SolidColor(Nova.LimeInk),
-            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+            keyboardOptions = KeyboardOptions(
+                keyboardType = keyboardType,
+                imeAction = if (onDone != null) ImeAction.Done else ImeAction.Default,
+            ),
+            keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }),
             modifier = Modifier.fillMaxWidth(),
         )
     }

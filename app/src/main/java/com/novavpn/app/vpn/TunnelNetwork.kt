@@ -2,10 +2,13 @@ package com.novavpn.app.vpn
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.net.IpPrefix
 import android.net.NetworkCapabilities
 import android.net.VpnService
+import android.os.Build
 import com.novavpn.app.data.AppSettings
 import com.novavpn.app.data.DnsChoice
+import com.novavpn.app.data.SplitTunnel
 import java.net.Inet4Address
 import java.net.Inet6Address
 import java.net.InetAddress
@@ -23,6 +26,10 @@ object TunnelNetwork {
         val allowLan: Boolean,
         /** DNS servers apps in the tunnel will ask. */
         val dns: List<InetAddress>,
+        /** Split tunneling, Include mode: only these addresses are routed into the tunnel. */
+        val includeIps: List<String> = emptyList(),
+        /** Split tunneling, Exclude mode: these addresses bypass the tunnel. */
+        val excludeIps: List<String> = emptyList(),
     ) {
         /**
          * DNS for Xray's own lookups. These travel through the proxy, so only servers reachable from
@@ -38,7 +45,10 @@ object TunnelNetwork {
         val lan = AppSettings.allowLan(c)
         val choice = AppSettings.dns(c)
         val dns = if (choice == DnsChoice.System) systemDns(c, ipv6, lan) else fixed(choice, ipv6)
-        return Config(AppSettings.mtu(c), ipv6, lan, dns.ifEmpty { fixed(DnsChoice.Cloudflare, ipv6) })
+        return Config(
+            AppSettings.mtu(c), ipv6, lan, dns.ifEmpty { fixed(DnsChoice.Cloudflare, ipv6) },
+            includeIps = SplitTunnel.activeIncludeIps(c), excludeIps = SplitTunnel.activeExcludeIps(c),
+        )
     }
 
     fun apply(builder: VpnService.Builder, cfg: Config) {
@@ -48,12 +58,28 @@ object TunnelNetwork {
         // escaping the tunnel on the real network.
         builder.addAddress("fd00:10:14::1", 126)
 
-        if (cfg.allowLan) {
-            v4RoutesWithoutLan().forEach { (addr, prefix) -> builder.addRoute(addr, prefix) }
-            builder.addRoute("2000::", 3) // global IPv6 only; leaves fe80::/10 and fc00::/7 on the LAN
+        if (cfg.includeIps.isNotEmpty()) {
+            // Split tunneling (Include): only the listed addresses enter the tunnel.
+            var added = 0
+            cfg.includeIps.forEach { ip ->
+                if (runCatching { builder.addRoute(ip.substringBefore('/'), SplitTunnel.prefixLength(ip)) }.isSuccess) added++
+            }
+            if (added == 0) { builder.addRoute("0.0.0.0", 0); builder.addRoute("::", 0) }
         } else {
-            builder.addRoute("0.0.0.0", 0)
-            builder.addRoute("::", 0)
+            val userV4 = cfg.excludeIps.filter { ':' !in it }
+            val userV6 = cfg.excludeIps.filter { ':' in it }
+            val v4Excluded = (if (cfg.allowLan) V4_LAN else emptyList()) + userV4.map { it.substringBefore('/') to SplitTunnel.prefixLength(it) }
+            v4RoutesWithout(v4Excluded).forEach { (addr, prefix) -> builder.addRoute(addr, prefix) }
+            // With LAN allowed only global IPv6 is routed, which leaves fe80::/10 and fc00::/7 on the LAN.
+            if (cfg.allowLan) builder.addRoute("2000::", 3) else builder.addRoute("::", 0)
+            // Excluding IPv6 ranges needs Android 13+; IPv4 ranges work everywhere.
+            if (Build.VERSION.SDK_INT >= 33) {
+                userV6.forEach { ip ->
+                    runCatching {
+                        builder.excludeRoute(IpPrefix(InetAddress.getByName(ip.substringBefore('/')), SplitTunnel.prefixLength(ip)))
+                    }
+                }
+            }
         }
         cfg.dns.forEach { runCatching { builder.addDnsServer(it) } }
     }
@@ -111,11 +137,24 @@ object TunnelNetwork {
         "224.0.0.0" to 4,
     )
 
-    /** 0.0.0.0/0 minus [V4_LAN], as the list of CIDR blocks VpnService needs (it has no "exclude" before Android 13). */
-    private fun v4RoutesWithoutLan(): List<Pair<String, Int>> {
-        val gaps = V4_LAN
-            .map { (ip, prefix) -> toLong(ip).let { start -> start to start + (1L shl (32 - prefix)) - 1 } }
+    /** 0.0.0.0/0 minus [excluded], as the list of CIDR blocks VpnService needs (it has no "exclude" before Android 13). */
+    private fun v4RoutesWithout(excluded: List<Pair<String, Int>>): List<Pair<String, Int>> {
+        val ranges = excluded
+            .mapNotNull { (ip, prefix) ->
+                runCatching {
+                    val size = 1L shl (32 - prefix)
+                    val start = toLong(ip) and (size - 1).inv() and 0xFFFFFFFFL
+                    start to start + size - 1
+                }.getOrNull()
+            }
             .sortedBy { it.first }
+        // Merge overlapping or touching ranges so the walk below never goes backwards.
+        val gaps = ArrayList<Pair<Long, Long>>()
+        for (r in ranges) {
+            val last = gaps.lastOrNull()
+            if (last != null && r.first <= last.second + 1) gaps[gaps.lastIndex] = last.first to maxOf(last.second, r.second)
+            else gaps += r
+        }
         val out = ArrayList<Pair<String, Int>>()
         var cursor = 0L
         for ((start, end) in gaps) {
@@ -123,6 +162,7 @@ object TunnelNetwork {
             cursor = end + 1
         }
         if (cursor <= 0xFFFFFFFFL) rangeToCidrs(cursor, 0xFFFFFFFFL, out)
+        if (out.isEmpty()) out += "0.0.0.0" to 0 // everything excluded: keep a route rather than none
         return out
     }
 

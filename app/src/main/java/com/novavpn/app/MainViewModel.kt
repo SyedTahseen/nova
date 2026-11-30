@@ -86,13 +86,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setAutoReconnect(v: Boolean) { _autoReconnect.value = v; AppSettings.setAutoReconnect(getApplication(), v) }
 
     // Network settings shape the tunnel interface, so a change while connected re-establishes it.
-    fun setDns(v: DnsChoice) { if (v != _dns.value) { _dns.value = v; AppSettings.setDns(getApplication(), v); reapplyNetwork() } }
-    fun setAllowLan(v: Boolean) { if (v != _allowLan.value) { _allowLan.value = v; AppSettings.setAllowLan(getApplication(), v); reapplyNetwork() } }
-    fun setIpv6(v: Boolean) { if (v != _ipv6.value) { _ipv6.value = v; AppSettings.setIpv6(getApplication(), v); reapplyNetwork() } }
-    fun setMtu(v: Int) { if (v != _mtu.value) { _mtu.value = v; AppSettings.setMtu(getApplication(), v); reapplyNetwork() } }
+    fun setDns(v: DnsChoice) { if (v != _dns.value) { _dns.value = v; AppSettings.setDns(getApplication(), v); reapplyTunnel() } }
+    fun setAllowLan(v: Boolean) { if (v != _allowLan.value) { _allowLan.value = v; AppSettings.setAllowLan(getApplication(), v); reapplyTunnel() } }
+    fun setIpv6(v: Boolean) { if (v != _ipv6.value) { _ipv6.value = v; AppSettings.setIpv6(getApplication(), v); reapplyTunnel() } }
+    fun setMtu(v: Int) { if (v != _mtu.value) { _mtu.value = v; AppSettings.setMtu(getApplication(), v); reapplyTunnel() } }
 
-    /** Reconnects to the current server so new network settings take effect right away. */
-    private fun reapplyNetwork() {
+    /** Reconnects to the current server so changed network / split tunneling settings take effect right away. */
+    fun reapplyTunnel() {
         val st = VpnController.state.value
         if (st.status != VpnStatus.Connected && st.status != VpnStatus.Connecting && st.status != VpnStatus.Blocked) return
         val region = _regions.value.firstOrNull { it.id == st.regionId } ?: return

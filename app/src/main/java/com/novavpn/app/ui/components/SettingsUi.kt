@@ -53,7 +53,7 @@ import com.novavpn.app.ui.theme.NovaType
 // Building blocks of the Settings screen: grouped rows, switch, icons and the theme picker.
 
 /** Icons used by settings rows. Drawn on a canvas so no icon library is needed. */
-enum class SettingsGlyph { Shield, Bolt, Globe, Server, Split, Bell, Text, Data, Info, Lock, Wifi, Doc, Sliders, Chat, Alert }
+enum class SettingsGlyph { Shield, Bolt, Globe, Server, Split, Bell, Text, Data, Info, Lock, Wifi, Doc, Sliders, Chat, Alert, Apps }
 
 @Composable
 fun SettingsIcon(glyph: SettingsGlyph, color: Color, modifier: Modifier = Modifier.size(22.dp)) {
@@ -167,6 +167,14 @@ fun SettingsIcon(glyph: SettingsGlyph, color: Color, modifier: Modifier = Modifi
                 }
                 line(p(.5f, .42f), p(.5f, .6f))
                 drawCircle(color, w * .035f, p(.5f, .71f), style = Fill)
+            }
+            SettingsGlyph.Apps -> {
+                val s = Size(w * .28f, h * .28f)
+                val r = CornerRadius(w * .08f)
+                drawRoundRect(color, p(.16f, .16f), s, r, style = st)
+                drawRoundRect(color, p(.56f, .16f), s, r, style = st)
+                drawRoundRect(color, p(.16f, .56f), s, r, style = st)
+                drawRoundRect(color, p(.56f, .56f), s, r, style = st)
             }
             SettingsGlyph.Sliders -> {
                 line(p(.14f, .3f), p(.86f, .3f))

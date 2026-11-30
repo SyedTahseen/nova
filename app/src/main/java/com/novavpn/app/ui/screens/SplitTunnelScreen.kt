@@ -2,12 +2,14 @@ package com.novavpn.app.ui.screens
 
 import android.content.Intent
 import android.content.pm.PackageManager
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,18 +19,22 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -37,13 +43,22 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
+import com.novavpn.app.MainViewModel
 import com.novavpn.app.data.SplitTunnel
 import com.novavpn.app.ui.Press
 import com.novavpn.app.ui.components.CheckIcon
 import com.novavpn.app.ui.components.ChevronIcon
+import com.novavpn.app.ui.components.CloseIcon
 import com.novavpn.app.ui.components.NovaChipRow
 import com.novavpn.app.ui.components.NovaIconPill
 import com.novavpn.app.ui.components.NovaTextField
+import com.novavpn.app.ui.components.PlusIcon
+import com.novavpn.app.ui.components.SectionHeader
+import com.novavpn.app.ui.components.SettingsGlyph
+import com.novavpn.app.ui.components.SettingsGroup
+import com.novavpn.app.ui.components.SettingsHeading
+import com.novavpn.app.ui.components.SettingsLinkRow
+import com.novavpn.app.ui.components.SettingsToggleRow
 import com.novavpn.app.ui.components.chipSurface
 import com.novavpn.app.ui.pressable
 import com.novavpn.app.ui.theme.Nova
@@ -55,12 +70,161 @@ import kotlinx.coroutines.withContext
 
 private data class AppEntry(val pkg: String, val label: String)
 
-/** Choose which apps use the VPN. The choice is saved at once and used the next time the tunnel starts. */
+private enum class SplitPage { Main, Apps, Ips }
+
+/**
+ * Split tunneling: an on/off switch, an Include / Exclude mode, and for each mode a list of apps and
+ * a list of IP addresses. Every change is saved at once; the tunnel is rebuilt once, when the screen
+ * is left, if anything changed.
+ */
 @Composable
-fun SplitTunnelScreen(onBack: () -> Unit) {
+fun SplitTunnelScreen(vm: MainViewModel, onBack: () -> Unit) {
     val context = LocalContext.current
-    var mode by remember { mutableStateOf(SplitTunnel.mode(context)) }
-    var selected by remember { mutableStateOf(SplitTunnel.apps(context) - context.packageName) }
+    var page by rememberSaveable { mutableStateOf(SplitPage.Main) }
+    var enabled by remember { mutableStateOf(SplitTunnel.enabled(context)) }
+    var including by remember { mutableStateOf(SplitTunnel.including(context)) }
+    var excApps by remember { mutableStateOf(SplitTunnel.apps(context, false) - context.packageName) }
+    var incApps by remember { mutableStateOf(SplitTunnel.apps(context, true) - context.packageName) }
+    var excIps by remember { mutableStateOf(SplitTunnel.ips(context, false)) }
+    var incIps by remember { mutableStateOf(SplitTunnel.ips(context, true)) }
+    var changed by remember { mutableStateOf(false) }
+
+    val reconnect by rememberUpdatedState { vm.reapplyTunnel() }
+    DisposableEffect(Unit) { onDispose { if (changed) reconnect() } }
+
+    BackHandler(enabled = page != SplitPage.Main) { page = SplitPage.Main }
+
+    val word = if (including) "Included" else "Excluded"
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(Nova.Black)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            NovaIconPill(onClick = { if (page == SplitPage.Main) onBack() else page = SplitPage.Main }, label = "Back", width = 64.dp) {
+                ChevronIcon(Nova.White, Modifier.size(22.dp), left = true)
+            }
+            Text(
+                when (page) {
+                    SplitPage.Main -> "Split tunneling"
+                    SplitPage.Apps -> "$word apps"
+                    SplitPage.Ips -> "$word IP addresses"
+                },
+                color = Nova.White,
+                style = NovaType.ScreenTitle,
+                modifier = Modifier.padding(start = 16.dp),
+            )
+        }
+
+        when (page) {
+            SplitPage.Main -> MainPage(
+                enabled = enabled,
+                including = including,
+                appNames = (if (including) incApps else excApps),
+                ips = if (including) incIps else excIps,
+                onEnabled = { enabled = it; SplitTunnel.setEnabled(context, it); changed = true },
+                onMode = { inc -> including = inc; SplitTunnel.setIncluding(context, inc); changed = true },
+                onApps = { page = SplitPage.Apps },
+                onIps = { page = SplitPage.Ips },
+            )
+
+            SplitPage.Apps -> AppsPage(
+                selected = if (including) incApps else excApps,
+                note = if (including) "Only these apps use the VPN." else "These apps bypass the VPN.",
+                title = "$word apps",
+            ) { next ->
+                if (including) incApps = next else excApps = next
+                SplitTunnel.setApps(context, including, next)
+                changed = true
+            }
+
+            SplitPage.Ips -> IpsPage(
+                title = "$word IP addresses",
+                ips = if (including) incIps else excIps,
+            ) { next ->
+                if (including) incIps = next else excIps = next
+                SplitTunnel.setIps(context, including, next)
+                changed = true
+            }
+        }
+    }
+}
+
+// --- main page ------------------------------------------------------------------------------------
+
+@Composable
+private fun MainPage(
+    enabled: Boolean,
+    including: Boolean,
+    appNames: Set<String>,
+    ips: List<String>,
+    onEnabled: (Boolean) -> Unit,
+    onMode: (Boolean) -> Unit,
+    onApps: () -> Unit,
+    onIps: () -> Unit,
+) {
+    val context = LocalContext.current
+    val word = if (including) "Included" else "Excluded"
+    val names = remember(appNames) {
+        val pm = context.packageManager
+        appNames.map { pkg -> runCatching { pm.getApplicationInfo(pkg, 0).loadLabel(pm).toString() }.getOrDefault(pkg) }
+            .sortedBy { it.lowercase() }
+    }
+    Column(
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            "Choose which apps and IP addresses use the VPN.",
+            color = Nova.TextMuted,
+            style = NovaType.Caption,
+            modifier = Modifier.padding(horizontal = NovaSpace.Xs),
+        )
+        SettingsGroup {
+            SettingsToggleRow(SettingsGlyph.Split, "Split tunneling", enabled, onEnabled, divider = false)
+        }
+
+        if (enabled) {
+            SettingsHeading("Mode")
+            NovaChipRow(listOf("Exclude", "Include"), if (including) "Include" else "Exclude") { onMode(it == "Include") }
+            Text(
+                if (including) "Only the selected apps and IP addresses use the VPN. With nothing selected, everything does."
+                else "The selected apps and IP addresses bypass the VPN. Everything else uses it.",
+                color = Nova.TextMuted,
+                style = NovaType.Caption,
+                modifier = Modifier.padding(horizontal = NovaSpace.Xs),
+            )
+
+            SettingsGroup {
+                SettingsLinkRow(SettingsGlyph.Apps, "$word apps", onClick = onApps, value = formatItems(names))
+                SettingsLinkRow(SettingsGlyph.Globe, "$word IP addresses", onClick = onIps, value = formatItems(ips), divider = false)
+            }
+            Text(
+                "Applies when you leave this screen." + if (!including) " Excluding IPv6 addresses needs Android 13 or newer." else "",
+                color = Nova.TextMuted,
+                style = NovaType.Caption,
+                modifier = Modifier.padding(horizontal = NovaSpace.Xs),
+            )
+        }
+    }
+}
+
+private fun formatItems(items: List<String>): String = when (items.size) {
+    0 -> "None"
+    1 -> items[0]
+    2 -> "${items[0]}, ${items[1]}"
+    else -> "${items[0]}, ${items[1]} and ${items.size - 2} more"
+}
+
+// --- apps ------------------------------------------------------------------------------------------
+
+@Composable
+private fun ColumnScope.AppsPage(selected: Set<String>, note: String, title: String, onChange: (Set<String>) -> Unit) {
+    val context = LocalContext.current
     var query by remember { mutableStateOf("") }
     var apps by remember { mutableStateOf<List<AppEntry>?>(null) }
 
@@ -77,76 +241,40 @@ fun SplitTunnelScreen(onBack: () -> Unit) {
         }
     }
 
-    val active = mode != SplitTunnel.Mode.All
-    val shown = remember(apps, query, selected) {
-        val q = query.trim().lowercase()
-        // Chosen apps first, so the list shows what is already picked.
-        (apps ?: emptyList())
-            .filter { q.isEmpty() || it.label.lowercase().contains(q) || it.pkg.lowercase().contains(q) }
-            .sortedByDescending { it.pkg in selected }
+    val q = query.trim().lowercase()
+    fun AppEntry.matches() = q.isEmpty() || label.lowercase().contains(q) || pkg.lowercase().contains(q)
+    val list = apps
+    // Picked apps that aren't in the launcher list (uninstalled, or without a launcher icon) still show, so they can be removed.
+    val chosen = remember(list, selected, q) {
+        val known = list.orEmpty()
+        val missing = selected.filter { pkg -> known.none { it.pkg == pkg } }.map { AppEntry(it, it) }
+        (known.filter { it.pkg in selected } + missing).filter { it.matches() }.sortedBy { it.label.lowercase() }
     }
+    val others = remember(list, selected, q) { list.orEmpty().filter { it.pkg !in selected && it.matches() } }
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(Nova.Black)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            NovaIconPill(onClick = onBack, label = "Back", width = 64.dp) {
-                ChevronIcon(Nova.White, Modifier.size(22.dp), left = true)
-            }
-            Text(
-                "Split tunneling",
-                color = Nova.White,
-                style = NovaType.ScreenTitle,
-                modifier = Modifier.padding(start = 16.dp),
-            )
-        }
-
-        NovaChipRow(
-            options = SplitTunnel.Mode.values().map { it.label },
-            selected = mode.label,
-        ) { label ->
-            mode = SplitTunnel.Mode.values().first { it.label == label }
-            SplitTunnel.setMode(context, mode)
-        }
-
-        Text(
-            when (mode) {
-                SplitTunnel.Mode.All -> "Every app uses the VPN."
-                SplitTunnel.Mode.Only -> "Only the apps you tick use the VPN. If none are ticked, every app does."
-                SplitTunnel.Mode.Except -> "The apps you tick bypass the VPN."
-            } + if (active) " Applies the next time you connect." else "",
-            color = Nova.TextMuted,
-            style = NovaType.Caption,
-            modifier = Modifier.padding(horizontal = NovaSpace.Xs),
-        )
-
-        if (active) {
-            NovaTextField(query, { query = it }, "Search apps", singleLine = true, keyboardType = KeyboardType.Text)
-            Text(
-                "${selected.size} selected",
-                color = Nova.TextMuted,
-                style = NovaType.Caption,
-                modifier = Modifier.padding(horizontal = NovaSpace.Xs),
-            )
-        }
-
-        Box(Modifier.weight(1f).fillMaxWidth().alpha(if (active) 1f else 0.4f)) {
-            when {
-                apps == null -> Text("Loading apps…", color = Nova.TextMuted, style = NovaType.Secondary)
-                shown.isEmpty() -> Text("No apps found", color = Nova.TextMuted, style = NovaType.Secondary)
-                else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(shown, key = { it.pkg }) { app ->
-                        AppRow(app, app.pkg in selected, active) {
-                            selected = if (app.pkg in selected) selected - app.pkg else selected + app.pkg
-                            SplitTunnel.setApps(context, selected)
-                        }
+    NovaTextField(query, { query = it }, "Search apps", singleLine = true, keyboardType = KeyboardType.Text)
+    Box(Modifier.weight(1f).fillMaxWidth()) {
+        if (list == null) {
+            Text("Loading apps…", color = Nova.TextMuted, style = NovaType.Secondary)
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                item(key = "h_selected") {
+                    Column {
+                        SectionHeader(title, selected.size)
+                        Text(note, color = Nova.TextMuted, style = NovaType.Caption, modifier = Modifier.padding(horizontal = NovaSpace.Xs))
                     }
+                }
+                items(chosen, key = { "s_" + it.pkg }) { app ->
+                    AppRow(app, true) { onChange(selected - app.pkg) }
+                }
+                item(key = "h_others") { SectionHeader("All other apps", others.size) }
+                if (others.isEmpty()) {
+                    item(key = "none") {
+                        Text("No apps found", color = Nova.TextMuted, style = NovaType.Secondary, modifier = Modifier.padding(NovaSpace.Xs))
+                    }
+                }
+                items(others, key = { "o_" + it.pkg }) { app ->
+                    AppRow(app, false) { onChange(selected + app.pkg) }
                 }
             }
         }
@@ -154,7 +282,7 @@ fun SplitTunnelScreen(onBack: () -> Unit) {
 }
 
 @Composable
-private fun AppRow(app: AppEntry, checked: Boolean, enabled: Boolean, onToggle: () -> Unit) {
+private fun AppRow(app: AppEntry, checked: Boolean, onToggle: () -> Unit) {
     val context = LocalContext.current
     val icon by produceState<ImageBitmap?>(null, app.pkg) {
         value = withContext(Dispatchers.IO) {
@@ -164,8 +292,8 @@ private fun AppRow(app: AppEntry, checked: Boolean, enabled: Boolean, onToggle: 
     Row(
         Modifier
             .fillMaxWidth()
-            .pressable(NovaShapes.Pill, Press.Card, enabled = enabled, onClick = onToggle)
-            .chipSurface(NovaShapes.Pill, selected = checked && enabled)
+            .pressable(NovaShapes.Pill, Press.Card, onClick = onToggle)
+            .chipSurface(NovaShapes.Pill, selected = checked)
             .padding(horizontal = NovaSpace.M, vertical = NovaSpace.M),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -186,5 +314,62 @@ private fun AppRow(app: AppEntry, checked: Boolean, enabled: Boolean, onToggle: 
                 ),
             contentAlignment = Alignment.Center,
         ) { if (checked) CheckIcon(Nova.OnLime, Modifier.size(16.dp)) }
+    }
+}
+
+// --- IP addresses ----------------------------------------------------------------------------------
+
+@Composable
+private fun ColumnScope.IpsPage(title: String, ips: List<String>, onChange: (List<String>) -> Unit) {
+    var text by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf(false) }
+    val valid = SplitTunnel.parseIp(text) != null
+    val add: () -> Unit = {
+        val ip = SplitTunnel.parseIp(text)
+        if (ip == null) error = true
+        else {
+            if (ip !in ips) onChange(ips + ip)
+            text = ""
+            error = false
+        }
+    }
+
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        NovaTextField(
+            text, { text = it; error = false }, "192.0.2.0 or 10.0.0.0/8",
+            singleLine = true, keyboardType = KeyboardType.Uri,
+            modifier = Modifier.weight(1f), isError = error, onDone = add,
+        )
+        NovaIconPill(onClick = { if (valid) add() else if (text.isNotEmpty()) error = true }, label = "Add") {
+            PlusIcon(if (valid) Nova.White else Nova.IconMuted)
+        }
+    }
+    Text(
+        if (error) "Not a valid IPv4 or IPv6 address." else "Enter an IPv4 or IPv6 address, optionally with a prefix like 10.0.0.0/8.",
+        color = if (error) Nova.Red else Nova.TextMuted,
+        style = NovaType.Caption,
+        modifier = Modifier.padding(horizontal = NovaSpace.Xs),
+    )
+
+    LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item(key = "h") { SectionHeader(title, ips.size) }
+        if (ips.isEmpty()) {
+            item(key = "none") {
+                Text("No IP addresses added", color = Nova.TextMuted, style = NovaType.Secondary, modifier = Modifier.padding(NovaSpace.Xs))
+            }
+        }
+        items(ips, key = { it }) { ip ->
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .pressable(NovaShapes.Pill, Press.Card, label = "Remove $ip", onClick = { onChange(ips - ip) })
+                    .chipSurface(NovaShapes.Pill)
+                    .padding(horizontal = NovaSpace.M, vertical = NovaSpace.M),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(ip, color = Nova.White, style = NovaType.BodyStrong, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                CloseIcon(Nova.IconMuted, Modifier.size(20.dp))
+            }
+        }
     }
 }

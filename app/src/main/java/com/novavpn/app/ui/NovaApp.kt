@@ -128,7 +128,7 @@ fun NovaApp(
 
                 Screen.Settings -> SettingsScreen(vm = vm, onOpenSplitTunnel = { sub = "apps" })
 
-                Screen.Apps -> SplitTunnelScreen(onBack = { goBack() })
+                Screen.Apps -> SplitTunnelScreen(vm = vm, onBack = { goBack() })
 
                 Screen.Regions -> RegionsScreen(
                     vm = vm,
