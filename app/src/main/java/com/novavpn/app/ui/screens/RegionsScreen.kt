@@ -760,7 +760,8 @@ private fun Banner(regions: List<Region>, onClick: () -> Unit) {
     ) {
         // Orb peeking in from the right edge
         OrbView(
-            Modifier
+            rings = false,
+            modifier = Modifier
                 .requiredSize(338.dp) // sphere radius ≈ 128dp, centred on the card's right edge
                 .align(Alignment.CenterEnd)
                 .offset(x = 166.dp, y = (-4).dp),

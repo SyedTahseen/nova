@@ -137,7 +137,7 @@ fun ConnectedScreen(
                     OrbView(Modifier.fillMaxSize(), speed = if (live) 1f else 2.5f)
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         val statusColor by animateColorAsState(
-                            if (live) Nova.LimeInk else Nova.White.copy(alpha = 0.85f),
+                            if (live) Color.White else Color.White.copy(alpha = 0.85f),   // text sits on the planet, so always white
                             tween(Motion.Long, easing = Motion.Standard), label = "statusColor",
                         )
                         AnimatedContent(
@@ -150,7 +150,7 @@ fun ConnectedScreen(
                         Spacer(Modifier.height(8.dp))
                         Text(
                             formatElapsed(elapsedSec),
-                            color = Nova.White,
+                            color = Color.White,
                             style = NovaType.Timer,
                             textAlign = TextAlign.Center,
                         )

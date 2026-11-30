@@ -1,97 +1,298 @@
 package com.novavpn.app.ui.components
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
+import android.graphics.Bitmap
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.ImageShader
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.platform.LocalDensity
 import com.novavpn.app.R
 import com.novavpn.app.data.AccentChoice
 import com.novavpn.app.ui.theme.Nova
-import kotlin.math.abs
 import kotlin.math.cos
-import kotlin.math.hypot
-import kotlin.math.roundToInt
+import kotlin.math.max
+import kotlin.math.pow
+import kotlin.math.sin
 
-// One image (res/drawable-nodpi/orb.webp: the sphere fills the square edge to edge) is flowed in code.
-//
-// The picture is laid on a grid of points, and every point drifts along a fixed, smooth, swirling current (a
-// divergence-free field, so ribbons slide past each other instead of bunching up). Two copies drift on, half a
-// cycle apart; each fades in at the start of its drift and out at the end, and while one fades out the other is
-// already fading in. So the motion never runs back and forth and never restarts visibly: the ribbons keep
-// travelling, and the loop closes by itself. The rim is held still by weighting the current to zero there.
-private const val GRID = 40                 // cells per side of the grid
-private const val FLOW_AMP = 0.28f          // how far a point drifts in one cycle, in sphere radii
-private const val SWIRL = 0.5f              // extra turning around the centre
-private const val PERIOD_MS = 10000f        // one drift cycle
-private const val RIM_START = 0.65f         // drift fades to zero between these two radii
-private const val RIM_END = 0.93f
+// A planet with two orbit rings, drawn in code (no pictures, no meshes):
+//  - the sphere is a gradient with soft blobs of colour sitting on it at fixed longitudes/latitudes; as the planet
+//    turns, the blobs travel across it with the right foreshortening and fade over the edge, like a real globe.
+//    A frosted rim, a soft highlight, a darker lower-right and a fine grain give it the matte look of the design.
+//  - the rings are real 3D circles that wobble slowly. Their far halves are drawn behind the sphere and their near
+//    halves in front of it, dimmer the further away they are. Dots travel along them.
+// Every period divides LOOP_S, so the clock can wrap without a visible jump.
 
-// Stream function waves (kx, ky, phase, amplitude)
-private val WAVES = arrayOf(
-    floatArrayOf(2.1f, 1.3f, 0.4f, 1.0f),
-    floatArrayOf(-1.7f, 2.6f, 2.0f, 0.8f),
-    floatArrayOf(3.0f, -0.9f, 4.1f, 0.6f),
-    floatArrayOf(0.8f, -3.2f, 5.3f, 0.5f),
-    floatArrayOf(-2.8f, -2.0f, 1.2f, 0.4f),
+private const val LOOP_S = 60f
+private const val TAU = 6.2831855f
+private const val DEG = 0.017453292f
+private const val SEGMENTS = 140
+
+/** Colours of the planet. Swap this for another one to recolour everything. */
+class PlanetPalette(
+    /** Top to bottom colours of the sphere's base gradient. */
+    val base: List<Color>,
+    /** The soft colour blobs on the surface: violet, magenta, red, orange, yellow in the design. */
+    val blobs: List<Color>,
+    /** Hue used for the frosted rim. */
+    val frost: Color = Color(0xFFE6DDF2),
+) {
+    companion object {
+        val Design = PlanetPalette(
+            base = listOf(Color(0xFF7B5AA6), Color(0xFFC23A85), Color(0xFFEC3F2C), Color(0xFFF48A10)),
+            blobs = listOf(
+                Color(0xFF8A63B8), Color(0xFFC9348A), Color(0xFFEE3A28), Color(0xFFF58A0E), Color(0xFFF2BA08),
+            ),
+        )
+    }
+}
+
+/** A colour blob on the sphere: longitude and latitude in degrees, size in sphere radii, index into palette.blobs. */
+private class Blob(val lon: Float, val lat: Float, val size: Float, val color: Int)
+
+private val BLOBS = arrayOf(
+    // The side facing us at the start (matches the design)
+    Blob(-40f, 55f, 0.80f, 0), Blob(30f, 45f, 0.75f, 1), Blob(40f, -5f, 0.95f, 2),
+    Blob(-10f, -30f, 0.85f, 3), Blob(-45f, -50f, 0.75f, 4),
+    // The far side, which turns into view
+    Blob(150f, 50f, 0.80f, 1), Blob(185f, 0f, 0.95f, 2), Blob(215f, -35f, 0.85f, 3),
+    Blob(260f, -55f, 0.70f, 4), Blob(290f, 45f, 0.80f, 0),
 )
 
-private fun smoothstep(a: Float, b: Float, x: Float): Float {
+private fun smooth(a: Float, b: Float, x: Float): Float {
     val t = ((x - a) / (b - a)).coerceIn(0f, 1f)
     return t * t * (3f - 2f * t)
 }
 
-/** Grid points in sphere units (-1..1) and how far each drifts in one cycle. */
-private class Current {
-    private val n = (GRID + 1) * (GRID + 1)
-    val baseU = FloatArray(n)
-    val baseV = FloatArray(n)
-    val driftU = FloatArray(n)
-    val driftV = FloatArray(n)
+/** One orbit ring: a circle of [radius] (in sphere radii) tilted in 3D, [shift] sideways from the centre. */
+private class RingPose(val radius: Float, val shift: Float) {
+    var tilt = 0f   // about the horizontal axis: squashes the circle into a wide ellipse
+    var yaw = 0f    // about the vertical axis: squashes it into a tall ellipse
+    var roll = 0f   // turn on the screen
 
-    init {
-        val rawU = FloatArray(n)
-        val rawV = FloatArray(n)
-        var max = 0f
-        for (j in 0..GRID) for (i in 0..GRID) {
-            val k = j * (GRID + 1) + i
-            val u = i * 2f / GRID - 1f
-            val v = j * 2f / GRID - 1f
-            baseU[k] = u; baseV[k] = v
-            var gu = 0f; var gv = 0f
-            for (w in WAVES) {
-                val c = cos(w[0] * u + w[1] * v + w[2])
-                gu += w[3] * w[0] * c
-                gv += w[3] * w[1] * c
+    /** Writes screen x, screen y and nearness (0 = far side, 1 = near side) of the point at [theta] into [out]. */
+    fun at(theta: Float, cx: Float, cy: Float, r: Float, out: FloatArray, o: Int) {
+        val x0 = radius * cos(theta)
+        val y0 = radius * sin(theta)
+        val y1 = y0 * cos(tilt)
+        val z1 = y0 * sin(tilt)
+        val x2 = x0 * cos(yaw) + z1 * sin(yaw)
+        val z2 = -x0 * sin(yaw) + z1 * cos(yaw)
+        val x3 = x2 * cos(roll) - y1 * sin(roll) + shift
+        val y3 = x2 * sin(roll) + y1 * cos(roll)
+        out[o] = cx + x3 * r
+        out[o + 1] = cy + y3 * r
+        out[o + 2] = (z2 / radius + 1f) * 0.5f
+    }
+}
+
+/** A dot riding a ring: start angle (degrees), turns per LOOP_S (negative = other way), size in radii, brightness. */
+private class Dot(val start: Float, val turns: Int, val size: Float, val alpha: Float)
+
+private val RING_A_DOTS = arrayOf(Dot(266f, 3, 0.04f, 1f), Dot(333f, 3, 0.03f, 0.7f), Dot(175f, 3, 0.03f, 0.45f))
+private val RING_B_DOTS = arrayOf(Dot(283f, -4, 0.03f, 0.7f), Dot(20f, -4, 0.04f, 1f))
+
+private fun grainBrush(): ShaderBrush {
+    val n = 192
+    val px = IntArray(n * n)
+    val rnd = java.util.Random(7)
+    for (i in px.indices) {
+        val v = if (rnd.nextBoolean()) 255 else 0
+        px[i] = (rnd.nextInt(56) shl 24) or (v shl 16) or (v shl 8) or v
+    }
+    val bmp = Bitmap.createBitmap(px, n, n, Bitmap.Config.ARGB_8888)
+    return ShaderBrush(ImageShader(bmp.asImageBitmap(), TileMode.Repeated, TileMode.Repeated))
+}
+
+/**
+ * The planet with its rings. The sphere is drawn at 76% of the view's size, leaving room for the rings.
+ * [speed] > 1 makes everything move faster (used while connecting). [rings] = false draws the sphere alone.
+ */
+@Composable
+fun OrbView(
+    modifier: Modifier = Modifier,
+    speed: Float = 1f,
+    rings: Boolean = true,
+    palette: PlanetPalette = PlanetPalette.Design,
+) {
+    val grain = remember { grainBrush() }
+    val layerPaint = remember { Paint() }
+    val ringA = remember { RingPose(radius = 1.25f, shift = 0f) }
+    val ringB = remember { RingPose(radius = 1.2f, shift = 0.12f) }
+    val pts = remember { FloatArray((SEGMENTS + 1) * 3) }
+    val tmp = remember { FloatArray(3) }
+    val density = LocalDensity.current.density
+
+    // Time in seconds, wrapped at LOOP_S. Speed changes ease in so the motion never jumps.
+    var time by remember { mutableFloatStateOf(0f) }
+    val easedSpeed by animateFloatAsState(speed, tween(700), label = "orbSpeed")
+    val speedNow = rememberUpdatedState(easedSpeed)
+    LaunchedEffect(Unit) {
+        var last = 0L
+        while (true) {
+            androidx.compose.runtime.withFrameNanos { now ->
+                if (last != 0L) {
+                    val dt = ((now - last) / 1e9f).coerceAtMost(0.1f)
+                    time = (time + dt * speedNow.value) % LOOP_S
+                }
+                last = now
             }
-            rawU[k] = gv; rawV[k] = -gu                 // rotate the gradient: a divergence-free current
-            if (hypot(u, v) <= 1f) max = maxOf(max, hypot(rawU[k], rawV[k]))
         }
-        for (k in 0 until n) {
-            val u = baseU[k]; val v = baseV[k]
-            val r = hypot(u, v)
-            val turn = SWIRL * (1f - smoothstep(0f, 0.9f, r))
-            val still = 1f - smoothstep(RIM_START, RIM_END, r)
-            driftU[k] = (rawU[k] / max - v * turn) * still * FLOW_AMP
-            driftV[k] = (rawV[k] / max + u * turn) * still * FLOW_AMP
+    }
+
+    val ringColor = if (Nova.isDark) Color.White else Color(0xFF2B2B31)
+
+    Canvas(modifier) {
+        val t = time
+        val c = center
+        val r = size.minDimension / 2f * 0.76f
+        val stroke = max(r * 0.016f, 1.6f * density)
+
+        // Slow wobble of the rings (all periods divide LOOP_S)
+        ringA.tilt = -(66f + 5f * sin(TAU * t / 20f)) * DEG
+        ringA.roll = (-2f + 8f * sin(TAU * t / 30f + 1f)) * DEG
+        ringB.yaw = -(60f + 14f * sin(TAU * t / 30f + 0.5f)) * DEG
+        ringB.roll = (14f + 6f * sin(TAU * t / 20f + 2f)) * DEG
+
+        if (rings) {
+            drawRing(ringA, RING_A_DOTS, false, t, c, r, stroke, ringColor, pts, tmp)
+            drawRing(ringB, RING_B_DOTS, false, t, c, r, stroke, ringColor, pts, tmp)
+        }
+
+        drawSphere(palette, t, c, r, grain, layerPaint)
+
+        if (rings) {
+            drawRing(ringA, RING_A_DOTS, true, t, c, r, stroke, ringColor, pts, tmp)
+            drawRing(ringB, RING_B_DOTS, true, t, c, r, stroke, ringColor, pts, tmp)
         }
     }
 }
 
-/** The orb picture painted in [accent]'s colour (res/drawable-nodpi/orb*.webp). */
+private fun DrawScope.drawSphere(
+    palette: PlanetPalette, t: Float, c: Offset, r: Float, grain: ShaderBrush, layerPaint: Paint,
+) {
+    val bounds = Rect(c.x - r, c.y - r, c.x + r, c.y + r)
+    drawIntoCanvas { canvas ->
+        // Everything below is drawn into one layer. The base disc comes first; every later piece uses SrcAtop, so it
+        // only lands where the disc is. That keeps the edge smooth, with no clip edge to leave a line.
+        canvas.saveLayer(bounds, layerPaint)
+
+        drawCircle(
+            brush = Brush.linearGradient(
+                colors = palette.base,
+                start = Offset(c.x - r * 0.3f, c.y - r),
+                end = Offset(c.x + r * 0.3f, c.y + r),
+            ),
+            radius = r, center = c,
+        )
+
+        // Colour blobs, carried round by the planet's spin
+        val spin = TAU * t / 30f
+        val axis = 0.3f
+        for (b in BLOBS) {
+            val lon = b.lon * DEG + spin
+            val lat = b.lat * DEG
+            val x = cos(lat) * sin(lon)
+            val y = sin(lat)
+            val z = cos(lat) * cos(lon)
+            if (z <= -0.05f) continue
+            val sx = x * cos(axis) - y * sin(axis)
+            val sy = x * sin(axis) + y * cos(axis)
+            val alpha = smooth(-0.05f, 0.55f, z) * 0.95f
+            val col = palette.blobs[b.color]
+            val centre = Offset(c.x + sx * r, c.y - sy * r)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    0f to col.copy(alpha = alpha),
+                    0.55f to col.copy(alpha = alpha * 0.6f),
+                    1f to col.copy(alpha = 0f),
+                    center = centre, radius = r * b.size * (0.5f + 0.5f * z),
+                ),
+                radius = r * b.size * (0.5f + 0.5f * z), center = centre, blendMode = BlendMode.SrcAtop,
+            )
+        }
+
+        // Frosted rim
+        drawCircle(
+            brush = Brush.radialGradient(
+                0f to Color.Transparent, 0.72f to Color.Transparent, 1f to palette.frost.copy(alpha = 0.32f),
+                center = c, radius = r,
+            ),
+            radius = r, center = c, blendMode = BlendMode.SrcAtop,
+        )
+        // Soft highlight, upper left
+        val hi = Offset(c.x - r * 0.45f, c.y - r * 0.5f)
+        drawCircle(
+            brush = Brush.radialGradient(
+                0f to Color.White.copy(alpha = 0.20f), 1f to Color.Transparent, center = hi, radius = r * 0.9f,
+            ),
+            radius = r, center = c, blendMode = BlendMode.SrcAtop,
+        )
+        // Darker lower right
+        val lo = Offset(c.x + r * 0.5f, c.y + r * 0.5f)
+        drawCircle(
+            brush = Brush.radialGradient(
+                0f to Color.Transparent, 0.55f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.28f),
+                center = lo, radius = r * 1.4f,
+            ),
+            radius = r, center = c, blendMode = BlendMode.SrcAtop,
+        )
+        // Grain
+        drawCircle(brush = grain, radius = r, center = c, blendMode = BlendMode.SrcAtop)
+
+        canvas.restore()
+    }
+}
+
+/** Draws the far half ([front] = false, behind the sphere) or the near half (in front) of a ring, with its dots. */
+private fun DrawScope.drawRing(
+    ring: RingPose, dots: Array<Dot>, front: Boolean, t: Float, c: Offset, r: Float, stroke: Float,
+    color: Color, pts: FloatArray, tmp: FloatArray,
+) {
+    for (k in 0..SEGMENTS) ring.at(TAU * k / SEGMENTS, c.x, c.y, r, pts, k * 3)
+    for (k in 0 until SEGMENTS) {
+        val u = (pts[k * 3 + 2] + pts[k * 3 + 5]) * 0.5f
+        if ((u >= 0.5f) != front) continue
+        drawLine(
+            color = color.copy(alpha = 0.10f + 0.88f * u.pow(1.6f)),
+            start = Offset(pts[k * 3], pts[k * 3 + 1]),
+            end = Offset(pts[k * 3 + 3], pts[k * 3 + 4]),
+            strokeWidth = stroke * (0.7f + 0.5f * u),
+            cap = StrokeCap.Butt,
+        )
+    }
+    for (d in dots) {
+        ring.at((d.start * DEG + TAU * d.turns * t / LOOP_S), c.x, c.y, r, tmp, 0)
+        val u = tmp[2]
+        if ((u >= 0.5f) != front) continue
+        drawCircle(
+            color = color.copy(alpha = (0.35f + 0.65f * u) * d.alpha),
+            radius = max(d.size * r * (0.75f + 0.5f * u), 2.2f),
+            center = Offset(tmp[0], tmp[1]),
+        )
+    }
+}
+
+/** The orb picture painted in [accent]'s colour (res/drawable-nodpi/orb*.webp). Only the home screen widget uses these now. */
 fun orbDrawable(accent: AccentChoice): Int = when (accent) {
     AccentChoice.Lime -> R.drawable.orb
     AccentChoice.Violet -> R.drawable.orb_violet
@@ -101,94 +302,4 @@ fun orbDrawable(accent: AccentChoice): Int = when (accent) {
     AccentChoice.Blue -> R.drawable.orb_blue
     AccentChoice.Red -> R.drawable.orb_red
     AccentChoice.Cyan -> R.drawable.orb_cyan
-}
-
-/**
- * The glowing lime orb from the design. The ribbons inside the sphere flow freely while the bright rim stays put,
- * and a soft bloom is drawn around it. The sphere is drawn at 76% of the view's size, leaving room for the bloom.
- * [speed] > 1 makes it flow faster (used while connecting).
- */
-@Composable
-fun OrbView(modifier: Modifier = Modifier, speed: Float = 1f) {
-    val image = ImageBitmap.imageResource(orbDrawable(Nova.CurrentAccent))
-    val bitmap = remember(image) { image.asAndroidBitmap() }
-    val current = remember { Current() }
-    val verts = remember { FloatArray((GRID + 1) * (GRID + 1) * 2) }
-    // ADD blends the two copies by plain addition (premultiplied), so weights that sum to 1 give exactly the
-    // picture's own opacity at every moment. Normal source-over would dip in opacity mid-crossfade.
-    val paint = remember {
-        android.graphics.Paint().apply {
-            isFilterBitmap = true
-            xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.ADD)
-        }
-    }
-
-    val infinite = rememberInfiniteTransition(label = "orb")
-    val t by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween((PERIOD_MS / speed).toInt(), easing = LinearEasing)),
-        label = "t",
-    )
-
-    Canvas(modifier) {
-        val c = center
-        val r = size.minDimension / 2f * 0.76f      // sphere radius on screen
-
-        // Bloom around the rim
-        drawCircle(
-            brush = Brush.radialGradient(
-                0.0f to Color.Transparent,                  // nothing behind the sphere: its middle is transparent
-                0.70f to Color.Transparent,
-                0.757f to Nova.Lime.copy(alpha = 0.45f),    // brightest right at the rim (1 / 1.32), no gap
-                0.80f to Nova.Lime.copy(alpha = 0.22f),
-                0.87f to Nova.Lime.copy(alpha = 0.07f),
-                0.94f to Nova.Lime.copy(alpha = 0.02f),
-                1.0f to Color.Transparent,
-                center = c,
-                radius = r * 1.32f,
-            ),
-            radius = r * 1.32f,
-            center = c,
-        )
-
-        // Light theme: the picture's middle is see-through and pale ribbons vanish on a pale screen, so a dark disc
-        // goes behind the sphere to give them the same contrast as on the dark theme.
-        if (!Nova.isDark) {
-            drawCircle(color = Color(0xFF0B0D00), radius = r * 0.985f, center = c)
-        }
-
-        // Two moving copies, half a cycle apart, drawn into their own layer and added together. Their weights
-        // always sum to one. The mesh only moves points inside the rim, so the rim itself stays still without any
-        // separate "still" copy or clip edge (that clip edge was the thin ring around the orb).
-        val p2 = (t + 0.5f) % 1f
-        val w2 = smoothstep(0f, 1f, 1f - abs(2f * p2 - 1f))
-        drawIntoCanvas { canvas ->
-            val nc = canvas.nativeCanvas
-            val save = nc.saveLayer(c.x - r * 1.05f, c.y - r * 1.05f, c.x + r * 1.05f, c.y + r * 1.05f, null)
-            drawCopy(bitmap, current, verts, paint, t, 1f - w2, c.x, c.y, r)
-            drawCopy(bitmap, current, verts, paint, p2, w2, c.x, c.y, r)
-            nc.restoreToCount(save)
-        }
-    }
-}
-
-private fun DrawScope.drawCopy(
-    bitmap: android.graphics.Bitmap,
-    current: Current,
-    verts: FloatArray,
-    paint: android.graphics.Paint,
-    phase: Float,
-    weight: Float,
-    cx: Float,
-    cy: Float,
-    r: Float,
-) {
-    if (weight <= 0.003f) return
-    for (k in current.baseU.indices) {
-        verts[2 * k] = cx + (current.baseU[k] + current.driftU[k] * phase) * r
-        verts[2 * k + 1] = cy + (current.baseV[k] + current.driftV[k] * phase) * r
-    }
-    paint.alpha = (weight * 255f).roundToInt().coerceIn(0, 255)
-    drawIntoCanvas { it.nativeCanvas.drawBitmapMesh(bitmap, GRID, GRID, verts, 0, null, 0, paint) }
 }
