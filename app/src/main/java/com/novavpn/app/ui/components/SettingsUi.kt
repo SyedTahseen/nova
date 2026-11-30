@@ -211,14 +211,25 @@ fun NovaSwitch(checked: Boolean) {
     }
 }
 
-/** Title bar of a settings sub page: a Back pill and the page title. */
+/** Back arrow without a pill: a 48dp tap target around a plain arrow. */
+@Composable
+fun NovaBackButton(onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(48.dp)
+            .pressable(CircleShape, Press.Small, label = "Back", onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        BackArrowIcon(Nova.White, Modifier.size(24.dp))
+    }
+}
+
+/** Title bar of a settings sub page: a Back arrow and the page title. */
 @Composable
 fun SettingsPageHeader(title: String, onBack: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        NovaIconPill(onClick = onBack, label = "Back", width = 64.dp) {
-            ChevronIcon(Nova.White, Modifier.size(22.dp), left = true)
-        }
-        Text(title, color = Nova.White, style = NovaType.ScreenTitle, modifier = Modifier.padding(start = 16.dp))
+        NovaBackButton(onBack)
+        Text(title, color = Nova.White, style = NovaType.ScreenTitle, modifier = Modifier.padding(start = 4.dp))
     }
 }
 
@@ -358,7 +369,8 @@ fun AccentPicker(selected: AccentChoice, onSelect: (AccentChoice) -> Unit) {
         Modifier
             .fillMaxWidth()
             .chipSurface(NovaShapes.Pill)
-            .padding(horizontal = NovaSpace.S, vertical = NovaSpace.L),
+            .heightIn(min = 74.dp) // same as a settings row
+            .padding(horizontal = NovaSpace.S, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AccentChoice.entries.forEach { a ->
@@ -398,7 +410,7 @@ fun AppearancePicker(selected: ThemeChoice, onSelect: (ThemeChoice) -> Unit) {
         Modifier
             .fillMaxWidth()
             .chipSurface(NovaShapes.Pill)
-            .padding(horizontal = NovaSpace.M, vertical = NovaSpace.M),
+            .padding(horizontal = NovaSpace.M, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(NovaSpace.S),
     ) {
         ThemeChoice.values().forEach { c ->

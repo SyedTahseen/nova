@@ -223,3 +223,20 @@ fun AlbumIcon(color: Color, modifier: Modifier = Modifier.size(22.dp)) {
         drawPath(hills, color, style = Stroke(sw, cap = StrokeCap.Round, join = StrokeJoin.Round))
     }
 }
+
+/** Left arrow (shaft and head) for Back buttons. */
+@Composable
+fun BackArrowIcon(color: Color, modifier: Modifier = Modifier.size(24.dp), strokeWidth: Dp = 2.dp) {
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val path = Path().apply {
+            moveTo(w * 0.84f, h * 0.5f)
+            lineTo(w * 0.16f, h * 0.5f)
+            moveTo(w * 0.44f, h * 0.2f)
+            lineTo(w * 0.16f, h * 0.5f)
+            lineTo(w * 0.44f, h * 0.8f)
+        }
+        drawPath(path, color, style = Stroke(strokeWidth.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+    }
+}

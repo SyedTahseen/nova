@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -55,6 +56,7 @@ import com.novavpn.app.ui.components.NovaTextField
 import com.novavpn.app.ui.components.PlusIcon
 import com.novavpn.app.ui.components.SectionHeader
 import com.novavpn.app.ui.components.SettingsGlyph
+import com.novavpn.app.ui.components.NovaBackButton
 import com.novavpn.app.ui.components.SettingsGroup
 import com.novavpn.app.ui.components.SettingsHeading
 import com.novavpn.app.ui.components.SettingsLinkRow
@@ -105,9 +107,7 @@ fun SplitTunnelScreen(vm: MainViewModel, onBack: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(Modifier.padding(bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            NovaIconPill(onClick = { if (page == SplitPage.Main) onBack() else page = SplitPage.Main }, label = "Back", width = 64.dp) {
-                ChevronIcon(Nova.White, Modifier.size(22.dp), left = true)
-            }
+            NovaBackButton { if (page == SplitPage.Main) onBack() else page = SplitPage.Main }
             Text(
                 when (page) {
                     SplitPage.Main -> "Split tunneling"
@@ -116,7 +116,7 @@ fun SplitTunnelScreen(vm: MainViewModel, onBack: () -> Unit) {
                 },
                 color = Nova.White,
                 style = NovaType.ScreenTitle,
-                modifier = Modifier.padding(start = 16.dp),
+                modifier = Modifier.padding(start = 4.dp),
             )
         }
 
@@ -285,7 +285,7 @@ private fun ColumnScope.AppsPage(selected: Set<String>, note: String, title: Str
         if (list == null) {
             Text("Loading apps…", color = Nova.TextMuted, style = NovaType.Secondary)
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 item(key = "h_selected") {
                     Column {
                         SectionHeader(title, selected.size)
@@ -333,14 +333,15 @@ private fun AppRow(app: AppEntry, checked: Boolean, onToggle: () -> Unit) {
             .fillMaxWidth()
             .pressable(NovaShapes.Pill, Press.Card, onClick = onToggle)
             .chipSurface(NovaShapes.Pill, selected = checked)
-            .padding(horizontal = NovaSpace.M, vertical = NovaSpace.M),
+            .heightIn(min = 74.dp)
+            .padding(horizontal = NovaSpace.L, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp))) {
             icon?.let { Image(it, contentDescription = null, modifier = Modifier.size(40.dp)) }
         }
         Column(Modifier.weight(1f).padding(horizontal = NovaSpace.M)) {
-            Text(app.label, color = Nova.White, style = NovaType.BodyStrong, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(app.label, color = Nova.White, style = NovaType.Secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(app.pkg, color = Nova.TextMuted, style = NovaType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Box(
@@ -390,7 +391,7 @@ private fun ColumnScope.IpsPage(title: String, ips: List<String>, onChange: (Lis
         modifier = Modifier.padding(horizontal = NovaSpace.Xs),
     )
 
-    LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item(key = "h") { SectionHeader(title, ips.size) }
         if (ips.isEmpty()) {
             item(key = "none") {
@@ -403,10 +404,11 @@ private fun ColumnScope.IpsPage(title: String, ips: List<String>, onChange: (Lis
                     .fillMaxWidth()
                     .pressable(NovaShapes.Pill, Press.Card, label = "Remove $ip", onClick = { onChange(ips - ip) })
                     .chipSurface(NovaShapes.Pill)
-                    .padding(horizontal = NovaSpace.M, vertical = NovaSpace.M),
+                    .heightIn(min = 74.dp)
+                    .padding(horizontal = NovaSpace.L, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(ip, color = Nova.White, style = NovaType.BodyStrong, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(ip, color = Nova.White, style = NovaType.Secondary, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 CloseIcon(Nova.IconMuted, Modifier.size(20.dp))
             }
         }

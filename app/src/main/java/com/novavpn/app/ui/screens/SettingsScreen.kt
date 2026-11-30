@@ -102,9 +102,6 @@ fun SettingsScreen(
         notifOn = AppNotifications.enabled(context)
     }
     var killSwitchInfo by rememberSaveable { mutableStateOf(false) }
-    var licenses by rememberSaveable { mutableStateOf(false) }
-
-    if (licenses) LicensesDialog { licenses = false }
 
     if (killSwitchInfo) {
         NovaDialog(
@@ -262,7 +259,9 @@ fun SettingsScreen(
                 style = NovaType.Caption,
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
-                    .clickable { licenses = true }
+                    .clickable {
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(LICENSES_URL))) }
+                    }
                     .padding(horizontal = 12.dp, vertical = 8.dp),
             )
         }
@@ -284,40 +283,5 @@ private fun Choice(
     SettingsChoiceRow(glyph, title, options, value, { value = it }, divider = divider)
 }
 
-private class License(val name: String, val license: String, val url: String)
-
-private val LICENSES = listOf(
-    License("Xray-core", "MPL-2.0", "https://github.com/XTLS/Xray-core/blob/main/LICENSE"),
-    License("AndroidLibXrayLite", "MPL-2.0", "https://github.com/2dust/AndroidLibXrayLite/blob/main/LICENSE"),
-    License("Jetpack Compose, AndroidX, CameraX", "Apache-2.0", "https://www.apache.org/licenses/LICENSE-2.0"),
-    License("Kotlin, kotlinx.coroutines", "Apache-2.0", "https://www.apache.org/licenses/LICENSE-2.0"),
-    License("ML Kit Barcode Scanning", "ML Kit Terms of Service", "https://developers.google.com/ml-kit/terms"),
-)
-
-/** Lists the open-source components the app uses; tapping one opens its license text. */
-@Composable
-private fun LicensesDialog(onClose: () -> Unit) {
-    val context = LocalContext.current
-    NovaDialog(
-        title = "Third party licenses",
-        onDismissRequest = onClose,
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                LICENSES.forEach { l ->
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(l.url))) } }
-                            .padding(vertical = 8.dp, horizontal = 4.dp),
-                    ) {
-                        Text(l.name, color = Nova.White, style = NovaType.BodyStrong)
-                        Text(l.license, color = Nova.LimeInk, style = NovaType.Caption)
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onClose) { Text("Close", color = Nova.White) } },
-        dismissButton = {},
-    )
-}
+/** Page that lists the third party licenses. Change this if the page lives somewhere else. */
+private const val LICENSES_URL = "https://novavpn.app/licenses"
