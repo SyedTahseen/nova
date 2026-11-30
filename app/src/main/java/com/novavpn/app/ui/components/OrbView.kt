@@ -25,11 +25,14 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalDensity
 import com.novavpn.app.R
 import com.novavpn.app.data.AccentChoice
 import com.novavpn.app.ui.theme.Nova
+import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.pow
 import kotlin.math.sin
@@ -46,6 +49,7 @@ private const val LOOP_S = 60f
 private const val TAU = 6.2831855f
 private const val DEG = 0.017453292f
 private const val SEGMENTS = 140
+private const val EQUATOR_VIEW = 23.6f   // degrees below the equator we look from (the main ring's tilt gives this)
 
 /** Colours of the planet. Swap this for another one to recolour everything. */
 class PlanetPalette(
@@ -72,7 +76,7 @@ private class Blob(val lon: Float, val lat: Float, val size: Float, val color: I
 private val BLOBS = arrayOf(
     // The side facing us at the start (matches the design)
     Blob(-40f, 55f, 0.80f, 0), Blob(30f, 45f, 0.75f, 1), Blob(40f, -5f, 0.95f, 2),
-    Blob(-10f, -30f, 0.85f, 3), Blob(-45f, -50f, 0.75f, 4),
+    Blob(-10f, -30f, 0.85f, 3), Blob(-70f, -45f, 0.80f, 4),
     // The far side, which turns into view
     Blob(150f, 50f, 0.80f, 1), Blob(185f, 0f, 0.95f, 2), Blob(215f, -35f, 0.85f, 3),
     Blob(260f, -55f, 0.70f, 4), Blob(290f, 45f, 0.80f, 0),
@@ -137,7 +141,7 @@ fun OrbView(
     val grain = remember { grainBrush() }
     val layerPaint = remember { Paint() }
     val ringA = remember { RingPose(radius = 1.25f, shift = 0f) }
-    val ringB = remember { RingPose(radius = 1.2f, shift = 0.12f) }
+    val ringB = remember { RingPose(radius = 1.2f, shift = 0f) }
     val pts = remember { FloatArray((SEGMENTS + 1) * 3) }
     val tmp = remember { FloatArray(3) }
     val density = LocalDensity.current.density
@@ -178,7 +182,7 @@ fun OrbView(
             drawRing(ringB, RING_B_DOTS, false, t, c, r, stroke, ringColor, pts, tmp)
         }
 
-        drawSphere(palette, t, c, r, grain, layerPaint)
+        drawSphere(palette, t, c, r, grain, layerPaint, ringA.tilt, ringA.roll)
 
         if (rings) {
             drawRing(ringA, RING_A_DOTS, true, t, c, r, stroke, ringColor, pts, tmp)
@@ -189,6 +193,7 @@ fun OrbView(
 
 private fun DrawScope.drawSphere(
     palette: PlanetPalette, t: Float, c: Offset, r: Float, grain: ShaderBrush, layerPaint: Paint,
+    tilt: Float, roll: Float,
 ) {
     val bounds = Rect(c.x - r, c.y - r, c.x + r, c.y + r)
     drawIntoCanvas { canvas ->
@@ -205,30 +210,46 @@ private fun DrawScope.drawSphere(
             radius = r, center = c,
         )
 
-        // Colour blobs, carried round by the planet's spin
+        // Colour blobs, carried round by the planet's spin. The planet is turned in space exactly like the main ring
+        // (same tilt, same roll), so its equator lies in the ring's plane and its axis stands square to it.
         val spin = TAU * t / 30f
-        val axis = 0.3f
+        val cosT = cos(tilt); val sinT = sin(tilt)
+        val cosR = cos(roll); val sinR = sin(roll)
         for (b in BLOBS) {
-            val lon = b.lon * DEG + spin
-            val lat = b.lat * DEG
-            val x = cos(lat) * sin(lon)
-            val y = sin(lat)
-            val z = cos(lat) * cos(lon)
-            if (z <= -0.05f) continue
-            val sx = x * cos(axis) - y * sin(axis)
-            val sy = x * sin(axis) + y * cos(axis)
-            val alpha = smooth(-0.05f, 0.55f, z) * 0.95f
+            val lam = (-90f + b.lon) * DEG + spin          // -90 faces us; the spin carries the blob round
+            val phi = (b.lat - EQUATOR_VIEW) * DEG         // the equator is seen from this far below
+            val x0 = cos(phi) * cos(lam)
+            val y0 = cos(phi) * sin(lam)
+            val z0 = -sin(phi)                             // north is up
+            val y1 = y0 * cosT - z0 * sinT
+            val z = y0 * sinT + z0 * cosT                  // > 0 on the side facing us
+            val x = x0 * cosR - y1 * sinR
+            val y = x0 * sinR + y1 * cosR
+            val alpha = smooth(-0.35f, 0.45f, z) * 0.95f
+            if (alpha <= 0.004f) continue
+            // Past the edge the blob slides outward instead of showing through the sphere
+            val rho = hypot(x, y)
+            val dist = if (z >= 0f) rho else 2f - rho
+            val angle = if (rho > 1e-4f) atan2(y, x) else 0f
+            val centre = Offset(c.x + cos(angle) * dist * r, c.y + sin(angle) * dist * r)
             val col = palette.blobs[b.color]
-            val centre = Offset(c.x + sx * r, c.y - sy * r)
-            drawCircle(
-                brush = Brush.radialGradient(
-                    0f to col.copy(alpha = alpha),
-                    0.55f to col.copy(alpha = alpha * 0.6f),
-                    1f to col.copy(alpha = 0f),
-                    center = centre, radius = r * b.size * (0.5f + 0.5f * z),
-                ),
-                radius = r * b.size * (0.5f + 0.5f * z), center = centre, blendMode = BlendMode.SrcAtop,
-            )
+            val radius = r * b.size
+            // Foreshortened along the way to the centre, like a patch on a real globe
+            withTransform({
+                translate(centre.x, centre.y)
+                rotate(angle / DEG, Offset.Zero)
+                scale(max(z, 0.15f), 1f, Offset.Zero)
+            }) {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        0f to col.copy(alpha = alpha),
+                        0.55f to col.copy(alpha = alpha * 0.6f),
+                        1f to col.copy(alpha = 0f),
+                        center = Offset.Zero, radius = radius,
+                    ),
+                    radius = radius, center = Offset.Zero, blendMode = BlendMode.SrcAtop,
+                )
+            }
         }
 
         // Frosted rim
