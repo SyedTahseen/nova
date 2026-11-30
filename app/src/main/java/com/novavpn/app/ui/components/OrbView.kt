@@ -92,14 +92,14 @@ private fun globeTurn(t: Float, out: FloatArray) {
  * go round with the globe, so the glow turns with it too, and breathes slowly.
  */
 private fun DrawScope.drawGlow(palette: PlanetPalette, t: Float, c: Offset, r: Float, tmp: FloatArray) {
-    val reach = r * 1.7f
+    val reach = r * 1.5f
     val breath = 1f + 0.10f * sin(TAU * t / 10f)
     // A faint steady halo so the planet never sits on a bare background
     drawCircle(
         brush = Brush.radialGradient(
-            0f to palette.base[2].copy(alpha = 0.10f * breath),
-            0.58f to palette.base[2].copy(alpha = 0.10f * breath),
-            0.80f to palette.base[2].copy(alpha = 0.035f * breath),
+            0f to palette.base[2].copy(alpha = 0.06f * breath),
+            0.58f to palette.base[2].copy(alpha = 0.06f * breath),
+            0.80f to palette.base[2].copy(alpha = 0.02f * breath),
             1f to Color.Transparent,
             center = c, radius = reach,
         ),
@@ -114,7 +114,7 @@ private fun DrawScope.drawGlow(palette: PlanetPalette, t: Float, c: Offset, r: F
         if (w <= 0.01f) continue
         val col = palette.blobs[b.color]
         val centre = Offset(c.x + tmp[0] * r * 0.5f, c.y - tmp[1] * r * 0.5f)
-        val a = 0.20f * w * breath
+        val a = 0.12f * w * breath
         drawCircle(
             brush = Brush.radialGradient(
                 0f to col.copy(alpha = a),

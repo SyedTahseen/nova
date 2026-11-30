@@ -125,11 +125,11 @@ internal object WidgetArt {
 
     private fun drawGlow(canvas: Canvas, cx: Float, cy: Float, r: Float) {
         val pal = PlanetPalette.Design
-        val reach = r * 1.7f
+        val reach = r * 1.5f
         val col = pal.base[2].toArgb()
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = RadialGradient(
-                cx, cy, reach, intArrayOf(withAlpha(col, 0.14f), withAlpha(col, 0.14f), withAlpha(col, 0.04f), 0),
+                cx, cy, reach, intArrayOf(withAlpha(col, 0.09f), withAlpha(col, 0.09f), withAlpha(col, 0.025f), 0),
                 floatArrayOf(0f, 0.58f, 0.80f, 1f), Shader.TileMode.CLAMP,
             )
         }
