@@ -49,7 +49,7 @@ internal object WidgetArt {
     )
 
     /** Returns the art for a card of [widthDp] x [heightDp], or null if it couldn't be drawn. */
-    fun render(ctx: Context, widthDp: Int, heightDp: Int, on: Boolean): Bitmap? = runCatching {
+    fun render(ctx: Context, widthDp: Int, heightDp: Int, on: Boolean, accent: com.novavpn.app.data.AccentChoice = com.novavpn.app.data.AccentChoice.Lime): Bitmap? = runCatching {
         val density = ctx.resources.displayMetrics.density
         var w = (widthDp * density).roundToInt().coerceAtLeast(1)
         var h = (heightDp * density).roundToInt().coerceAtLeast(1)
@@ -90,13 +90,14 @@ internal object WidgetArt {
         }
 
         // 0. Glow around the planet (only while the VPN is on).
-        if (on) drawGlow(canvas, cx, cy, r)
+        val pal = PlanetPalette.fromAccent(androidx.compose.ui.graphics.Color(accent.fillDark))
+        if (on) drawGlow(canvas, cx, cy, r, pal)
 
         // 1. Rings behind the orb.
         rings.forEach { arc(it, it.frontStart, dimAlpha); arc(it, it.backStart, dimAlpha) }
 
         // 2. The orb itself (greyed out while the VPN is off).
-        drawPlanet(canvas, cx, cy, r, on)
+        drawPlanet(canvas, cx, cy, r, on, pal)
 
         // 3. Front arcs: soft outside the orb, bright where they cross it.
         rings.forEach { arc(it, it.frontStart, outsideAlpha) }
@@ -123,8 +124,7 @@ internal object WidgetArt {
         bmp
     }.getOrNull()
 
-    private fun drawGlow(canvas: Canvas, cx: Float, cy: Float, r: Float) {
-        val pal = PlanetPalette.Design
+    private fun drawGlow(canvas: Canvas, cx: Float, cy: Float, r: Float, pal: PlanetPalette) {
         val reach = r * 1.5f
         val col = pal.base[2].toArgb()
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -137,8 +137,7 @@ internal object WidgetArt {
     }
 
     /** The planet, painted like the app's: a gradient sphere with soft colour blobs, a frosted rim and a highlight. */
-    private fun drawPlanet(canvas: Canvas, cx: Float, cy: Float, r: Float, on: Boolean) {
-        val pal = PlanetPalette.Design
+    private fun drawPlanet(canvas: Canvas, cx: Float, cy: Float, r: Float, on: Boolean, pal: PlanetPalette) {
         // Greyed out while the VPN is off
         fun tone(c: androidx.compose.ui.graphics.Color): Int {
             val argb = c.toArgb()

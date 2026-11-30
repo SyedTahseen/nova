@@ -118,6 +118,7 @@ class NovaWidget : AppWidgetProvider() {
                 if (widthDp > 0) widthDp else DEFAULT_DP,
                 if (heightDp > 0) heightDp else DEFAULT_DP,
                 on = status != VpnStatus.Disconnected,
+                accent = AppSettings.accent(ctx),
             )?.let { views.setImageViewBitmap(R.id.widget_art, it) }
             views.setInt(
                 R.id.widget_power, "setColorFilter",

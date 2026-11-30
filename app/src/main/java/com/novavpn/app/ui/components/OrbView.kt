@@ -23,6 +23,8 @@ import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.platform.LocalDensity
@@ -56,6 +58,27 @@ class PlanetPalette(
     val frost: Color = Color(0xFFE6DDF2),
 ) {
     companion object {
+        /**
+         * A planet in the family of [accent]: a base gradient from deep to bright accent, and five patches that drift
+         * a little either side of its hue, so the planet keeps its patchy look but belongs to the app's colour.
+         */
+        fun fromAccent(accent: Color): PlanetPalette {
+            val hsv = FloatArray(3)
+            android.graphics.Color.colorToHSV(accent.toArgb(), hsv)
+            fun tone(dh: Float, ds: Float, dv: Float): Color = Color(
+                android.graphics.Color.HSVToColor(
+                    floatArrayOf((hsv[0] + dh + 360f) % 360f, (hsv[1] * ds).coerceIn(0f, 1f), (hsv[2] * dv).coerceIn(0f, 1f)),
+                ),
+            )
+            return PlanetPalette(
+                base = listOf(tone(-24f, 1f, 0.70f), tone(-10f, 1f, 0.88f), tone(4f, 1f, 1f), tone(18f, 0.95f, 1f)),
+                blobs = listOf(
+                    tone(-28f, 1f, 0.72f), tone(-14f, 1f, 0.9f), tone(0f, 1f, 1f), tone(14f, 0.95f, 1f), tone(28f, 0.85f, 1f),
+                ),
+                frost = lerp(Color.White, accent, 0.18f),
+            )
+        }
+
         val Design = PlanetPalette(
             base = listOf(Color(0xFF7B5AA6), Color(0xFFC23A85), Color(0xFFEC3F2C), Color(0xFFF48A10)),
             blobs = listOf(
@@ -174,7 +197,7 @@ private fun grainBrush(): ShaderBrush {
 }
 
 /**
- * The planet with its rings. The sphere is drawn at 76% of the view's size, leaving room for the rings.
+ * The planet with its rings, coloured from the app's accent colour. The sphere is drawn at 76% of the view's size, leaving room for the rings.
  * [speed] > 1 makes everything move faster (used while connecting). [rings] = false draws the sphere alone.
  */
 @Composable
@@ -182,7 +205,7 @@ fun OrbView(
     modifier: Modifier = Modifier,
     speed: Float = 1f,
     rings: Boolean = true,
-    palette: PlanetPalette = PlanetPalette.Design,
+    palette: PlanetPalette = remember(Nova.Lime) { PlanetPalette.fromAccent(Nova.Lime) },
 ) {
     val grain = remember { grainBrush() }
     val layerPaint = remember { Paint() }

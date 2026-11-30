@@ -126,8 +126,9 @@ fun ConnectedScreen(
                 ) {
                     OrbView(Modifier.fillMaxSize(), speed = if (live) 1f else 2.5f)
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        val onPlanet = Nova.OnLime   // readable on the accent-coloured planet (dark or white, by brightness)
                         val statusColor by animateColorAsState(
-                            if (live) Color.White else Color.White.copy(alpha = 0.85f),   // text sits on the planet, so always white
+                            if (live) onPlanet else onPlanet.copy(alpha = 0.85f),   // text sits on the planet: dark on bright accents
                             tween(Motion.Long, easing = Motion.Standard), label = "statusColor",
                         )
                         AnimatedContent(
@@ -140,7 +141,7 @@ fun ConnectedScreen(
                         Spacer(Modifier.height(8.dp))
                         Text(
                             formatElapsed(elapsedSec),
-                            color = Color.White,
+                            color = Nova.OnLime,
                             style = NovaType.Timer,
                             textAlign = TextAlign.Center,
                         )
