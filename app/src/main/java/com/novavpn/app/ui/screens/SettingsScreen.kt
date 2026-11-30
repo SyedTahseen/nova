@@ -1,5 +1,6 @@
 package com.novavpn.app.ui.screens
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.novavpn.app.data.SplitTunnel
 import com.novavpn.app.ui.components.AppearancePicker
 import com.novavpn.app.ui.components.ChevronIcon
 import com.novavpn.app.ui.components.NovaIconPill
@@ -37,8 +39,9 @@ import com.novavpn.app.ui.theme.Nova
 import com.novavpn.app.ui.theme.NovaType
 
 /**
- * Settings. Every option here is a placeholder for now: the values are remembered while the screen
- * is open but not yet wired to the VPN service. Each one gets connected later, one by one.
+ * Settings. Split tunneling is real; every other option is a placeholder for now: the values are
+ * remembered while the screen is open but not yet wired to the VPN service. Each one gets connected
+ * later, one by one.
  */
 @Composable
 fun SettingsScreen(onBack: () -> Unit, onOpenSplitTunnel: () -> Unit) {
@@ -47,25 +50,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenSplitTunnel: () -> Unit) {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
             .getOrNull() ?: "1.0"
     }
-
     var theme by rememberSaveable { mutableStateOf(ThemeChoice.System.name) }
-
-    // Connection
-    var autoConnect by rememberSaveable { mutableStateOf(false) }
-    var reconnect by rememberSaveable { mutableStateOf(true) }
-    var killSwitch by rememberSaveable { mutableStateOf(false) }
-    var protocol by rememberSaveable { mutableStateOf("Auto") }
-
-    // Network
-    var dns by rememberSaveable { mutableStateOf("System") }
-    var allowLan by rememberSaveable { mutableStateOf(true) }
-    var ipv6 by rememberSaveable { mutableStateOf(false) }
-    var mtu by rememberSaveable { mutableStateOf("1500") }
-
-    // App
-    var notifications by rememberSaveable { mutableStateOf(true) }
-    var language by rememberSaveable { mutableStateOf("English") }
-    var autoUpdateSubs by rememberSaveable { mutableStateOf(true) }
 
     Column(
         Modifier
@@ -95,22 +80,18 @@ fun SettingsScreen(onBack: () -> Unit, onOpenSplitTunnel: () -> Unit) {
 
         SettingsHeading("Connection")
         SettingsGroup {
-            SettingsToggleRow(SettingsGlyph.Bolt, "Auto-connect", autoConnect, { autoConnect = it }, subtitle = "Connect when the app opens")
-            SettingsToggleRow(SettingsGlyph.Shield, "Kill switch", killSwitch, { killSwitch = it }, subtitle = "Block traffic if the VPN drops")
-            SettingsToggleRow(SettingsGlyph.Wifi, "Reconnect automatically", reconnect, { reconnect = it })
-            SettingsChoiceRow(
-                SettingsGlyph.Lock, "Protocol",
-                listOf("Auto", "VLESS", "VMess", "Trojan", "Shadowsocks"), protocol, { protocol = it },
-                divider = false,
-            )
+            Toggle(SettingsGlyph.Bolt, "Auto-connect", false, "Connect when the app opens")
+            Toggle(SettingsGlyph.Shield, "Kill switch", false, "Block traffic if the VPN drops")
+            Toggle(SettingsGlyph.Wifi, "Reconnect automatically", true)
+            Choice(SettingsGlyph.Lock, "Protocol", listOf("Auto", "VLESS", "VMess", "Trojan", "Shadowsocks"), "Auto", divider = false)
         }
 
         SettingsHeading("Network")
         SettingsGroup {
-            SettingsChoiceRow(SettingsGlyph.Globe, "DNS", listOf("System", "Cloudflare", "Google", "Quad9"), dns, { dns = it })
-            SettingsToggleRow(SettingsGlyph.Server, "Allow LAN access", allowLan, { allowLan = it })
-            SettingsToggleRow(SettingsGlyph.Globe, "IPv6", ipv6, { ipv6 = it })
-            SettingsChoiceRow(SettingsGlyph.Sliders, "MTU", listOf("1280", "1400", "1500"), mtu, { mtu = it }, divider = false)
+            Choice(SettingsGlyph.Globe, "DNS", listOf("System", "Cloudflare", "Google", "Quad9"), "System")
+            Toggle(SettingsGlyph.Server, "Allow LAN access", true)
+            Toggle(SettingsGlyph.Globe, "IPv6", false)
+            Choice(SettingsGlyph.Sliders, "MTU", listOf("1280", "1400", "1500"), "1500", divider = false)
         }
 
         SettingsHeading("Apps")
@@ -118,26 +99,67 @@ fun SettingsScreen(onBack: () -> Unit, onOpenSplitTunnel: () -> Unit) {
             SettingsLinkRow(
                 SettingsGlyph.Split, "Split tunneling",
                 onClick = onOpenSplitTunnel,
-                value = com.novavpn.app.data.SplitTunnel.summary(context),
+                value = SplitTunnel.summary(context),
                 divider = false,
             )
         }
 
         SettingsHeading("App settings")
         SettingsGroup {
-            SettingsToggleRow(SettingsGlyph.Bell, "Notifications", notifications, { notifications = it })
-            SettingsToggleRow(SettingsGlyph.Data, "Update subscriptions on launch", autoUpdateSubs, { autoUpdateSubs = it })
-            SettingsChoiceRow(
-                SettingsGlyph.Text, "Language",
-                listOf("English", "Русский", "فارسی", "中文"), language, { language = it },
-                divider = false,
-            )
+            Toggle(SettingsGlyph.Bell, "Notifications", true)
+            Toggle(SettingsGlyph.Data, "Update subscriptions on launch", true)
+            Choice(SettingsGlyph.Text, "Language", listOf("English", "Русский", "فارسی", "中文"), "English", divider = false)
         }
 
         SettingsHeading("About")
         SettingsGroup {
             SettingsInfoRow(SettingsGlyph.Info, "Nova VPN", "Version $version")
-            SettingsLinkRow(SettingsGlyph.Doc, "Privacy policy", onClick = {}, divider = false)
+            Soon(SettingsGlyph.Doc, "Privacy policy", divider = false)
         }
     }
+}
+
+// --- placeholder rows: remember their value while the screen is open, do nothing else yet ---------
+
+@Composable
+private fun Toggle(
+    glyph: SettingsGlyph,
+    title: String,
+    default: Boolean,
+    subtitle: String? = null,
+    divider: Boolean = true,
+) {
+    var on by rememberSaveable { mutableStateOf(default) }
+    SettingsToggleRow(glyph, title, on, { on = it }, subtitle = subtitle, divider = divider)
+}
+
+@Composable
+private fun Choice(
+    glyph: SettingsGlyph,
+    title: String,
+    options: List<String>,
+    default: String,
+    divider: Boolean = true,
+) {
+    var value by rememberSaveable { mutableStateOf(default) }
+    SettingsChoiceRow(glyph, title, options, value, { value = it }, divider = divider)
+}
+
+/** A row for a feature that is not built yet; tapping it says so. */
+@Composable
+private fun Soon(
+    glyph: SettingsGlyph,
+    title: String,
+    subtitle: String? = null,
+    value: String? = null,
+    divider: Boolean = true,
+) {
+    val context = LocalContext.current
+    SettingsLinkRow(
+        glyph, title,
+        onClick = { Toast.makeText(context, "$title is coming soon", Toast.LENGTH_SHORT).show() },
+        value = value,
+        subtitle = subtitle,
+        divider = divider,
+    )
 }
