@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import com.novavpn.app.data.AccentChoice
 import com.novavpn.app.data.ThemeChoice
 import com.novavpn.app.ui.Motion
 import com.novavpn.app.ui.Press
@@ -345,6 +346,46 @@ fun SettingsLinkRow(
 fun SettingsInfoRow(glyph: SettingsGlyph, title: String, value: String, divider: Boolean = true) {
     SettingsRowBase(glyph, title, null, divider, onClick = null) {
         Text(value, color = Nova.TextMuted, style = NovaType.Secondary)
+    }
+}
+
+// --- accent picker ----------------------------------------------------------------------------
+
+/** One row of colour dots; the selected one gets a ring around it. */
+@Composable
+fun AccentPicker(selected: AccentChoice, onSelect: (AccentChoice) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .chipSurface(NovaShapes.Pill)
+            .padding(horizontal = NovaSpace.S, vertical = NovaSpace.L),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AccentChoice.entries.forEach { a ->
+            val sel = a == selected
+            val ring by animateColorAsState(if (sel) Nova.White else Color.Transparent, tween(Motion.Short), label = "accentRing")
+            Box(
+                Modifier
+                    .weight(1f)
+                    .height(36.dp)
+                    .pressable(CircleShape, Press.Small, label = a.label, role = Role.RadioButton, onClick = { onSelect(a) }),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    Modifier
+                        .size(34.dp)
+                        .border(2.dp, ring, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        Modifier
+                            .size(if (sel) 24.dp else 28.dp)
+                            .clip(CircleShape)
+                            .background(Color(if (Nova.isDark) a.fillDark else a.fillLight)),
+                    )
+                }
+            }
+        }
     }
 }
 

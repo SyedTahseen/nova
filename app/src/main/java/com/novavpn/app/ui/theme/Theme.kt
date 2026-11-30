@@ -8,9 +8,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import com.novavpn.app.data.AccentChoice
 
 /** One complete set of the app's colours. [Nova] reads from whichever palette is active. */
-class NovaPalette(
+data class NovaPalette(
     val bg: Color,
     val card: Color,
     val cardRaised: Color,
@@ -18,6 +21,8 @@ class NovaPalette(
     val pill: Color,
     val pillBorder: Color,
     val lime: Color,
+    /** Content drawn on a [lime] fill: black or white, whichever reads better on the accent. */
+    val onLime: Color,
     /** Lime used for text and icons that sit on the normal background (darker on light so it stays readable). */
     val limeInk: Color,
     val text: Color,
@@ -47,6 +52,7 @@ private val DarkPalette = NovaPalette(
     pill = Color(0xFF141416),
     pillBorder = Color(0xFF26262A),
     lime = Color(0xFFE4FF4F),
+    onLime = Color(0xFF000000),
     limeInk = Color(0xFFE4FF4F),
     text = Color(0xFFFFFFFF),
     textMuted = Color(0xFF8C8C92),
@@ -75,6 +81,7 @@ private val LightPalette = NovaPalette(
     pill = Color(0xFFFFFFFF),
     pillBorder = Color(0xFFDEDEE4),
     lime = Color(0xFFD2F03A),
+    onLime = Color(0xFF000000),
     limeInk = Color(0xFF5F7A00),
     text = Color(0xFF111113),
     textMuted = Color(0xFF6B6B72),
@@ -95,6 +102,25 @@ private val LightPalette = NovaPalette(
     grid = Color(0xFFDDE0E6),
 )
 
+/** The base palette with [accent] swapped in for the lime fill, its text shade and the tinted glows. */
+private fun build(dark: Boolean, accent: AccentChoice): NovaPalette {
+    val base = if (dark) DarkPalette else LightPalette
+    if (accent == AccentChoice.Lime) return base // the original look, exactly
+    val fill = Color(if (dark) accent.fillDark else accent.fillLight)
+    val ink = Color(if (dark) accent.inkDark else accent.inkLight)
+    val tintBase = if (dark) Color.Black else Color.White
+    // Dark: a faint wash of the accent over black. Light: a faint wash over white.
+    fun wash(amountDark: Float, amountLight: Float) = lerp(tintBase, fill, if (dark) amountDark else amountLight)
+    return base.copy(
+        lime = fill,
+        onLime = if (fill.luminance() > 0.18f) Color.Black else Color.White,
+        limeInk = ink,
+        glowTop = wash(0.26f, 0.55f),
+        glowMid = wash(0.085f, 0.30f),
+        bannerTint = wash(0.11f, 0.26f),
+    )
+}
+
 /**
  * The app's colours. Every property reads the active palette from Compose state, so anything that
  * reads it while composing or drawing updates by itself when the theme changes.
@@ -103,14 +129,18 @@ private val LightPalette = NovaPalette(
  * in the light theme. Use [OnLime] for anything drawn on top of a lime fill (always dark).
  */
 object Nova {
+    private var dark by mutableStateOf(true)
+    private var accent by mutableStateOf(AccentChoice.Lime)
     private var palette by mutableStateOf(DarkPalette)
 
-    internal fun useDark(dark: Boolean) {
-        val next = if (dark) DarkPalette else LightPalette
-        if (palette !== next) palette = next
+    internal fun use(dark: Boolean, accent: AccentChoice) {
+        if (this.dark == dark && this.accent == accent) return
+        this.dark = dark
+        this.accent = accent
+        palette = build(dark, accent)
     }
 
-    val isDark: Boolean get() = palette === DarkPalette
+    val isDark: Boolean get() = dark
 
     val Black: Color get() = palette.bg
     val Card: Color get() = palette.card
@@ -124,7 +154,7 @@ object Nova {
     val Lime: Color get() = palette.lime
     val LimeInk: Color get() = palette.limeInk
     /** Content on a lime fill. Stays dark in both themes. */
-    val OnLime = Color(0xFF000000)
+    val OnLime: Color get() = palette.onLime
     /** Dots on the slide-to-connect knob. */
     val KnobGlyph = Color(0xFFB4B4BA)
     val White: Color get() = palette.text
@@ -151,9 +181,9 @@ object Nova {
 }
 
 @Composable
-fun NovaTheme(dark: Boolean = true, content: @Composable () -> Unit) {
+fun NovaTheme(dark: Boolean = true, accent: AccentChoice = AccentChoice.Lime, content: @Composable () -> Unit) {
     // Set before anything below composes, so the first frame already has the right colours.
-    Nova.useDark(dark)
+    Nova.use(dark, accent)
     MaterialTheme(
         colorScheme = if (dark) {
             darkColorScheme(

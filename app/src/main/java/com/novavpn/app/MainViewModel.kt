@@ -6,6 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.novavpn.app.core.Countries
 import com.novavpn.app.core.ServerLink
+import com.novavpn.app.data.AccentChoice
 import com.novavpn.app.data.AppSettings
 import com.novavpn.app.data.DnsChoice
 import com.novavpn.app.data.Region
@@ -60,6 +61,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _theme = MutableStateFlow(AppSettings.theme(app))
     val theme: StateFlow<ThemeChoice> = _theme.asStateFlow()
 
+    private val _accent = MutableStateFlow(AppSettings.accent(app))
+    val accent: StateFlow<AccentChoice> = _accent.asStateFlow()
+
     private val _autoConnect = MutableStateFlow(AppSettings.autoConnect(app))
     val autoConnect: StateFlow<Boolean> = _autoConnect.asStateFlow()
 
@@ -91,6 +95,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val autoUpdateSubs: StateFlow<Boolean> = _autoUpdateSubs.asStateFlow()
 
     fun setTheme(v: ThemeChoice) { _theme.value = v; AppSettings.setTheme(getApplication(), v) }
+    fun setAccent(v: AccentChoice) { _accent.value = v; AppSettings.setAccent(getApplication(), v) }
     fun setAutoConnect(v: Boolean) { _autoConnect.value = v; AppSettings.setAutoConnect(getApplication(), v) }
     fun setKillSwitch(v: Boolean) { _killSwitch.value = v; AppSettings.setKillSwitch(getApplication(), v) }
     fun setAutoReconnect(v: Boolean) { _autoReconnect.value = v; AppSettings.setAutoReconnect(getApplication(), v) }

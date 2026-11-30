@@ -43,6 +43,7 @@ import com.novavpn.app.data.AppSettings
 import com.novavpn.app.data.AppNotifications
 import com.novavpn.app.data.SplitTunnel
 import com.novavpn.app.data.Support
+import com.novavpn.app.ui.components.AccentPicker
 import com.novavpn.app.ui.components.AppearancePicker
 import com.novavpn.app.ui.components.SettingsChoiceRow
 import com.novavpn.app.ui.components.SettingsGlyph
@@ -73,6 +74,7 @@ fun SettingsScreen(
             .getOrNull() ?: "1.0"
     }
     val theme by vm.theme.collectAsStateWithLifecycle()
+    val accent by vm.accent.collectAsStateWithLifecycle()
     val autoConnect by vm.autoConnect.collectAsStateWithLifecycle()
     val killSwitch by vm.killSwitch.collectAsStateWithLifecycle()
     val autoReconnect by vm.autoReconnect.collectAsStateWithLifecycle()
@@ -145,6 +147,9 @@ fun SettingsScreen(
 
         SettingsHeading("Appearance")
         AppearancePicker(theme) { vm.setTheme(it) }
+
+        SettingsHeading("Accent color")
+        AccentPicker(accent) { vm.setAccent(it) }
 
         SettingsHeading("Features")
         SettingsGroup {

@@ -4,6 +4,27 @@ import android.content.Context
 
 enum class ThemeChoice(val label: String) { System("System"), Light("Light"), Dark("Dark") }
 
+/**
+ * Accent colours offered in Settings. Each has the fill used on the dark and the light theme and the
+ * (readable) shade used for accent-coloured text and icons on each theme. Values are 0xAARRGGBB.
+ */
+enum class AccentChoice(
+    val label: String,
+    val fillDark: Long,
+    val fillLight: Long,
+    val inkDark: Long,
+    val inkLight: Long,
+) {
+    Lime("Lime", 0xFFE4FF4F, 0xFFD2F03A, 0xFFE4FF4F, 0xFF5F7A00),
+    Violet("Violet", 0xFF6A4DFF, 0xFF6A4DFF, 0xFF9B86FF, 0xFF4A2FD6),
+    Pink("Pink", 0xFFFF5580, 0xFFFF5580, 0xFFFF7A9C, 0xFFD42B5B),
+    Green("Green", 0xFF2EAE6E, 0xFF2EAE6E, 0xFF3FD088, 0xFF1B7F4B),
+    Orange("Orange", 0xFFFF9F33, 0xFFFF9F33, 0xFFFF9F33, 0xFFC26A00),
+    Blue("Blue", 0xFF3A93FF, 0xFF3A93FF, 0xFF5FA8FF, 0xFF1C6FD6),
+    Red("Red", 0xFFFF5A57, 0xFFFF5A57, 0xFFFF7A78, 0xFFD0302E),
+    Cyan("Cyan", 0xFF33E0FF, 0xFF33E0FF, 0xFF33E0FF, 0xFF008CA8),
+}
+
 /** Which DNS servers apps use while the VPN is on. [System] follows the network the phone is on. */
 enum class DnsChoice(
     val label: String,
@@ -29,6 +50,7 @@ object AppSettings {
     private const val KEY_ALLOW_LAN = "allow_lan"
     private const val KEY_IPV6 = "ipv6"
     private const val KEY_MTU = "mtu"
+    private const val KEY_ACCENT = "accent"
     private const val KEY_NETSHIELD = "netshield"
     private const val KEY_BLOCK_ADULT = "block_adult"
     private const val KEY_AUTO_UPDATE_SUBS = "auto_update_subs"
@@ -44,6 +66,11 @@ object AppSettings {
         runCatching { ThemeChoice.valueOf(prefs(c).getString(KEY_THEME, "") ?: "") }.getOrDefault(ThemeChoice.System)
 
     fun setTheme(c: Context, v: ThemeChoice) = prefs(c).edit().putString(KEY_THEME, v.name).apply()
+
+    fun accent(c: Context): AccentChoice =
+        runCatching { AccentChoice.valueOf(prefs(c).getString(KEY_ACCENT, "") ?: "") }.getOrDefault(AccentChoice.Lime)
+
+    fun setAccent(c: Context, v: AccentChoice) = prefs(c).edit().putString(KEY_ACCENT, v.name).apply()
 
     /** Connect to the selected server when the app is opened. */
     fun autoConnect(c: Context): Boolean = prefs(c).getBoolean(KEY_AUTO_CONNECT, false)
