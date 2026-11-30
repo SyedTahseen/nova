@@ -9,7 +9,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -176,14 +175,12 @@ fun SettingsScreen(vm: MainViewModel, onOpenSplitTunnel: () -> Unit) {
         SettingsHeading("Support")
         SettingsGroup {
             SettingsLinkRow(
-                SettingsGlyph.Text, "Contact support",
+                SettingsGlyph.Chat, "Contact support",
                 onClick = { Support.contact(context) },
-                subtitle = "Questions, help with setup",
             )
             SettingsLinkRow(
-                SettingsGlyph.Bolt, "Report an issue",
+                SettingsGlyph.Alert, "Report an issue",
                 onClick = { Support.reportIssue(context, vm.region(vm.selectedId.value)?.link) },
-                subtitle = "Sends your app version and connection details",
                 divider = false,
             )
         }
@@ -194,11 +191,11 @@ fun SettingsScreen(vm: MainViewModel, onOpenSplitTunnel: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Text("App version: $version", color = Nova.TextMuted, style = NovaType.Secondary)
+            Text("App version: $version", color = Nova.TextMuted, style = NovaType.Body)
             Text(
                 "Third party licenses",
-                color = LinkBlue,
-                style = NovaType.Secondary,
+                color = Nova.LimeInk,
+                style = NovaType.Body,
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
                     .clickable { licenses = true }
@@ -234,8 +231,6 @@ private fun Choice(
     SettingsChoiceRow(glyph, title, options, value, { value = it }, divider = divider)
 }
 
-private val LinkBlue = Color(0xFF5B8DEF)
-
 private class License(val name: String, val license: String, val url: String)
 
 private val LICENSES = listOf(
@@ -263,8 +258,8 @@ private fun LicensesDialog(onClose: () -> Unit) {
                             .clickable { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(l.url))) } }
                             .padding(vertical = 8.dp, horizontal = 4.dp),
                     ) {
-                        Text(l.name, color = Nova.White, style = NovaType.Secondary)
-                        Text(l.license, color = LinkBlue, style = NovaType.Secondary)
+                        Text(l.name, color = Nova.White, style = NovaType.BodyStrong)
+                        Text(l.license, color = Nova.LimeInk, style = NovaType.Caption)
                     }
                 }
             }

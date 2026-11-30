@@ -53,7 +53,7 @@ import com.novavpn.app.ui.theme.NovaType
 // Building blocks of the Settings screen: grouped rows, switch, icons and the theme picker.
 
 /** Icons used by settings rows. Drawn on a canvas so no icon library is needed. */
-enum class SettingsGlyph { Shield, Bolt, Globe, Server, Split, Bell, Text, Data, Info, Lock, Wifi, Doc, Sliders }
+enum class SettingsGlyph { Shield, Bolt, Globe, Server, Split, Bell, Text, Data, Info, Lock, Wifi, Doc, Sliders, Chat, Alert }
 
 @Composable
 fun SettingsIcon(glyph: SettingsGlyph, color: Color, modifier: Modifier = Modifier.size(22.dp)) {
@@ -151,6 +151,23 @@ fun SettingsIcon(glyph: SettingsGlyph, color: Color, modifier: Modifier = Modifi
                 line(p(.36f, .54f), p(.64f, .54f))
                 line(p(.36f, .7f), p(.52f, .7f))
             }
+            SettingsGlyph.Chat -> {
+                drawRoundRect(color, p(.12f, .16f), Size(w * .76f, h * .54f), CornerRadius(w * .14f), style = st)
+                path { moveTo(w * .32f, h * .7f); lineTo(w * .32f, h * .88f); lineTo(w * .54f, h * .7f) }
+                drawCircle(color, w * .035f, p(.33f, .43f), style = Fill)
+                drawCircle(color, w * .035f, p(.5f, .43f), style = Fill)
+                drawCircle(color, w * .035f, p(.67f, .43f), style = Fill)
+            }
+            SettingsGlyph.Alert -> {
+                path {
+                    moveTo(w * .5f, h * .14f)
+                    lineTo(w * .9f, h * .82f)
+                    lineTo(w * .1f, h * .82f)
+                    close()
+                }
+                line(p(.5f, .42f), p(.5f, .6f))
+                drawCircle(color, w * .035f, p(.5f, .71f), style = Fill)
+            }
             SettingsGlyph.Sliders -> {
                 line(p(.14f, .3f), p(.86f, .3f))
                 line(p(.14f, .7f), p(.86f, .7f))
@@ -231,7 +248,6 @@ private fun SettingsRowBase(
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .padding(start = 52.dp)
                     .height(1.dp)
                     .background(Nova.CardBorder),
             )
