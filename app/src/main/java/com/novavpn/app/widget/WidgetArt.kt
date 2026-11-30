@@ -90,7 +90,7 @@ internal object WidgetArt {
         }
 
         // 0. Glow around the planet (only while the VPN is on).
-        val pal = PlanetPalette.fromAccent(androidx.compose.ui.graphics.Color(accent.fillDark))
+        val pal = PlanetPalette.withAccent(androidx.compose.ui.graphics.Color(accent.fillDark))
         if (on) drawGlow(canvas, cx, cy, r, pal)
 
         // 1. Rings behind the orb.

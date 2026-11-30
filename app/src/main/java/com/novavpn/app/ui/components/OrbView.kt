@@ -59,23 +59,14 @@ class PlanetPalette(
 ) {
     companion object {
         /**
-         * A planet in the family of [accent]: a base gradient from deep to bright accent, and five patches that drift
-         * a little either side of its hue, so the planet keeps its patchy look but belongs to the app's colour.
+         * The design's planet with [accent] as its dominant colour: the big central patch and the warm lower part of
+         * the base are the accent (and a lighter shade of it); the violet, magenta and yellow patches stay as designed.
          */
-        fun fromAccent(accent: Color): PlanetPalette {
-            val hsv = FloatArray(3)
-            android.graphics.Color.colorToHSV(accent.toArgb(), hsv)
-            fun tone(dh: Float, ds: Float, dv: Float): Color = Color(
-                android.graphics.Color.HSVToColor(
-                    floatArrayOf((hsv[0] + dh + 360f) % 360f, (hsv[1] * ds).coerceIn(0f, 1f), (hsv[2] * dv).coerceIn(0f, 1f)),
-                ),
-            )
+        fun withAccent(accent: Color): PlanetPalette {
+            val light = lerp(accent, Color.White, 0.22f)
             return PlanetPalette(
-                base = listOf(tone(-24f, 1f, 0.70f), tone(-10f, 1f, 0.88f), tone(4f, 1f, 1f), tone(18f, 0.95f, 1f)),
-                blobs = listOf(
-                    tone(-28f, 1f, 0.72f), tone(-14f, 1f, 0.9f), tone(0f, 1f, 1f), tone(14f, 0.95f, 1f), tone(28f, 0.85f, 1f),
-                ),
-                frost = lerp(Color.White, accent, 0.18f),
+                base = listOf(Design.base[0], Design.base[1], accent, light),
+                blobs = listOf(Design.blobs[0], Design.blobs[1], accent, light, Design.blobs[4]),
             )
         }
 
@@ -205,7 +196,7 @@ fun OrbView(
     modifier: Modifier = Modifier,
     speed: Float = 1f,
     rings: Boolean = true,
-    palette: PlanetPalette = remember(Nova.Lime) { PlanetPalette.fromAccent(Nova.Lime) },
+    palette: PlanetPalette = remember(Nova.Lime) { PlanetPalette.withAccent(Nova.Lime) },
 ) {
     val grain = remember { grainBrush() }
     val layerPaint = remember { Paint() }
