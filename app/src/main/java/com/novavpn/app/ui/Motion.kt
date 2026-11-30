@@ -141,6 +141,24 @@ fun panelTransition(entering: Boolean, fromLeft: Boolean): ContentTransform =
     }
 
 /**
+ * A page opened from Settings (NetShield, Split tunneling, Advanced settings): it slides in from the
+ * right edge over Settings and slides back out to the right when closed. Same layering as [panelTransition].
+ */
+fun sidePanelTransition(entering: Boolean): ContentTransform =
+    if (entering) {
+        ContentTransform(
+            slideInHorizontally(tween(Motion.Long, easing = Motion.Standard)) { it },
+            ExitTransition.None, 1f, SizeTransform(clip = false),
+        )
+    } else {
+        ContentTransform(
+            EnterTransition.None,
+            slideOutHorizontally(tween(Motion.Medium, easing = Motion.Standard)) { it },
+            -1f, SizeTransform(clip = false),
+        )
+    }
+
+/**
  * Navigation between Home / Settings / Regions. Same as Outrun's axisTransition: the old screen and
  * the new one cross-fade over [Motion.Axis]. Nothing is stacked, one screen exists at a time.
  */

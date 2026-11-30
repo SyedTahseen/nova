@@ -32,7 +32,7 @@ import com.novavpn.app.vpn.VpnStatus
 /** The screens of the app. Exactly one is shown at a time; Settings and Regions slide over the main screen. */
 private enum class Screen { Home, Connected, Settings, Regions, Apps, Advanced, NetShield }
 
-/** Pages opened from Settings; they slide over it from the right. */
+/** Pages opened from Settings; they slide over it from the right (right to left). */
 private val SettingsPages = setOf(Screen.Apps, Screen.Advanced, Screen.NetShield)
 
 @Composable
@@ -95,8 +95,8 @@ fun NovaApp(
             transitionSpec = {
                 when {
                     // Closing a panel: it slides back the way it came, over the screen below.
-                    initialState in SettingsPages -> panelTransition(entering = false, fromLeft = false)
-                    targetState in SettingsPages -> panelTransition(entering = true, fromLeft = false)
+                    initialState in SettingsPages -> sidePanelTransition(entering = false)
+                    targetState in SettingsPages -> sidePanelTransition(entering = true)
                     initialState == Screen.Regions -> panelTransition(entering = false, fromLeft = false)
                     initialState == Screen.Settings -> panelTransition(entering = false, fromLeft = true)
                     // Opening: Regions rises from the bottom, Settings comes in from the left.
