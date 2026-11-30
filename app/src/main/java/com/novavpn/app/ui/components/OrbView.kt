@@ -104,7 +104,7 @@ fun OrbView(modifier: Modifier = Modifier, speed: Float = 1f) {
     val image = ImageBitmap.imageResource(R.drawable.orb)
     val source = remember(image) { image.asAndroidBitmap() }
     // The picture is lime; for any other accent it is recoloured once (off the main thread) and cached.
-    val accent = Nova.Accent
+    val accent = Nova.CurrentAccent
     val bitmap by produceState<android.graphics.Bitmap?>(
         initialValue = if (accent == com.novavpn.app.data.AccentChoice.Lime) source else null,
         source, accent,
