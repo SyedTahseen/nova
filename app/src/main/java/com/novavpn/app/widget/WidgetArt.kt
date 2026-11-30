@@ -129,7 +129,7 @@ internal object WidgetArt {
         val col = pal.base[2].toArgb()
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = RadialGradient(
-                cx, cy, reach, intArrayOf(withAlpha(col, 0.30f), withAlpha(col, 0.30f), withAlpha(col, 0.08f), 0),
+                cx, cy, reach, intArrayOf(withAlpha(col, 0.21f), withAlpha(col, 0.21f), withAlpha(col, 0.06f), 0),
                 floatArrayOf(0f, 0.58f, 0.80f, 1f), Shader.TileMode.CLAMP,
             )
         }
