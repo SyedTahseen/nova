@@ -9,6 +9,7 @@ import android.os.Build
 import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -55,12 +56,19 @@ fun NetShieldScreen(vm: MainViewModel, onBack: () -> Unit) {
             .fillMaxSize()
             .background(Nova.Black)
             .statusBarsPadding()
-            .navigationBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .navigationBarsPadding(),
     ) {
-        SettingsPageHeader("NetShield", onBack)
+        Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)) {
+            SettingsPageHeader("NetShield", onBack)
+        }
+        Column(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
 
         SettingsNote(
             "Blocks ads, trackers and malicious websites while you are connected, by sending DNS lookups " +
@@ -106,6 +114,7 @@ fun NetShieldScreen(vm: MainViewModel, onBack: () -> Unit) {
                 "NetShield works on domain names, so it can't block ads served from the same domain as the content, " +
                     "and apps that use their own encrypted DNS bypass it. While it is on it replaces the DNS server set in Advanced settings.",
             )
+        }
         }
     }
 }

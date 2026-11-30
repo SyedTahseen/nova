@@ -151,7 +151,7 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
         text,
         color = Nova.TextMuted,
         style = NovaType.Caption,
-        modifier = modifier.padding(start = NovaSpace.Xs, top = 14.dp),
+        modifier = modifier.padding(start = NovaSpace.Xs, top = 14.dp, bottom = NovaSpace.Xs),
     )
 }
 

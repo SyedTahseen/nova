@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -127,23 +129,31 @@ fun SettingsScreen(
         )
     }
 
+    // Same rhythm as the Regions screen: a fixed title row (12 above, 4 below), then a list that starts
+    // 8 below it, 10 between blocks, 16 at the sides and 24 at the bottom.
     Column(
         Modifier
             .fillMaxSize()
             .background(Nova.Black)
             .statusBarsPadding()
-            .navigationBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .navigationBarsPadding(),
     ) {
-        // Header: title only (Back is the system back gesture)
-        Text(
-            "Settings",
-            color = Nova.White,
-            style = NovaType.ScreenTitle,
-            modifier = Modifier.padding(start = 4.dp),
-        )
+        // Header: title only (Back is the system back gesture). As tall as the pill row on other screens.
+        Box(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 20.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Text("Settings", color = Nova.White, style = NovaType.ScreenTitle)
+        }
+
+        Column(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
 
         SettingsHeading("Appearance")
         AppearancePicker(theme) { vm.setTheme(it) }
@@ -248,13 +258,14 @@ fun SettingsScreen(
             Text("App version: $version", color = Nova.TextMuted, style = NovaType.Caption)
             Text(
                 "Third party licenses",
-                color = Nova.TextMuted,
+                color = Nova.LimeInk,
                 style = NovaType.Caption,
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
                     .clickable { licenses = true }
                     .padding(horizontal = 12.dp, vertical = 8.dp),
             )
+        }
         }
     }
 }

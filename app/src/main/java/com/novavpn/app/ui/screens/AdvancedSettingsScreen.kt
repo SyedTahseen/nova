@@ -2,6 +2,7 @@ package com.novavpn.app.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -41,12 +42,19 @@ fun AdvancedSettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
             .fillMaxSize()
             .background(Nova.Black)
             .statusBarsPadding()
-            .navigationBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .navigationBarsPadding(),
     ) {
-        SettingsPageHeader("Advanced settings", onBack)
+        Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)) {
+            SettingsPageHeader("Advanced settings", onBack)
+        }
+        Column(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
 
         SettingsHeading("Network")
         SettingsGroup {
@@ -78,5 +86,6 @@ fun AdvancedSettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
             (if (netShield) "DNS is set by NetShield while it is on. " else "") +
                 "Changes apply right away if you are connected.",
         )
+        }
     }
 }

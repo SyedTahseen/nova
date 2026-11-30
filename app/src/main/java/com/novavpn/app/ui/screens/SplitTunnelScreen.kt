@@ -104,7 +104,7 @@ fun SplitTunnelScreen(vm: MainViewModel, onBack: () -> Unit) {
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             NovaIconPill(onClick = { if (page == SplitPage.Main) onBack() else page = SplitPage.Main }, label = "Back", width = 64.dp) {
                 ChevronIcon(Nova.White, Modifier.size(22.dp), left = true)
             }
