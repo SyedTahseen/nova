@@ -16,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.novavpn.app.MainViewModel
-import com.novavpn.app.data.ProtocolPref
 import com.novavpn.app.data.Region
 import com.novavpn.app.ui.screens.ConnectedScreen
 import com.novavpn.app.ui.screens.HomeScreen
@@ -42,7 +41,6 @@ fun NovaApp(
     val speed by VpnController.speed.collectAsStateWithLifecycle()
     val selectedId by vm.selectedId.collectAsStateWithLifecycle()
     val regions by vm.regions.collectAsStateWithLifecycle()
-    val protocol by vm.protocol.collectAsStateWithLifecycle()
     val homePills by vm.homePills.collectAsStateWithLifecycle()
     // Remember every server the user connects to so it shows up as a "recent" pill on Home.
     val connect: (com.novavpn.app.data.Region) -> Unit = { r -> vm.markRecent(r.id); onConnect(r) }
@@ -115,7 +113,6 @@ fun NovaApp(
                     pills = homePills,
                     selected = selected,
                     error = vpn.error,
-                    protocolFilter = protocol.label.takeIf { protocol != ProtocolPref.Auto },
                     onSelect = { vm.select(it.id); VpnController.clearError() },
                     onOpenRegions = { openRegions("main") },
                     onOpenSettings = { sub = "settings" },

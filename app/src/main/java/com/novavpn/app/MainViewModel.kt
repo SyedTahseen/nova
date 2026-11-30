@@ -7,7 +7,6 @@ import androidx.lifecycle.viewModelScope
 import com.novavpn.app.core.Countries
 import com.novavpn.app.core.ServerLink
 import com.novavpn.app.data.AppSettings
-import com.novavpn.app.data.ProtocolPref
 import com.novavpn.app.data.Region
 import com.novavpn.app.data.RegionRepository
 import com.novavpn.app.data.Subscription
@@ -66,41 +65,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _autoReconnect = MutableStateFlow(AppSettings.autoReconnect(app))
     val autoReconnect: StateFlow<Boolean> = _autoReconnect.asStateFlow()
 
-    private val _protocol = MutableStateFlow(AppSettings.protocol(app))
-    val protocol: StateFlow<ProtocolPref> = _protocol.asStateFlow()
-
     fun setTheme(v: ThemeChoice) { _theme.value = v; AppSettings.setTheme(getApplication(), v) }
     fun setAutoConnect(v: Boolean) { _autoConnect.value = v; AppSettings.setAutoConnect(getApplication(), v) }
     fun setKillSwitch(v: Boolean) { _killSwitch.value = v; AppSettings.setKillSwitch(getApplication(), v) }
     fun setAutoReconnect(v: Boolean) { _autoReconnect.value = v; AppSettings.setAutoReconnect(getApplication(), v) }
 
-    /** Switches the protocol filter. A selected server that is now hidden is replaced (for this session only). */
-    private fun firstVisibleId(list: List<Region> = _regions.value): String? =
-        list.firstOrNull { _protocol.value.accepts(it) }?.id
-
-    fun setProtocol(v: ProtocolPref) {
-        _protocol.value = v
-        AppSettings.setProtocol(getApplication(), v)
-        val visible = _regions.value.filter { v.accepts(it) }
-        val savedSel = prefs.getString(KEY_SELECTED, null)
-        // Prefer the server the user last picked on purpose; otherwise the first one that is visible.
-        _selectedId.value = visible.firstOrNull { it.id == savedSel }?.id ?: visible.firstOrNull()?.id
-    }
-
     // --- servers ------------------------------------------------------------------------------
 
-    /** Every server we know, whatever the protocol filter says. Saving and deleting work on this list. */
     private val _regions = MutableStateFlow(bundled + RegionRepository.loadCustom(app))
-
-    /** The servers the user can see and use: [_regions] narrowed by the protocol filter. */
-    val regions: StateFlow<List<Region>> = combine(_regions, _protocol) { all, p -> all.filter { p.accepts(it) } }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, _regions.value.filter { _protocol.value.accepts(it) })
+    val regions: StateFlow<List<Region>> = _regions.asStateFlow()
 
     private val _selectedId = MutableStateFlow(
-        prefs.getString(KEY_SELECTED, null)?.takeIf { id -> regions.value.any { it.id == id } }
-            ?: regions.value.firstOrNull()?.id,
+        prefs.getString(KEY_SELECTED, null)?.takeIf { id -> _regions.value.any { it.id == id } }
+            ?: _regions.value.firstOrNull()?.id,
     )
-    /** Null while there is no visible server. */
+    /** Null while the server list is empty. */
     val selectedId: StateFlow<String?> = _selectedId.asStateFlow()
 
     private val _pings = MutableStateFlow<Map<String, Int?>>(emptyMap())
@@ -275,7 +254,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (fresh.isNotEmpty()) {
             _regions.update { it + fresh }
             persist()
-            if (_selectedId.value == null) firstVisibleId(fresh)?.let(::select)
+            if (_selectedId.value == null) select(fresh.first().id)
             fresh.forEach(::pingOne)
         }
         return ImportResult(fresh.size, dup, if (fresh.isEmpty() && dup == 0) error else null)
@@ -380,8 +359,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         persist()
 
         val sel = _selectedId.value
-        if (sel == null) firstVisibleId(fresh)?.let(::select)
-        else if (old.any { it.id == sel } && sel !in freshIds) select(firstVisibleId())
+        if (sel == null) select(fresh.first().id)
+        else if (old.any { it.id == sel } && sel !in freshIds) select(_regions.value.firstOrNull()?.id)
         fresh.filter { it.id !in _pings.value }.forEach(::pingOne)
     }
 
@@ -426,7 +405,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (ids.isNotEmpty()) {
             _regions.update { list -> list.filter { it.id !in ids } }
             _pings.update { it - ids }
-            if (_selectedId.value in ids) select(firstVisibleId())
+            if (_selectedId.value in ids) select(_regions.value.firstOrNull()?.id)
         }
         persist()
     }

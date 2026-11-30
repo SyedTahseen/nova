@@ -25,7 +25,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.novavpn.app.MainViewModel
-import com.novavpn.app.data.ProtocolPref
 import com.novavpn.app.data.SplitTunnel
 import com.novavpn.app.ui.components.AppearancePicker
 import com.novavpn.app.ui.components.SettingsChoiceRow
@@ -55,7 +54,6 @@ fun SettingsScreen(vm: MainViewModel, onOpenSplitTunnel: () -> Unit) {
     val autoConnect by vm.autoConnect.collectAsStateWithLifecycle()
     val killSwitch by vm.killSwitch.collectAsStateWithLifecycle()
     val autoReconnect by vm.autoReconnect.collectAsStateWithLifecycle()
-    val protocol by vm.protocol.collectAsStateWithLifecycle()
     var killSwitchInfo by rememberSaveable { mutableStateOf(false) }
 
     if (killSwitchInfo) {
@@ -116,13 +114,6 @@ fun SettingsScreen(vm: MainViewModel, onOpenSplitTunnel: () -> Unit) {
             SettingsToggleRow(
                 SettingsGlyph.Wifi, "Reconnect automatically", autoReconnect, { vm.setAutoReconnect(it) },
                 subtitle = "Retry when the connection drops or the network changes",
-            )
-            SettingsChoiceRow(
-                SettingsGlyph.Lock, "Protocol",
-                options = ProtocolPref.values().map { it.label },
-                selected = protocol.label,
-                onSelect = { vm.setProtocol(ProtocolPref.fromLabel(it)) },
-                subtitle = if (protocol == ProtocolPref.Auto) "Use every server" else "Only ${protocol.label} servers are shown",
                 divider = false,
             )
         }
