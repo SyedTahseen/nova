@@ -13,6 +13,7 @@ import android.view.View
 import android.widget.RemoteViews
 import com.novavpn.app.MainActivity
 import com.novavpn.app.R
+import com.novavpn.app.data.AppSettings
 import com.novavpn.app.data.Region
 import com.novavpn.app.data.RegionRepository
 import com.novavpn.app.vpn.VpnController
@@ -44,8 +45,8 @@ class NovaWidget : AppWidgetProvider() {
 
         private const val PREFS = "nova"
         private const val KEY_SELECTED = "selected_region"
+        private const val DEFAULT_DP = 160
 
-        private val GREEN = 0xFF2CFFCC.toInt()
         private val AMBER = 0xFFFFB84D.toInt()
         private val WHITE = Color.WHITE
 
@@ -84,8 +85,9 @@ class NovaWidget : AppWidgetProvider() {
         }
 
         private fun build(ctx: Context, manager: AppWidgetManager, widgetId: Int): RemoteViews {
-            val heightDp = manager.getAppWidgetOptions(widgetId)
-                .getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
+            val options = manager.getAppWidgetOptions(widgetId)
+            val heightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
+            val widthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
             val compact = heightDp in 1..64
             val state = VpnController.state.value
             val status = state.status
@@ -110,14 +112,17 @@ class NovaWidget : AppWidgetProvider() {
             views.setTextViewText(R.id.widget_title, title)
             views.setTextViewText(R.id.widget_sub, sub)
             views.setViewVisibility(R.id.widget_sub, if (compact) View.GONE else View.VISIBLE)
-            views.setImageViewResource(
-                R.id.widget_art,
-                if (status == VpnStatus.Disconnected) R.drawable.widget_art_off else R.drawable.widget_art_on,
-            )
+            // The orb and rings are drawn at the widget's real size (160 dp square until the launcher says otherwise).
+            WidgetArt.render(
+                ctx,
+                if (widthDp > 0) widthDp else DEFAULT_DP,
+                if (heightDp > 0) heightDp else DEFAULT_DP,
+                on = status != VpnStatus.Disconnected,
+            )?.let { views.setImageViewBitmap(R.id.widget_art, it) }
             views.setInt(
                 R.id.widget_power, "setColorFilter",
                 when (status) {
-                    VpnStatus.Connected -> GREEN
+                    VpnStatus.Connected -> AppSettings.accent(ctx).fillDark.toInt() // the app's accent colour
                     VpnStatus.Disconnected -> WHITE
                     else -> AMBER
                 },
