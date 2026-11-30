@@ -5,7 +5,13 @@ import androidx.compose.runtime.produceState
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import android.os.SystemClock
+import com.novavpn.app.ui.Motion
+import com.novavpn.app.ui.Press
+import com.novavpn.app.ui.pressable
+import com.novavpn.app.ui.theme.NovaIconSize
 import com.novavpn.app.ui.theme.NovaShapes
+import com.novavpn.app.ui.theme.NovaSize
+import com.novavpn.app.ui.theme.NovaSpace
 import com.novavpn.app.ui.theme.NovaType
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -177,15 +183,15 @@ fun WorldMap(
             camLat = targetLat
         }
     }
-    val cLon by animateFloatAsState(camLon, tween(900, easing = FastOutSlowInEasing), label = "lon")
-    val cLat by animateFloatAsState(camLat, tween(900, easing = FastOutSlowInEasing), label = "lat")
+    val cLon by animateFloatAsState(camLon, tween(Motion.Camera, easing = Motion.Standard), label = "lon")
+    val cLat by animateFloatAsState(camLat, tween(Motion.Camera, easing = Motion.Standard), label = "lat")
 
     // Read only inside the marker canvas so the pulse doesn't redraw the whole map.
     val pulse = rememberInfiniteTransition(label = "pulse")
     val ring = pulse.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(1800, easing = LinearEasing)),
+        animationSpec = infiniteRepeatable(tween(Motion.Ambient, easing = LinearEasing)),
         label = "ring",
     )
 
@@ -202,7 +208,7 @@ fun WorldMap(
             val fx = panX
             val fy = panY
             if (fx == 0f && fy == 0f) return@launch
-            animate(0f, 1f, animationSpec = tween(600, easing = FastOutSlowInEasing)) { t, _ ->
+            animate(0f, 1f, animationSpec = tween(Motion.Reveal, easing = Motion.Standard)) { t, _ ->
                 panX = fx * (1f - t)
                 panY = fy * (1f - t)
             }
@@ -299,26 +305,22 @@ fun WorldMap(
                         p.place((mx - p.width / 2f).roundToInt(), (my - p.height - gapPx).roundToInt())
                     }
                 }
+                .pressable(NovaShapes.Pill, Press.Pill, onClick = onMarkerClick)
                 .chipSurface(NovaShapes.Pill, fillAlpha = PILL_OVERLAY_ALPHA)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onMarkerClick,
-                )
-                .padding(start = 5.dp, end = 14.dp, top = 5.dp, bottom = 5.dp),
+                .padding(start = NovaSpace.S, end = NovaSpace.L, top = NovaSpace.S, bottom = NovaSpace.S),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                Modifier.size(30.dp).clip(CircleShape).background(Nova.Lime),
+                Modifier.size(NovaSize.Chip).clip(NovaShapes.Full).background(Nova.Lime),
                 contentAlignment = Alignment.Center,
             ) {
-                SignalIcon(Nova.OnLime, Modifier.size(16.dp))
+                SignalIcon(Nova.OnLime, Modifier.size(NovaIconSize.Sm))
             }
             Text(
                 selected.label,
                 color = Nova.White,
-                style = NovaType.Secondary,
-                modifier = Modifier.padding(start = 10.dp),
+                style = NovaType.Body,
+                modifier = Modifier.padding(start = NovaSpace.M),
             )
         }
         } // selected != null

@@ -1,6 +1,7 @@
 package com.novavpn.app.ui.theme
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -40,6 +41,8 @@ data class NovaPalette(
     val land: Color,
     val landBorder: Color,
     val grid: Color,
+    /** The thin ring around the orb. */
+    val orbRing: Color,
 )
 
 private val DarkPalette = NovaPalette(
@@ -67,6 +70,7 @@ private val DarkPalette = NovaPalette(
     land = Color(0xFF1D1D20),
     landBorder = Color(0xFF3A3A40),
     grid = Color(0xFF151517),
+    orbRing = Color(0xFFFFFFFF),
 )
 
 private val LightPalette = NovaPalette(
@@ -94,6 +98,7 @@ private val LightPalette = NovaPalette(
     land = Color(0xFFFFFFFF),
     landBorder = Color(0xFFC9CBD3),
     grid = Color(0xFFDDE0E6),
+    orbRing = Color(0xFF2B2B31),
 )
 
 /** The base palette with [accent] swapped in for the lime fill and its text shade. */
@@ -150,6 +155,19 @@ object Nova {
     val OnLime: Color get() = palette.onLime
     /** Dots on the slide-to-connect knob. */
     val KnobGlyph = Color(0xFFB4B4BA)
+    /** Text and icons drawn on top of the orb: white in both themes, because the orb is always dark. */
+    val OnOrb = Color.White
+    val OrbRing: Color get() = palette.orbRing
+    /** Dimming layer behind the QR frame. */
+    val Scrim = Color.Black.copy(alpha = NovaAlpha.Scrim)
+    /** Translucent accent wash for a selected chip / row. */
+    val SelectedFill: Color get() = palette.lime.copy(alpha = NovaAlpha.SelectedFill)
+    /** The same wash as an opaque colour, for surfaces that must not show what is behind them (camera preview). */
+    val SelectedFillSolid: Color get() = lerp(palette.pill, palette.lime, NovaAlpha.SelectedFill)
+    val SelectedBorder: Color get() = palette.lime.copy(alpha = NovaAlpha.SelectedBorder)
+
+    /** Colours of the light / dark theme, for the Appearance preview tiles. */
+    fun previewPalette(dark: Boolean): NovaPalette = if (dark) DarkPalette else LightPalette
     val White: Color get() = palette.text
     val TextMuted: Color get() = palette.textMuted
     val Red: Color get() = palette.red
@@ -205,8 +223,16 @@ fun NovaTheme(dark: Boolean = true, accent: AccentChoice = AccentChoice.Lime, co
                 onError = Color.White,
             )
         },
-        // Typography and shapes are deliberately left at the Material defaults: our own UI uses
-        // NovaType / NovaShapes, and dialogs/menus keep their standard Material look.
+        // Material's text styles and shapes are mapped onto our own, so dialogs, menus and any
+        // default Text pick up the same type scale and corners as the rest of the app.
+        typography = NovaMaterialTypography,
+        shapes = Shapes(
+            extraSmall = NovaShapes.Check,
+            small = NovaShapes.Control,
+            medium = NovaShapes.Pill,
+            large = NovaShapes.Card,
+            extraLarge = NovaShapes.Card,
+        ),
         content = content,
     )
 }

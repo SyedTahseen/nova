@@ -39,7 +39,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.novavpn.app.ui.Motion
 import com.novavpn.app.ui.theme.Nova
+import com.novavpn.app.ui.theme.NovaElevation
+import com.novavpn.app.ui.theme.NovaShapes
+import com.novavpn.app.ui.theme.NovaSize
+import com.novavpn.app.ui.theme.NovaSpace
+import com.novavpn.app.ui.theme.NovaStroke
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -65,17 +71,17 @@ fun SlideToggle(
     val haptic = LocalHapticFeedback.current
     val progress = remember { Animatable(0f) }
 
-    val trackHeight = 64.dp
-    val knobWidth = 76.dp
-    val knobHeight = 56.dp
-    val pad = 4.dp
-    val shape = RoundedCornerShape(trackHeight / 2)
+    val trackHeight = NovaSize.Slide
+    val knobWidth = NovaSize.SlideKnobWidth
+    val knobHeight = NovaSize.SlideKnobHeight
+    val pad = (trackHeight - knobHeight) / 2
+    val shape = NovaShapes.Full
 
     val infinite = rememberInfiniteTransition(label = "hint")
     val phase by infinite.animateFloat(
         initialValue = 0f,
         targetValue = 3f,
-        animationSpec = infiniteRepeatable(tween(1500, easing = LinearEasing), RepeatMode.Restart),
+        animationSpec = infiniteRepeatable(tween(Motion.Pulse, easing = LinearEasing), RepeatMode.Restart),
         label = "phase",
     )
     val alphas = List(3) { i ->
@@ -90,7 +96,7 @@ fun SlideToggle(
             .height(trackHeight)
             .clip(shape)
             .background(Nova.Card)
-            .border(1.dp, Nova.CardBorder, shape),
+            .border(NovaStroke.Hairline, Nova.CardBorder, shape),
     ) {
         val travelPx = with(density) { (maxWidth - knobWidth - pad * 2).toPx() }
         val padPx = with(density) { pad.toPx() }
@@ -111,7 +117,7 @@ fun SlideToggle(
         Box(
             Modifier
                 .align(if (direction == SlideDirection.Right) Alignment.CenterEnd else Alignment.CenterStart)
-                .padding(horizontal = 22.dp)
+                .padding(horizontal = NovaSpace.Xl)
                 .alpha((1f - p * 1.6f).coerceIn(0f, 1f)),
         ) {
             TripleChevron(
@@ -127,8 +133,8 @@ fun SlideToggle(
                 .align(Alignment.CenterStart)
                 .offset { IntOffset(knobX.roundToInt(), 0) }
                 .size(knobWidth, knobHeight)
-                .shadow(6.dp, RoundedCornerShape(knobHeight / 2))
-                .clip(RoundedCornerShape(knobHeight / 2))
+                .shadow(NovaElevation.Knob, NovaShapes.Full)
+                .clip(NovaShapes.Full)
                 .background(Nova.White)
                 .pointerInput(direction, travelPx, enabled) {
                     if (!enabled) return@pointerInput
@@ -136,7 +142,7 @@ fun SlideToggle(
                         onDragEnd = {
                             scope.launch {
                                 if (progress.value > 0.85f) {
-                                    progress.animateTo(1f, tween(120))
+                                    progress.animateTo(1f, tween(Motion.Snap))
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     onComplete()
                                     delay(500)

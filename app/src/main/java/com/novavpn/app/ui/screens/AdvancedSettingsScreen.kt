@@ -27,6 +27,9 @@ import com.novavpn.app.ui.components.SettingsInfoRow
 import com.novavpn.app.ui.components.SettingsNote
 import com.novavpn.app.ui.components.SettingsPageHeader
 import com.novavpn.app.ui.components.SettingsToggleRow
+import com.novavpn.app.ui.components.NovaPageHeader
+import com.novavpn.app.ui.components.NovaScreen
+import com.novavpn.app.ui.components.NovaScrollColumn
 import com.novavpn.app.ui.theme.Nova
 
 /** Advanced settings: the Network options that shape the tunnel interface (DNS, LAN, IPv6, MTU). */
@@ -38,24 +41,9 @@ fun AdvancedSettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
     val mtu by vm.mtu.collectAsStateWithLifecycle()
     val netShield by vm.netShield.collectAsStateWithLifecycle()
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(Nova.Black)
-            .statusBarsPadding()
-            .navigationBarsPadding(),
-    ) {
-        Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)) {
-            SettingsPageHeader("Advanced settings", onBack)
-        }
-        Column(
-            Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
+    NovaScreen {
+        NovaPageHeader("Advanced settings", onBack)
+        NovaScrollColumn {
 
         SettingsHeading("Network")
         SettingsGroup {

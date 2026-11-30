@@ -29,7 +29,15 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.PaddingValues
@@ -46,6 +54,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -63,28 +72,211 @@ import com.novavpn.app.ui.Press
 import com.novavpn.app.ui.menuPageTransition
 import com.novavpn.app.ui.pressable
 import com.novavpn.app.ui.theme.Nova
+import com.novavpn.app.ui.theme.NovaAlpha
+import com.novavpn.app.ui.theme.NovaIconSize
+import com.novavpn.app.ui.theme.NovaLayout
 import com.novavpn.app.ui.theme.NovaMenu
+import com.novavpn.app.ui.theme.NovaSize
 import com.novavpn.app.ui.theme.NovaShapes
 import com.novavpn.app.ui.theme.NovaSpace
+import com.novavpn.app.ui.theme.NovaStroke
 import com.novavpn.app.ui.theme.NovaType
 
 // Shared building blocks. New screens should use these instead of rebuilding them, so every screen
 // looks and behaves the same. Colours come from Nova, text from NovaType, corners from NovaShapes.
 
-/** Full-width lime button. */
+// --- screen scaffold -------------------------------------------------------------------------
+
+/**
+ * The frame every full screen sits in: app background, system-bar insets, and a column for the content.
+ * Pass [ime] on screens with a text field at the bottom; [navigationBars] = false when a scrolling list
+ * draws under the navigation bar itself.
+ */
 @Composable
-fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun NovaScreen(
+    modifier: Modifier = Modifier,
+    navigationBars: Boolean = true,
+    ime: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        modifier
+            .fillMaxSize()
+            .background(Nova.Black)
+            .statusBarsPadding()
+            .then(if (navigationBars) Modifier.navigationBarsPadding() else Modifier)
+            .then(if (ime) Modifier.imePadding() else Modifier),
+        content = content,
+    )
+}
+
+/** The title row at the top of a screen. Every screen uses it, so titles and buttons sit in the same place. */
+@Composable
+fun NovaHeader(
+    modifier: Modifier = Modifier,
+    arrangement: Arrangement.Horizontal = Arrangement.spacedBy(NovaSpace.S),
+    content: @Composable RowScope.() -> Unit,
+) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .padding(
+                start = NovaLayout.ScreenPadding,
+                end = NovaLayout.ScreenPadding,
+                top = NovaLayout.HeaderTop,
+                bottom = NovaLayout.HeaderBottom,
+            )
+            .heightIn(min = NovaSize.Control),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = arrangement,
+        content = content,
+    )
+}
+
+/** Large screen title. */
+@Composable
+fun NovaScreenTitle(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        color = Nova.White,
+        style = NovaType.ScreenTitle,
+        modifier = modifier.padding(start = NovaLayout.LabelInset),
+    )
+}
+
+/** Title bar of a page opened from another one: Back arrow (when [onBack] is given) and the title. */
+@Composable
+fun NovaPageHeader(title: String, onBack: (() -> Unit)? = null) {
+    NovaHeader(arrangement = Arrangement.Start) {
+        if (onBack != null) NovaBackButton(onBack)
+        NovaScreenTitle(title, Modifier.weight(1f))
+    }
+}
+
+/** Scrolling body of a screen, below its header. Same edges, same gap between blocks on every screen. */
+@Composable
+fun ColumnScope.NovaScrollColumn(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier
+            .weight(1f)
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(
+                start = NovaLayout.ScreenPadding,
+                end = NovaLayout.ScreenPadding,
+                top = NovaLayout.ContentTop,
+                bottom = NovaLayout.ContentBottom,
+            ),
+        verticalArrangement = Arrangement.spacedBy(NovaLayout.BlockGap),
+        content = content,
+    )
+}
+
+/** Hairline between rows. */
+@Composable
+fun NovaDivider(modifier: Modifier = Modifier) {
     Box(
         modifier
             .fillMaxWidth()
-            .height(56.dp)
-            .pressable(NovaShapes.Pill, Press.Pill, onClick = onClick)
-            .background(Nova.Lime),
-        contentAlignment = Alignment.Center,
-    ) { Text(text, color = Nova.OnLime, style = NovaType.Button) }
+            .height(NovaStroke.Hairline)
+            .background(Nova.CardBorder),
+    )
 }
 
-/** Card with a title, a short explanation and one action. [overlay] makes it slightly see-through (over the map). */
+// --- buttons and cards -----------------------------------------------------------------------
+
+enum class NovaButtonKind { Primary, Secondary, Destructive }
+
+/** Full-width button. Primary = accent fill, Secondary = card surface, Destructive = red on a faint red wash. */
+@Composable
+fun NovaButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    kind: NovaButtonKind = NovaButtonKind.Primary,
+    enabled: Boolean = true,
+) {
+    val fill by animateColorAsState(
+        when {
+            !enabled -> Nova.CardRaised
+            kind == NovaButtonKind.Primary -> Nova.Lime
+            kind == NovaButtonKind.Secondary -> Nova.Card
+            else -> Nova.Red.copy(alpha = NovaAlpha.SelectedFill)
+        },
+        tween(Motion.Short), label = "buttonFill",
+    )
+    val content by animateColorAsState(
+        when {
+            !enabled -> Nova.Gray
+            kind == NovaButtonKind.Primary -> Nova.OnLime
+            kind == NovaButtonKind.Secondary -> Nova.White
+            else -> Nova.Red
+        },
+        tween(Motion.Short), label = "buttonContent",
+    )
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(NovaSize.RowControl)
+            .pressable(NovaShapes.Pill, Press.Pill, enabled = enabled, onClick = onClick)
+            .background(fill)
+            .then(
+                if (kind == NovaButtonKind.Secondary) Modifier.border(NovaStroke.Hairline, Nova.CardBorder, NovaShapes.Pill)
+                else Modifier,
+            ),
+        contentAlignment = Alignment.Center,
+    ) { Text(text, color = content, style = NovaType.Button) }
+}
+
+/** Full-width accent button. */
+@Composable
+fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) =
+    NovaButton(text, onClick, modifier, NovaButtonKind.Primary, enabled)
+
+enum class NovaTone { Accent, Neutral, Danger }
+
+/** Text-only button for dialogs and inline actions. Same press feedback as every other button. */
+@Composable
+fun NovaTextButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tone: NovaTone = NovaTone.Accent,
+    enabled: Boolean = true,
+) {
+    val color = when {
+        !enabled -> Nova.Gray
+        tone == NovaTone.Accent -> Nova.LimeInk
+        tone == NovaTone.Neutral -> Nova.White
+        else -> Nova.Red
+    }
+    Box(
+        modifier
+            .heightIn(min = NovaSize.Control)
+            .pressable(NovaShapes.Pill, Press.Pill, enabled = enabled, onClick = onClick)
+            .padding(horizontal = NovaSpace.L),
+        contentAlignment = Alignment.Center,
+    ) { Text(text, color = color, style = NovaType.Button) }
+}
+
+/** Large rounded container. [overlay] makes it slightly see-through (over the map or the orb). */
+@Composable
+fun NovaCard(
+    modifier: Modifier = Modifier,
+    overlay: Boolean = false,
+    padding: Dp = NovaSpace.Xl,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .chipSurface(NovaShapes.Card, fillAlpha = if (overlay) PILL_OVERLAY_ALPHA else 1f)
+            .padding(padding),
+        content = content,
+    )
+}
+
+/** Card with a title, a short explanation and one action. */
 @Composable
 fun EmptyStateCard(
     title: String,
@@ -94,42 +286,67 @@ fun EmptyStateCard(
     modifier: Modifier = Modifier,
     overlay: Boolean = false,
 ) {
-    Column(
-        modifier
-            .fillMaxWidth()
-            .chipSurface(NovaShapes.Card, fillAlpha = if (overlay) PILL_OVERLAY_ALPHA else 1f)
-            .padding(NovaSpace.Xl),
-    ) {
+    NovaCard(modifier, overlay) {
         Text(title, color = Nova.White, style = NovaType.Title)
         Text(
             message,
             color = Nova.TextMuted,
-            style = NovaType.Secondary,
-            modifier = Modifier.padding(top = 6.dp, bottom = NovaSpace.L),
+            style = NovaType.Body,
+            modifier = Modifier.padding(top = NovaSpace.S, bottom = NovaSpace.L),
         )
         PrimaryButton(actionLabel, onAction)
     }
 }
 
-/** Rounded pill with a single icon (search, add, more, back). */
+/** Rounded pill with a single icon (search, add, more, menu). [overlay] = slightly see-through, for pills over the map. */
 @Composable
-fun NovaIconPill(onClick: () -> Unit, label: String, width: Dp = 52.dp, icon: @Composable () -> Unit) {
+fun NovaIconPill(
+    onClick: () -> Unit,
+    label: String,
+    width: Dp = NovaSize.IconPillWidth,
+    overlay: Boolean = false,
+    icon: @Composable () -> Unit,
+) {
     Box(
         Modifier
-            .size(width = width, height = 48.dp)
+            .size(width = width, height = NovaSize.Control)
             .pressable(NovaShapes.Pill, Press.Pill, label = label, onClick = onClick)
-            .chipSurface(NovaShapes.Pill),
+            .chipSurface(NovaShapes.Pill, fillAlpha = if (overlay) PILL_OVERLAY_ALPHA else 1f),
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) { icon() }
+        Box(Modifier.size(NovaIconSize.Lg), contentAlignment = Alignment.Center) { icon() }
     }
+}
+
+/**
+ * The square button at the end of a list row (check mark, signal, chevron). [selected] = the row it sits in is
+ * filled with the accent, so the button turns transparent with an accent-coloured outline.
+ */
+@Composable
+fun NovaRowButton(selected: Boolean = false, content: @Composable BoxScope.() -> Unit) {
+    Box(
+        Modifier
+            .size(NovaSize.RowControl)
+            .clip(NovaShapes.Control)
+            .background(if (selected) Color.Transparent else Nova.CardRaised)
+            .border(
+                NovaStroke.Hairline,
+                if (selected) Nova.OnLime.copy(alpha = NovaAlpha.OnAccentBorder) else Nova.CardBorder,
+                NovaShapes.Control,
+            ),
+        contentAlignment = Alignment.Center,
+        content = content,
+    )
 }
 
 /** Heading for a group of rows, with an optional item count. */
 @Composable
 fun SectionHeader(title: String, count: Int? = null) {
     Row(
-        Modifier.fillMaxWidth().padding(top = 14.dp, bottom = NovaSpace.Xs, start = NovaSpace.Xs, end = NovaSpace.Xs),
+        Modifier.fillMaxWidth().padding(
+            top = NovaLayout.SectionTop, bottom = NovaSpace.Xs,
+            start = NovaLayout.LabelInset, end = NovaLayout.LabelInset,
+        ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -139,7 +356,7 @@ fun SectionHeader(title: String, count: Int? = null) {
             modifier = Modifier.weight(1f, fill = false),
         )
         if (count != null) {
-            Text("$count", color = Nova.TextMuted, style = NovaType.Secondary, modifier = Modifier.padding(start = NovaSpace.S))
+            Text("$count", color = Nova.TextMuted, style = NovaType.Body, modifier = Modifier.padding(start = NovaSpace.S))
         }
     }
 }
@@ -151,7 +368,7 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
         text,
         color = Nova.TextMuted,
         style = NovaType.Caption,
-        modifier = modifier.padding(start = NovaSpace.Xs, top = 14.dp, bottom = NovaSpace.Xs),
+        modifier = modifier.padding(start = NovaLayout.LabelInset, top = NovaLayout.SectionTop, bottom = NovaSpace.Xs),
     )
 }
 
@@ -273,7 +490,7 @@ fun NovaDropdownMenu(
                 color = Nova.CardRaised,
                 tonalElevation = 0.dp,
                 shadowElevation = NovaMenu.Shadow,
-                border = BorderStroke(1.dp, Nova.CardBorder),
+                border = BorderStroke(NovaStroke.Hairline, Nova.CardBorder),
             ) {
                 // Rows fade in slightly after the surface has started growing.
                 Column(
@@ -318,13 +535,7 @@ private fun menuItemColors(color: Color) = MenuDefaults.itemColors(
 /** Thin divider between groups of menu rows. */
 @Composable
 fun NovaMenuDivider() {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .padding(vertical = NovaSpace.Xs)
-            .height(1.dp)
-            .background(Nova.CardBorder),
-    )
+    NovaDivider(Modifier.padding(vertical = NovaSpace.Xs))
 }
 
 /** Menu row; shows a lime check mark when [checked]. */
@@ -339,7 +550,7 @@ fun NovaMenuItem(text: String, checked: Boolean = false, color: Color = Nova.Whi
             )
         },
         trailingIcon = if (checked) {
-            { CheckIcon(Nova.LimeInk, Modifier.size(18.dp)) }
+            { CheckIcon(Nova.LimeInk, Modifier.size(NovaIconSize.Md)) }
         } else null,
         colors = menuItemColors(color),
         contentPadding = MenuItemPadding,
@@ -352,7 +563,7 @@ fun NovaMenuItem(text: String, checked: Boolean = false, color: Color = Nova.Whi
 fun NovaSubMenuItem(text: String, color: Color = Nova.White, onClick: () -> Unit) {
     DropdownMenuItem(
         text = { Text(text, color = color, style = NovaType.Body) },
-        trailingIcon = { ChevronIcon(Nova.TextMuted, Modifier.size(18.dp)) },
+        trailingIcon = { ChevronIcon(Nova.TextMuted, Modifier.size(NovaIconSize.Md)) },
         colors = menuItemColors(color),
         contentPadding = MenuItemPadding,
         onClick = onClick,
@@ -363,8 +574,8 @@ fun NovaSubMenuItem(text: String, color: Color = Nova.White, onClick: () -> Unit
 @Composable
 fun NovaMenuBack(title: String, onClick: () -> Unit) {
     DropdownMenuItem(
-        text = { Text(title, color = Nova.TextMuted, style = NovaType.SecondaryStrong) },
-        leadingIcon = { ChevronIcon(Nova.TextMuted, Modifier.size(18.dp), left = true) },
+        text = { Text(title, color = Nova.TextMuted, style = NovaType.BodyStrong) },
+        leadingIcon = { ChevronIcon(Nova.TextMuted, Modifier.size(NovaIconSize.Md), left = true) },
         colors = menuItemColors(Nova.TextMuted),
         contentPadding = MenuItemPadding,
         onClick = onClick,
@@ -379,7 +590,7 @@ fun NovaMenuLabel(text: String) {
         text.uppercase(),
         color = Nova.TextMuted,
         style = NovaType.Label,
-        modifier = Modifier.padding(start = NovaSpace.Xl, end = NovaSpace.Xl, top = 10.dp, bottom = 2.dp),
+        modifier = Modifier.padding(start = NovaSpace.Xl, end = NovaSpace.Xl, top = NovaSpace.S, bottom = NovaSpace.Xxs),
     )
 }
 
@@ -388,19 +599,19 @@ fun NovaMenuLabel(text: String) {
 /** Row of selectable chips (single choice). */
 @Composable
 fun NovaChipRow(options: List<String>, selected: String, onSelect: (String) -> Unit) {
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(NovaSpace.S)) {
         options.forEach { o ->
             val sel = o == selected
             Box(
                 Modifier
-                    .height(36.dp)
+                    .height(NovaSize.Chip)
                     .pressable(NovaShapes.Control, Press.Small, onClick = { onSelect(o) })
                     .chipSurface(NovaShapes.Control, sel)
-                    .padding(horizontal = 14.dp),
+                    .padding(horizontal = NovaSpace.L),
                 contentAlignment = Alignment.Center,
             ) {
                 val textColor by animateColorAsState(if (sel) Nova.LimeInk else Nova.White, tween(Motion.Short), label = "chipText")
-                Text(o, color = textColor, style = NovaType.Caption)
+                Text(o, color = textColor, style = NovaType.Body)
             }
         }
     }
@@ -409,7 +620,7 @@ fun NovaChipRow(options: List<String>, selected: String, onSelect: (String) -> U
 /** Small muted caption above a form control. */
 @Composable
 fun NovaFieldLabel(text: String) {
-    Text(text, color = Nova.TextMuted, style = NovaType.Small, modifier = Modifier.padding(top = 2.dp))
+    Text(text, color = Nova.TextMuted, style = NovaType.Small, modifier = Modifier.padding(top = NovaSpace.Xxs))
 }
 
 /** Text field with a placeholder, in the app's card style. */
@@ -430,16 +641,18 @@ fun NovaTextField(
             .fillMaxWidth()
             .clip(NovaShapes.Field)
             .background(Nova.Card)
-            .border(1.dp, if (isError) Nova.Red else Nova.CardBorder, NovaShapes.Field)
-            .padding(horizontal = 14.dp, vertical = NovaSpace.M),
+            .border(NovaStroke.Hairline, if (isError) Nova.Red else Nova.CardBorder, NovaShapes.Field)
+            .defaultMinSize(minHeight = NovaSize.Control)
+            .padding(horizontal = NovaSpace.L, vertical = NovaSpace.M),
+        contentAlignment = Alignment.CenterStart,
     ) {
-        if (value.isEmpty()) Text(placeholder, color = Nova.TextMuted, style = NovaType.Secondary)
+        if (value.isEmpty()) Text(placeholder, color = Nova.TextMuted, style = NovaType.Body)
         BasicTextField(
             value = value,
             onValueChange = onChange,
             singleLine = singleLine,
             maxLines = if (singleLine) 1 else 4,
-            textStyle = NovaType.Secondary.copy(color = Nova.White),
+            textStyle = NovaType.Body.copy(color = Nova.White),
             cursorBrush = SolidColor(Nova.LimeInk),
             keyboardOptions = KeyboardOptions(
                 keyboardType = keyboardType,
@@ -451,7 +664,7 @@ fun NovaTextField(
     }
 }
 
-/** Dialog in the app's colours. Buttons are usually TextButtons. */
+/** Dialog in the app's colours. Buttons are [NovaTextButton]s; body text defaults to [NovaType.Body] in muted colour. */
 @Composable
 fun NovaDialog(
     title: String,
@@ -462,14 +675,14 @@ fun NovaDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismissRequest,
-        modifier = Modifier.border(1.dp, Nova.CardBorder, NovaShapes.Card),
+        modifier = Modifier.border(NovaStroke.Hairline, Nova.CardBorder, NovaShapes.Card),
         shape = NovaShapes.Card,
         containerColor = Nova.CardRaised,
         tonalElevation = 0.dp,
         titleContentColor = Nova.White,
         textContentColor = Nova.TextMuted,
         title = { Text(title, color = Nova.White, style = NovaType.Title) },
-        text = text,
+        text = { ProvideTextStyle(NovaType.Body.copy(color = Nova.TextMuted)) { text() } },
         confirmButton = confirmButton,
         dismissButton = dismissButton,
     )

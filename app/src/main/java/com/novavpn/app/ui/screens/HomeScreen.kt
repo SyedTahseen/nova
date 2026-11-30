@@ -62,6 +62,13 @@ import com.novavpn.app.ui.components.SlideDirection
 import com.novavpn.app.ui.components.SlideToggle
 import com.novavpn.app.ui.map.WorldMap
 import com.novavpn.app.ui.theme.Nova
+import com.novavpn.app.ui.theme.NovaLayout
+import com.novavpn.app.ui.theme.NovaSize
+import com.novavpn.app.ui.theme.NovaSpace
+import com.novavpn.app.ui.components.NovaIconPill
+import com.novavpn.app.ui.collapseExit
+import com.novavpn.app.ui.expandEnter
+import androidx.compose.ui.unit.Dp
 
 /** Item count / start index of the looping pill row: far enough from both ends that nobody reaches them. */
 private const val REGION_ROW_COUNT = 2_000_000
@@ -94,34 +101,37 @@ fun HomeScreen(
             overlayOpen = mapOverlayOpen,
         )
 
-        MenuPill(
-            onClick = onOpenSettings,
-            modifier = Modifier
+        Box(
+            Modifier
                 .align(Alignment.TopStart)
                 .statusBarsPadding()
-                .padding(start = 16.dp, top = 12.dp),
-        )
+                .padding(start = NovaLayout.ScreenPadding, top = NovaLayout.HeaderTop),
+        ) {
+            NovaIconPill(onClick = onOpenSettings, label = "Open settings", overlay = true) {
+                HamburgerIcon(Nova.White)
+            }
+        }
 
         Column(
             Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(bottom = 16.dp),
+                .padding(bottom = NovaSpace.L),
         ) {
             // Keep the last message while it fades out so the text does not vanish mid-animation.
             var lastError by remember { mutableStateOf(error) }
             if (error != null) lastError = error
             AnimatedVisibility(
                 visible = error != null,
-                enter = fadeIn(tween(Motion.Short, easing = Motion.Enter)) + expandVertically(tween(Motion.Medium, easing = Motion.Standard)),
-                exit = fadeOut(tween(Motion.Fast)) + shrinkVertically(tween(Motion.Short, easing = Motion.Standard)),
+                enter = expandEnter(),
+                exit = collapseExit(),
             ) {
                 Text(
                     text = lastError.orEmpty(),
                     color = Nova.Red,
                     style = NovaType.Caption,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = NovaSpace.Xl, vertical = NovaSpace.S),
                 )
             }
 
@@ -131,7 +141,7 @@ fun HomeScreen(
                     message = "Add a vless, vmess, trojan, ss, socks or wireguard link. The flag and location are taken from the proxy name, e.g. Germany.",
                     actionLabel = "Add server",
                     onAction = onAddServer,
-                    modifier = Modifier.padding(horizontal = 16.dp),
+                    modifier = Modifier.padding(horizontal = NovaLayout.ScreenPadding),
                     overlay = true,
                 )
             } else {
@@ -169,8 +179,8 @@ fun HomeScreen(
 
             LazyRow(
                 state = listState,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(NovaSpace.S),
+                contentPadding = PaddingValues(horizontal = NovaLayout.ScreenPadding),
             ) {
                 // Endless row: the same few pills repeat in both directions.
                 items(if (loop) REGION_ROW_COUNT else n, key = { it }) { i ->
@@ -185,32 +195,17 @@ fun HomeScreen(
                 }
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(NovaSpace.L))
 
             SlideToggle(
                 label = "Connect",
                 labelColor = Nova.White,
                 direction = SlideDirection.Right,
                 onComplete = onConnect,
-                modifier = Modifier.padding(horizontal = 16.dp),
+                modifier = Modifier.padding(horizontal = NovaLayout.ScreenPadding),
             )
             }
         }
-    }
-}
-
-/** Hamburger pill pinned to the top-left of Home; opens Settings. */
-@Composable
-private fun MenuPill(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val shape = NovaShapes.Pill
-    Box(
-        modifier
-            .size(width = 64.dp, height = 48.dp)
-            .pressable(shape, Press.Pill, label = "Open settings", onClick = onClick)
-            .chipSurface(shape, fillAlpha = PILL_OVERLAY_ALPHA),
-        contentAlignment = Alignment.Center,
-    ) {
-        HamburgerIcon(Nova.White, Modifier.size(22.dp))
     }
 }
 
@@ -219,28 +214,28 @@ private fun RegionChip(region: Region, selected: Boolean, onClick: () -> Unit) {
     val shape = NovaShapes.Pill
     Row(
         Modifier
-            .height(48.dp)
+            .height(NovaSize.Control)
             .pressable(shape, Press.Pill, onClick = onClick)
             .chipSurface(shape, selected)
-            .padding(start = 9.dp, end = 17.dp),
+            .padding(start = NovaSpace.S, end = NovaSpace.L),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        FlagBadge(region.code, size = 30)
+        FlagBadge(region.code)
         val labelColor by animateColorAsState(if (selected) Nova.LimeInk else Nova.White, tween(Motion.Short), label = "chipLabel")
         Text(
             text = region.label,
             color = labelColor,
-            style = NovaType.Secondary,
-            modifier = Modifier.padding(start = 12.dp),
+            style = NovaType.Body,
+            modifier = Modifier.padding(start = NovaSpace.M),
         )
     }
 }
 
 /** Round country flag: the flag artwork cropped to fill the circle. Unknown codes show an empty circle. */
 @Composable
-fun FlagBadge(code: String, size: Int, modifier: Modifier = Modifier) {
+fun FlagBadge(code: String, size: Dp = NovaSize.Flag, modifier: Modifier = Modifier) {
     val res = FLAG_RES[code.uppercase()]
-    Box(modifier.size(size.dp).clip(CircleShape).background(Nova.CardRaised)) {
+    Box(modifier.size(size).clip(NovaShapes.Full).background(Nova.CardRaised)) {
         if (res != null) {
             Image(
                 painterResource(res),

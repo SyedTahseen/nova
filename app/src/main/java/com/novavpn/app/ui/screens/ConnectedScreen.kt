@@ -68,6 +68,16 @@ import com.novavpn.app.ui.components.SlideToggle
 import com.novavpn.app.ui.components.ShootingStars
 import androidx.compose.ui.draw.clipToBounds
 import com.novavpn.app.ui.theme.Nova
+import com.novavpn.app.ui.theme.NovaAlpha
+import com.novavpn.app.ui.theme.NovaElevation
+import com.novavpn.app.ui.theme.NovaIconSize
+import com.novavpn.app.ui.theme.NovaLayout
+import com.novavpn.app.ui.theme.NovaRadius
+import com.novavpn.app.ui.theme.NovaSpace
+import com.novavpn.app.ui.theme.NovaStroke
+import com.novavpn.app.ui.collapseExit
+import com.novavpn.app.ui.expandEnter
+import com.novavpn.app.ui.components.NovaRowButton
 import com.novavpn.app.vpn.Speed
 import com.novavpn.app.vpn.VpnState
 import com.novavpn.app.vpn.VpnStatus
@@ -114,12 +124,12 @@ fun ConnectedScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = NovaLayout.ScreenPadding),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             // Orb + status + timer. Takes all spare height; the orb's bottom edge rests on the location card.
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
-                val rimDiameter = minOf(maxWidth * 0.76f, (maxHeight - 8.dp) * 0.92f)
+                val rimDiameter = minOf(maxWidth * 0.76f, (maxHeight - NovaSpace.S) * 0.92f)
                 val orbSize = rimDiameter / 0.76f          // OrbView draws its rim at 76% of its size
                 Box(
                     Modifier
@@ -131,7 +141,7 @@ fun ConnectedScreen(
                     OrbView(Modifier.fillMaxSize(), speed = if (live) 1f else 2.5f)
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         val statusColor by animateColorAsState(
-                            if (live) Color.White else Color.White.copy(alpha = 0.85f),   // text sits on the planet, so always white
+                            if (live) Nova.OnOrb else Nova.OnOrb.copy(alpha = NovaAlpha.Overlay),   // text sits on the planet, so always white
                             tween(Motion.Long, easing = Motion.Standard), label = "statusColor",
                         )
                         AnimatedContent(
@@ -141,10 +151,10 @@ fun ConnectedScreen(
                         ) { text ->
                             Text(text, color = statusColor, style = NovaType.Status)
                         }
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(NovaSpace.S))
                         Text(
                             formatElapsed(elapsedSec),
-                            color = Color.White,
+                            color = Nova.OnOrb,
                             style = NovaType.Timer,
                             textAlign = TextAlign.Center,
                         )
@@ -154,14 +164,14 @@ fun ConnectedScreen(
                 ShootingStars(Modifier.fillMaxSize().clipToBounds(), front = true)
             }
 
-            // Location card – same shape, padding and button as a server row (RegionRow): 74dp tall
+            // Location card: same shape, padding and button as a server row (RegionRow), 72dp tall
             val cardShape = NovaShapes.Pill
             Row(
                 Modifier
                     .fillMaxWidth()
                     .pressable(cardShape, Press.Card, onClick = onOpenRegions)
                     .chipSurface(cardShape, fillAlpha = PILL_OVERLAY_ALPHA)
-                    .padding(start = 26.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+                    .padding(start = NovaSpace.Xxl, end = NovaSpace.S, top = NovaSpace.S, bottom = NovaSpace.S),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -170,43 +180,33 @@ fun ConnectedScreen(
                     style = NovaType.Body,
                     modifier = Modifier.weight(1f),
                 )
-                val btnShape = NovaShapes.Control
-                Box(
-                    Modifier
-                        .size(54.dp)
-                        .clip(btnShape)
-                        .background(Nova.CardRaised)
-                        .border(1.dp, Nova.CardBorder, btnShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    ChevronIcon(Nova.White, Modifier.size(22.dp))
-                }
+                NovaRowButton { ChevronIcon(Nova.White, Modifier.size(NovaIconSize.Lg)) }
             }
 
             var lastWarning by remember { mutableStateOf(vpn.warning) }
             if (vpn.warning != null) lastWarning = vpn.warning
             AnimatedVisibility(
                 visible = vpn.warning != null,
-                enter = fadeIn(tween(Motion.Short, easing = Motion.Enter)) + expandVertically(tween(Motion.Medium, easing = Motion.Standard)),
-                exit = fadeOut(tween(Motion.Fast)) + shrinkVertically(tween(Motion.Short, easing = Motion.Standard)),
+                enter = expandEnter(),
+                exit = collapseExit(),
             ) {
                 Text(
                     lastWarning.orEmpty(),
                     color = Nova.Orange,
                     style = NovaType.Caption,
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp, start = 6.dp, end = 6.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = NovaSpace.S, start = NovaLayout.LabelInset, end = NovaLayout.LabelInset),
                 )
             }
 
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(NovaSpace.S))
 
             // Speed cards
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(NovaSpace.S)) {
                 SpeedCard("Download", speed.downMbps, DOWN_REF, Modifier.weight(1f))
                 SpeedCard("Upload", speed.upMbps, UP_REF, Modifier.weight(1f))
             }
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(NovaSpace.L))
 
             SlideToggle(
                 label = "Disconnect",
@@ -215,7 +215,7 @@ fun ConnectedScreen(
                 onComplete = onDisconnect,
                 enabled = vpn.status == VpnStatus.Connected || vpn.status == VpnStatus.Connecting || vpn.status == VpnStatus.Blocked,
             )
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(NovaSpace.L))
         }
     }
 }
@@ -225,25 +225,23 @@ private const val DOWN_REF = 15f
 private const val UP_REF = 8f
 
 private const val BAR_COUNT = 5
+private val SPEED_BARS_HEIGHT = 56.dp
 private const val BAR_MIN_FILL = 0.35f   // an idle bar still shows a short rounded stub, like the design
 
 @Composable
 private fun SpeedCard(title: String, mbps: Float, refMbps: Float, modifier: Modifier) {
-    val shape = NovaShapes.Card
     Column(
         modifier
-            .clip(shape)
-            .background(Nova.Card.copy(alpha = 0.92f))
-            .border(1.dp, Nova.CardBorder, shape)
-            .padding(start = 12.dp, end = 12.dp, top = 11.dp, bottom = 16.dp),
+            .chipSurface(NovaShapes.Card, fillAlpha = PILL_OVERLAY_ALPHA)
+            .padding(start = NovaSpace.M, end = NovaSpace.M, top = NovaSpace.M, bottom = NovaSpace.L),
     ) {
-        Text(title, color = Nova.TextMuted, style = NovaType.CardTitle, modifier = Modifier.padding(start = 2.dp))
-        Spacer(Modifier.height(29.dp))
+        Text(title, color = Nova.TextMuted, style = NovaType.Lead, modifier = Modifier.padding(start = NovaSpace.Xxs))
+        Spacer(Modifier.height(NovaSpace.Xxxl))
 
         SpeedBars(rememberSpeedHistory(mbps), refMbps)
 
-        Spacer(Modifier.height(26.dp))
-        Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(start = 2.dp)) {
+        Spacer(Modifier.height(NovaSpace.Xxl))
+        Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(start = NovaSpace.Xxs)) {
             Text(
                 formatSpeed(mbps),
                 color = Nova.White,
@@ -252,8 +250,8 @@ private fun SpeedCard(title: String, mbps: Float, refMbps: Float, modifier: Modi
             Text(
                 " mb/s",
                 color = Nova.TextMuted,
-                style = NovaType.CardTitle,
-                modifier = Modifier.padding(bottom = 8.dp),
+                style = NovaType.Lead,
+                modifier = Modifier.padding(bottom = NovaSpace.S),
             )
         }
     }
@@ -283,8 +281,8 @@ private fun rememberSpeedHistory(mbps: Float): List<Float> {
 private fun SpeedBars(samples: List<Float>, refMbps: Float) {
     val scale = maxOf(refMbps, samples.maxOrNull() ?: 0f)
     Row(
-        Modifier.fillMaxWidth().height(58.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        Modifier.fillMaxWidth().height(SPEED_BARS_HEIGHT),
+        horizontalArrangement = Arrangement.spacedBy(NovaSpace.Xs),
     ) {
         for (i in 0 until BAR_COUNT) {
             val lit = i == BAR_COUNT - 1
@@ -293,7 +291,7 @@ private fun SpeedBars(samples: List<Float>, refMbps: Float) {
             Box(Modifier.weight(1f).fillMaxSize()) {
                 // hatched track over the whole column; the bar covers its lower part
                 Canvas(Modifier.fillMaxSize()) {
-                    val r = 9.dp.toPx()
+                    val r = NovaRadius.Check.toPx()
                     val clip = Path().apply {
                         addRoundRect(
                             androidx.compose.ui.geometry.RoundRect(
@@ -309,9 +307,9 @@ private fun SpeedBars(samples: List<Float>, refMbps: Float) {
                                 Nova.BarTrack,
                                 Offset(x, size.height),
                                 Offset(x + size.height, 0f),
-                                strokeWidth = 1.2.dp.toPx(),
+                                strokeWidth = NovaStroke.Hairline.toPx(),
                             )
-                            x += 5.dp.toPx()
+                            x += (NovaSpace.Xs + NovaSpace.Xxs).toPx()
                         }
                     }
                 }
@@ -323,7 +321,7 @@ private fun SpeedBars(samples: List<Float>, refMbps: Float) {
                         .fillMaxHeight(fill)
                         .then(
                             if (lit) Modifier.shadow(
-                                14.dp, NovaShapes.Small,
+                                NovaElevation.Glow, NovaShapes.Small,
                                 ambientColor = Nova.Lime, spotColor = Nova.Lime,
                             ) else Modifier,
                         )

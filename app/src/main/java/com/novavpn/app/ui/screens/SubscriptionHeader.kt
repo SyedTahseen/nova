@@ -32,7 +32,14 @@ import androidx.compose.ui.unit.dp
 import com.novavpn.app.data.Subscription
 import com.novavpn.app.ui.Motion
 import com.novavpn.app.ui.components.ChevronIcon
+import com.novavpn.app.ui.Press
+import com.novavpn.app.ui.collapseExit
+import com.novavpn.app.ui.expandEnter
+import com.novavpn.app.ui.pressable
 import com.novavpn.app.ui.theme.Nova
+import com.novavpn.app.ui.theme.NovaIconSize
+import com.novavpn.app.ui.theme.NovaLayout
+import com.novavpn.app.ui.theme.NovaShapes
 import com.novavpn.app.ui.theme.NovaSpace
 import com.novavpn.app.ui.theme.NovaType
 import java.text.SimpleDateFormat
@@ -59,16 +66,16 @@ fun SubscriptionHeader(
     val depleted = total != null && used != null && used >= total
     val rotation by animateFloatAsState(if (expanded) 90f else 0f, tween(Motion.Short), label = "subChevron")
 
-    Column(Modifier.fillMaxWidth().padding(top = 14.dp)) {
+    Column(Modifier.fillMaxWidth().padding(top = NovaLayout.SectionTop)) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .then(if (info != null) Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onToggle) else Modifier)
-                .padding(start = NovaSpace.Xs, end = NovaSpace.Xs, bottom = NovaSpace.Xs),
+                .then(if (info != null) Modifier.pressable(NovaShapes.Thumb, Press.None, onClick = onToggle) else Modifier)
+                .padding(start = NovaLayout.LabelInset, end = NovaLayout.LabelInset, bottom = NovaSpace.Xs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(sub.name, color = Nova.White, style = NovaType.Heading, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-            Text("$count", color = Nova.TextMuted, style = NovaType.Secondary, modifier = Modifier.padding(start = NovaSpace.S))
+            Text("$count", color = Nova.TextMuted, style = NovaType.Body, modifier = Modifier.padding(start = NovaSpace.S))
             if (info != null) {
                 if (expired || depleted) {
                     Text(
@@ -76,15 +83,15 @@ fun SubscriptionHeader(
                         color = Nova.Red, style = NovaType.Caption, modifier = Modifier.padding(start = NovaSpace.S),
                     )
                 }
-                ChevronIcon(Nova.TextMuted, Modifier.padding(start = 2.dp).size(20.dp).rotate(rotation))
+                ChevronIcon(Nova.TextMuted, Modifier.padding(start = NovaSpace.Xxs).size(NovaIconSize.Md).rotate(rotation))
             }
         }
 
         if (info != null) {
             AnimatedVisibility(
                 visible = expanded,
-                enter = expandVertically(tween(Motion.Medium, easing = Motion.Standard)) + fadeIn(tween(Motion.Short)),
-                exit = shrinkVertically(tween(Motion.Short, easing = Motion.Standard)) + fadeOut(tween(Motion.Fast)),
+                enter = expandEnter(),
+                exit = collapseExit(),
             ) {
                 Details(sub, now, used, total, expireMs, expired, depleted)
             }
@@ -104,7 +111,7 @@ private fun Details(
 ) {
     val info = sub.info ?: return
     val uriHandler = LocalUriHandler.current
-    Column(Modifier.fillMaxWidth().padding(start = NovaSpace.Xs, end = NovaSpace.Xs, bottom = NovaSpace.S), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth().padding(start = NovaLayout.LabelInset, end = NovaLayout.LabelInset, bottom = NovaSpace.S), verticalArrangement = Arrangement.spacedBy(NovaSpace.S)) {
         // Traffic
         if (used != null || info.totalBytes != null) {
             if (total != null && used != null) {
@@ -114,8 +121,8 @@ private fun Details(
                     fraction >= 0.8f -> Nova.Orange
                     else -> Nova.Lime
                 }
-                Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Nova.BarTrack)) {
-                    Box(Modifier.fillMaxWidth(fraction).height(4.dp).clip(RoundedCornerShape(2.dp)).background(barColor))
+                Box(Modifier.fillMaxWidth().height(NovaSpace.Xs).clip(NovaShapes.Track).background(Nova.BarTrack)) {
+                    Box(Modifier.fillMaxWidth(fraction).height(NovaSpace.Xs).clip(NovaShapes.Track).background(barColor))
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("${formatBytes(used)} of ${formatBytes(total)}", color = Nova.IconMuted, style = NovaType.Caption)
@@ -157,11 +164,13 @@ private fun Details(
         // Links, plain text
         val links = listOfNotNull(info.webUrl?.let { "Website" to it }, info.supportUrl?.let { "Support" to it })
         if (links.isNotEmpty()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(NovaSpace.L)) {
                 links.forEach { (label, url) ->
                     Text(
                         label, color = Nova.LimeInk, style = NovaType.Caption,
-                        modifier = Modifier.clickable { runCatching { uriHandler.openUri(url) } },
+                        modifier = Modifier
+                            .pressable(NovaShapes.Small, Press.None) { runCatching { uriHandler.openUri(url) } }
+                            .padding(vertical = NovaSpace.Xs),
                     )
                 }
             }

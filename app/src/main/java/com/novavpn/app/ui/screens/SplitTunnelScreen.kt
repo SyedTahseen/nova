@@ -63,7 +63,14 @@ import com.novavpn.app.ui.components.SettingsLinkRow
 import com.novavpn.app.ui.components.SettingsToggleRow
 import com.novavpn.app.ui.components.chipSurface
 import com.novavpn.app.ui.pressable
+import androidx.compose.foundation.layout.PaddingValues
+import com.novavpn.app.ui.components.NovaPageHeader
+import com.novavpn.app.ui.components.NovaScreen
 import com.novavpn.app.ui.theme.Nova
+import com.novavpn.app.ui.theme.NovaIconSize
+import com.novavpn.app.ui.theme.NovaLayout
+import com.novavpn.app.ui.theme.NovaSize
+import com.novavpn.app.ui.theme.NovaStroke
 import com.novavpn.app.ui.theme.NovaShapes
 import com.novavpn.app.ui.theme.NovaSpace
 import com.novavpn.app.ui.theme.NovaType
@@ -97,58 +104,53 @@ fun SplitTunnelScreen(vm: MainViewModel, onBack: () -> Unit) {
     BackHandler(enabled = page != SplitPage.Main) { page = SplitPage.Main }
 
     val word = if (including) "Included" else "Excluded"
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(Nova.Black)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Row(Modifier.padding(bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            NovaBackButton { if (page == SplitPage.Main) onBack() else page = SplitPage.Main }
-            Text(
-                when (page) {
-                    SplitPage.Main -> "Split tunneling"
-                    SplitPage.Apps -> "$word apps"
-                    SplitPage.Ips -> "$word IP addresses"
-                },
-                color = Nova.White,
-                style = NovaType.ScreenTitle,
-                modifier = Modifier.padding(start = 4.dp),
-            )
-        }
+    NovaScreen {
+        NovaPageHeader(
+            when (page) {
+                SplitPage.Main -> "Split tunneling"
+                SplitPage.Apps -> "$word apps"
+                SplitPage.Ips -> "$word IP addresses"
+            },
+            onBack = { if (page == SplitPage.Main) onBack() else page = SplitPage.Main },
+        )
 
-        when (page) {
-            SplitPage.Main -> MainPage(
-                enabled = enabled,
-                including = including,
-                appNames = (if (including) incApps else excApps),
-                ips = if (including) incIps else excIps,
-                onEnabled = { enabled = it; SplitTunnel.setEnabled(context, it); changed = true },
-                onMode = { inc -> including = inc; SplitTunnel.setIncluding(context, inc); changed = true },
-                onApps = { page = SplitPage.Apps },
-                onIps = { page = SplitPage.Ips },
-            )
+        Column(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(start = NovaLayout.ScreenPadding, end = NovaLayout.ScreenPadding, top = NovaLayout.ContentTop),
+            verticalArrangement = Arrangement.spacedBy(NovaLayout.BlockGap),
+        ) {
+            when (page) {
+                SplitPage.Main -> MainPage(
+                    enabled = enabled,
+                    including = including,
+                    appNames = (if (including) incApps else excApps),
+                    ips = if (including) incIps else excIps,
+                    onEnabled = { enabled = it; SplitTunnel.setEnabled(context, it); changed = true },
+                    onMode = { inc -> including = inc; SplitTunnel.setIncluding(context, inc); changed = true },
+                    onApps = { page = SplitPage.Apps },
+                    onIps = { page = SplitPage.Ips },
+                )
 
-            SplitPage.Apps -> AppsPage(
-                selected = if (including) incApps else excApps,
-                note = if (including) "Only these apps use the VPN." else "These apps bypass the VPN.",
-                title = "$word apps",
-            ) { next ->
-                if (including) incApps = next else excApps = next
-                SplitTunnel.setApps(context, including, next)
-                changed = true
-            }
+                SplitPage.Apps -> AppsPage(
+                    selected = if (including) incApps else excApps,
+                    note = if (including) "Only these apps use the VPN." else "These apps bypass the VPN.",
+                    title = "$word apps",
+                ) { next ->
+                    if (including) incApps = next else excApps = next
+                    SplitTunnel.setApps(context, including, next)
+                    changed = true
+                }
 
-            SplitPage.Ips -> IpsPage(
-                title = "$word IP addresses",
-                ips = if (including) incIps else excIps,
-            ) { next ->
-                if (including) incIps = next else excIps = next
-                SplitTunnel.setIps(context, including, next)
-                changed = true
+                SplitPage.Ips -> IpsPage(
+                    title = "$word IP addresses",
+                    ips = if (including) incIps else excIps,
+                ) { next ->
+                    if (including) incIps = next else excIps = next
+                    SplitTunnel.setIps(context, including, next)
+                    changed = true
+                }
             }
         }
     }
@@ -175,14 +177,14 @@ private fun MainPage(
             .sortedBy { it.lowercase() }
     }
     Column(
-        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = NovaLayout.ContentBottom),
+        verticalArrangement = Arrangement.spacedBy(NovaLayout.BlockGap),
     ) {
         Text(
             "Choose which apps and IP addresses use the VPN.",
             color = Nova.TextMuted,
             style = NovaType.Caption,
-            modifier = Modifier.padding(horizontal = NovaSpace.Xs),
+            modifier = Modifier.padding(horizontal = NovaLayout.LabelInset),
         )
         SettingsGroup {
             SettingsToggleRow(SettingsGlyph.Split, "Split tunneling", enabled, onEnabled, divider = false)
@@ -196,7 +198,7 @@ private fun MainPage(
                 else "The selected apps and IP addresses bypass the VPN. Everything else uses it.",
                 color = Nova.TextMuted,
                 style = NovaType.Caption,
-                modifier = Modifier.padding(horizontal = NovaSpace.Xs),
+                modifier = Modifier.padding(horizontal = NovaLayout.LabelInset),
             )
 
             SettingsGroup {
@@ -207,7 +209,7 @@ private fun MainPage(
                 "Applies when you leave this screen." + if (!including) " Excluding IPv6 addresses needs Android 13 or newer." else "",
                 color = Nova.TextMuted,
                 style = NovaType.Caption,
-                modifier = Modifier.padding(horizontal = NovaSpace.Xs),
+                modifier = Modifier.padding(horizontal = NovaLayout.LabelInset),
             )
         }
     }
@@ -283,13 +285,16 @@ private fun ColumnScope.AppsPage(selected: Set<String>, note: String, title: Str
     }
     Box(Modifier.weight(1f).fillMaxWidth()) {
         if (list == null) {
-            Text("Loading apps…", color = Nova.TextMuted, style = NovaType.Secondary)
+            Text("Loading apps…", color = Nova.TextMuted, style = NovaType.Body)
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(NovaLayout.BlockGap),
+                contentPadding = PaddingValues(bottom = NovaLayout.ContentBottom),
+            ) {
                 item(key = "h_selected") {
                     Column {
                         SectionHeader(title, selected.size)
-                        Text(note, color = Nova.TextMuted, style = NovaType.Caption, modifier = Modifier.padding(horizontal = NovaSpace.Xs))
+                        Text(note, color = Nova.TextMuted, style = NovaType.Caption, modifier = Modifier.padding(horizontal = NovaLayout.LabelInset))
                     }
                 }
                 items(chosen, key = { "s_" + it.pkg }) { app ->
@@ -298,7 +303,7 @@ private fun ColumnScope.AppsPage(selected: Set<String>, note: String, title: Str
                 item(key = "h_others") { SectionHeader("All other apps", others.size) }
                 if (others.isEmpty()) {
                     item(key = "none") {
-                        Text("No apps found", color = Nova.TextMuted, style = NovaType.Secondary, modifier = Modifier.padding(NovaSpace.Xs))
+                        Text("No apps found", color = Nova.TextMuted, style = NovaType.Body, modifier = Modifier.padding(NovaLayout.LabelInset))
                     }
                 }
                 items(others, key = { "o_" + it.pkg }) { app ->
@@ -308,7 +313,7 @@ private fun ColumnScope.AppsPage(selected: Set<String>, note: String, title: Str
                     item(key = "h_system") { SectionHeader("System apps", if (system == null) null else systemOthers.size) }
                     if (system == null) {
                         item(key = "system_loading") {
-                            Text("Loading system apps…", color = Nova.TextMuted, style = NovaType.Secondary, modifier = Modifier.padding(NovaSpace.Xs))
+                            Text("Loading system apps…", color = Nova.TextMuted, style = NovaType.Body, modifier = Modifier.padding(NovaLayout.LabelInset))
                         }
                     }
                     items(systemOthers, key = { "y_" + it.pkg }) { app ->
@@ -333,27 +338,27 @@ private fun AppRow(app: AppEntry, checked: Boolean, onToggle: () -> Unit) {
             .fillMaxWidth()
             .pressable(NovaShapes.Pill, Press.Card, onClick = onToggle)
             .chipSurface(NovaShapes.Pill, selected = checked)
-            .heightIn(min = 74.dp)
-            .padding(horizontal = NovaSpace.L, vertical = 10.dp),
+            .heightIn(min = NovaSize.Row)
+            .padding(horizontal = NovaSpace.L, vertical = NovaSpace.S),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp))) {
-            icon?.let { Image(it, contentDescription = null, modifier = Modifier.size(40.dp)) }
+        Box(Modifier.size(NovaSize.AppIcon).clip(NovaShapes.Thumb)) {
+            icon?.let { Image(it, contentDescription = null, modifier = Modifier.size(NovaSize.AppIcon)) }
         }
         Column(Modifier.weight(1f).padding(horizontal = NovaSpace.M)) {
-            Text(app.label, color = Nova.White, style = NovaType.Secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(app.label, color = Nova.White, style = NovaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(app.pkg, color = Nova.TextMuted, style = NovaType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Box(
             Modifier
-                .size(24.dp)
-                .clip(RoundedCornerShape(8.dp))
+                .size(NovaSize.Checkbox)
+                .clip(NovaShapes.Check)
                 .then(
                     if (checked) Modifier.background(Nova.Lime)
-                    else Modifier.border(1.5.dp, Nova.BarOff, RoundedCornerShape(8.dp)),
+                    else Modifier.border(NovaStroke.Emphasis, Nova.BarOff, NovaShapes.Check),
                 ),
             contentAlignment = Alignment.Center,
-        ) { if (checked) CheckIcon(Nova.OnLime, Modifier.size(16.dp)) }
+        ) { if (checked) CheckIcon(Nova.OnLime, Modifier.size(NovaIconSize.Sm)) }
     }
 }
 
@@ -374,7 +379,7 @@ private fun ColumnScope.IpsPage(title: String, ips: List<String>, onChange: (Lis
         }
     }
 
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NovaSpace.S)) {
         NovaTextField(
             text, { text = it; error = false }, "192.0.2.0 or 10.0.0.0/8",
             singleLine = true, keyboardType = KeyboardType.Uri,
@@ -388,14 +393,18 @@ private fun ColumnScope.IpsPage(title: String, ips: List<String>, onChange: (Lis
         if (error) "Not a valid IPv4 or IPv6 address." else "Enter an IPv4 or IPv6 address, optionally with a prefix like 10.0.0.0/8.",
         color = if (error) Nova.Red else Nova.TextMuted,
         style = NovaType.Caption,
-        modifier = Modifier.padding(horizontal = NovaSpace.Xs),
+        modifier = Modifier.padding(horizontal = NovaLayout.LabelInset),
     )
 
-    LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyColumn(
+        Modifier.weight(1f).fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(NovaLayout.BlockGap),
+        contentPadding = PaddingValues(bottom = NovaLayout.ContentBottom),
+    ) {
         item(key = "h") { SectionHeader(title, ips.size) }
         if (ips.isEmpty()) {
             item(key = "none") {
-                Text("No IP addresses added", color = Nova.TextMuted, style = NovaType.Secondary, modifier = Modifier.padding(NovaSpace.Xs))
+                Text("No IP addresses added", color = Nova.TextMuted, style = NovaType.Body, modifier = Modifier.padding(NovaLayout.LabelInset))
             }
         }
         items(ips, key = { it }) { ip ->
@@ -404,12 +413,12 @@ private fun ColumnScope.IpsPage(title: String, ips: List<String>, onChange: (Lis
                     .fillMaxWidth()
                     .pressable(NovaShapes.Pill, Press.Card, label = "Remove $ip", onClick = { onChange(ips - ip) })
                     .chipSurface(NovaShapes.Pill)
-                    .heightIn(min = 74.dp)
-                    .padding(horizontal = NovaSpace.L, vertical = 10.dp),
+                    .heightIn(min = NovaSize.Row)
+                    .padding(horizontal = NovaSpace.L, vertical = NovaSpace.S),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(ip, color = Nova.White, style = NovaType.Secondary, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                CloseIcon(Nova.IconMuted, Modifier.size(20.dp))
+                Text(ip, color = Nova.White, style = NovaType.Body, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                CloseIcon(Nova.IconMuted, Modifier.size(NovaIconSize.Md))
             }
         }
     }

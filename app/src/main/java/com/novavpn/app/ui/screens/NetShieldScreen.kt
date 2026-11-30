@@ -37,6 +37,9 @@ import com.novavpn.app.ui.components.SettingsLinkRow
 import com.novavpn.app.ui.components.SettingsNote
 import com.novavpn.app.ui.components.SettingsPageHeader
 import com.novavpn.app.ui.components.SettingsToggleRow
+import com.novavpn.app.ui.components.NovaPageHeader
+import com.novavpn.app.ui.components.NovaScreen
+import com.novavpn.app.ui.components.NovaScrollColumn
 import com.novavpn.app.ui.theme.Nova
 
 /**
@@ -51,24 +54,9 @@ fun NetShieldScreen(vm: MainViewModel, onBack: () -> Unit) {
     val privateDns = rememberPrivateDnsActive()
     val on = netShield && !privateDns
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(Nova.Black)
-            .statusBarsPadding()
-            .navigationBarsPadding(),
-    ) {
-        Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)) {
-            SettingsPageHeader("NetShield", onBack)
-        }
-        Column(
-            Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
+    NovaScreen {
+        NovaPageHeader("NetShield", onBack)
+        NovaScrollColumn {
 
         SettingsNote(
             "Blocks ads, trackers and malicious websites while you are connected, by sending DNS lookups " +

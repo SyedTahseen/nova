@@ -47,7 +47,11 @@ import com.novavpn.app.ui.Motion
 import com.novavpn.app.ui.Press
 import com.novavpn.app.ui.pressable
 import com.novavpn.app.ui.theme.Nova
+import com.novavpn.app.ui.theme.NovaIconSize
+import com.novavpn.app.ui.theme.NovaLayout
 import com.novavpn.app.ui.theme.NovaShapes
+import com.novavpn.app.ui.theme.NovaSize
+import com.novavpn.app.ui.theme.NovaStroke
 import com.novavpn.app.ui.theme.NovaSpace
 import com.novavpn.app.ui.theme.NovaType
 
@@ -57,11 +61,11 @@ import com.novavpn.app.ui.theme.NovaType
 enum class SettingsGlyph { Shield, Bolt, Globe, Server, Split, Bell, Text, Data, Info, Lock, Wifi, Doc, Sliders, Chat, Alert, Apps }
 
 @Composable
-fun SettingsIcon(glyph: SettingsGlyph, color: Color, modifier: Modifier = Modifier.size(22.dp)) {
+fun SettingsIcon(glyph: SettingsGlyph, color: Color, modifier: Modifier = Modifier.size(NovaIconSize.Lg)) {
     Canvas(modifier) {
         val w = size.width
         val h = size.height
-        val st = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val st = Stroke(NovaStroke.Emphasis.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
         fun p(x: Float, y: Float) = Offset(w * x, h * y)
         fun line(a: Offset, b: Offset) = drawLine(color, a, b, st.width, StrokeCap.Round)
         fun path(build: Path.() -> Unit) = drawPath(Path().apply(build), color, style = st)
@@ -194,18 +198,22 @@ fun SettingsIcon(glyph: SettingsGlyph, color: Color, modifier: Modifier = Modifi
 fun NovaSwitch(checked: Boolean) {
     val track by animateColorAsState(if (checked) Nova.Lime else Nova.BarTrack, tween(Motion.Short), label = "switchTrack")
     val knob by animateColorAsState(if (checked) Nova.OnLime else Nova.IconMuted, tween(Motion.Short), label = "switchKnob")
-    val x by animateDpAsState(if (checked) 23.dp else 3.dp, tween(Motion.Short, easing = Motion.Standard), label = "switchX")
+    val inset = (NovaSize.SwitchHeight - NovaSize.SwitchKnob) / 2
+    val x by animateDpAsState(
+        if (checked) NovaSize.Switch - NovaSize.SwitchKnob - inset else inset,
+        tween(Motion.Short, easing = Motion.Standard), label = "switchX",
+    )
     Box(
         Modifier
-            .size(width = 52.dp, height = 30.dp)
-            .clip(CircleShape)
+            .size(width = NovaSize.Switch, height = NovaSize.SwitchHeight)
+            .clip(NovaShapes.Full)
             .background(track),
     ) {
         Box(
             Modifier
-                .offset(x = x, y = 3.dp)
-                .size(24.dp)
-                .clip(CircleShape)
+                .offset(x = x, y = inset)
+                .size(NovaSize.SwitchKnob)
+                .clip(NovaShapes.Full)
                 .background(knob),
         )
     }
@@ -216,27 +224,22 @@ fun NovaSwitch(checked: Boolean) {
 fun NovaBackButton(onClick: () -> Unit) {
     Box(
         Modifier
-            .size(48.dp)
-            .pressable(CircleShape, Press.Small, label = "Back", onClick = onClick),
+            .size(NovaSize.Control)
+            .pressable(NovaShapes.Full, Press.Small, label = "Back", onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        BackArrowIcon(Nova.White, Modifier.size(24.dp))
+        BackArrowIcon(Nova.White, Modifier.size(NovaIconSize.Lg))
     }
 }
 
 /** Title bar of a settings sub page: a Back arrow and the page title. */
 @Composable
-fun SettingsPageHeader(title: String, onBack: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        NovaBackButton(onBack)
-        Text(title, color = Nova.White, style = NovaType.ScreenTitle, modifier = Modifier.padding(start = 4.dp))
-    }
-}
+fun SettingsPageHeader(title: String, onBack: () -> Unit) = NovaPageHeader(title, onBack)
 
 /** Small explanatory text under a heading or group. */
 @Composable
 fun SettingsNote(text: String) {
-    Text(text, color = Nova.TextMuted, style = NovaType.Caption, modifier = Modifier.padding(horizontal = NovaSpace.Xs))
+    Text(text, color = Nova.TextMuted, style = NovaType.Caption, modifier = Modifier.padding(horizontal = NovaLayout.LabelInset))
 }
 
 /** Card that holds a group of settings rows. */
@@ -267,28 +270,21 @@ private fun SettingsRowBase(
         Row(
             Modifier
                 .fillMaxWidth()
-                .then(if (onClick != null) Modifier.pressable(RectangleShape, 1f, role = Role.Button, onClick = onClick) else Modifier)
-                .heightIn(min = 74.dp) // same as a server row on Regions (54dp control + 10dp above and below)
-                .padding(horizontal = NovaSpace.L, vertical = 10.dp),
+                .then(if (onClick != null) Modifier.pressable(RectangleShape, Press.None, role = Role.Button, onClick = onClick) else Modifier)
+                .heightIn(min = NovaSize.Row) // same height as a server row on Regions
+                .padding(horizontal = NovaSpace.L, vertical = NovaSpace.S),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SettingsIcon(glyph, Nova.White)
-            Column(Modifier.weight(1f).padding(start = 14.dp, end = NovaSpace.S)) {
-                Text(title, color = Nova.White, style = NovaType.Secondary) // same style as a server name
+            Column(Modifier.weight(1f).padding(start = NovaSpace.L, end = NovaSpace.S)) {
+                Text(title, color = Nova.White, style = NovaType.Body) // same style as a server name
                 if (subtitle != null) {
-                    Text(subtitle, color = Nova.TextMuted, style = NovaType.Small, modifier = Modifier.padding(top = 1.dp))
+                    Text(subtitle, color = Nova.TextMuted, style = NovaType.Caption, modifier = Modifier.padding(top = NovaSpace.Xxs))
                 }
             }
             trailing()
         }
-        if (divider) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(Nova.CardBorder),
-            )
-        }
+        if (divider) NovaDivider()
     }
 }
 
@@ -321,8 +317,8 @@ fun SettingsChoiceRow(
     var open by remember { mutableStateOf(false) }
     Box {
         SettingsRowBase(glyph, title, subtitle, divider, onClick = { open = true }) {
-            Text(selected, color = Nova.TextMuted, style = NovaType.Secondary)
-            ChevronIcon(Nova.TextMuted, Modifier.size(20.dp))
+            Text(selected, color = Nova.TextMuted, style = NovaType.Body)
+            ChevronIcon(Nova.TextMuted, Modifier.size(NovaIconSize.Md))
         }
         NovaDropdownMenu(
             expanded = open,
@@ -347,8 +343,8 @@ fun SettingsLinkRow(
     divider: Boolean = true,
 ) {
     SettingsRowBase(glyph, title, subtitle, divider, onClick = onClick) {
-        if (value != null) Text(value, color = Nova.TextMuted, style = NovaType.Secondary)
-        ChevronIcon(Nova.TextMuted, Modifier.size(20.dp))
+        if (value != null) Text(value, color = Nova.TextMuted, style = NovaType.Body)
+        ChevronIcon(Nova.TextMuted, Modifier.size(NovaIconSize.Md))
     }
 }
 
@@ -356,7 +352,7 @@ fun SettingsLinkRow(
 @Composable
 fun SettingsInfoRow(glyph: SettingsGlyph, title: String, value: String, divider: Boolean = true) {
     SettingsRowBase(glyph, title, null, divider, onClick = null) {
-        Text(value, color = Nova.TextMuted, style = NovaType.Secondary)
+        Text(value, color = Nova.TextMuted, style = NovaType.Body)
     }
 }
 
@@ -369,8 +365,8 @@ fun AccentPicker(selected: AccentChoice, onSelect: (AccentChoice) -> Unit) {
         Modifier
             .fillMaxWidth()
             .chipSurface(NovaShapes.Pill)
-            .heightIn(min = 74.dp) // same as a settings row
-            .padding(horizontal = NovaSpace.S, vertical = 10.dp),
+            .heightIn(min = NovaSize.Row) // same as a settings row
+            .padding(horizontal = NovaSpace.S, vertical = NovaSpace.S),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AccentChoice.entries.forEach { a ->
@@ -379,20 +375,20 @@ fun AccentPicker(selected: AccentChoice, onSelect: (AccentChoice) -> Unit) {
             Box(
                 Modifier
                     .weight(1f)
-                    .height(36.dp)
-                    .pressable(CircleShape, Press.Small, label = a.label, role = Role.RadioButton, onClick = { onSelect(a) }),
+                    .height(NovaSize.Chip)
+                    .pressable(NovaShapes.Full, Press.Small, label = a.label, role = Role.RadioButton, onClick = { onSelect(a) }),
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
                     Modifier
-                        .size(34.dp)
-                        .border(2.dp, ring, CircleShape),
+                        .size(NovaIconSize.Lg + NovaSpace.M)
+                        .border(NovaStroke.Emphasis, ring, NovaShapes.Full),
                     contentAlignment = Alignment.Center,
                 ) {
                     Box(
                         Modifier
-                            .size(if (sel) 24.dp else 28.dp)
-                            .clip(CircleShape)
+                            .size(if (sel) NovaIconSize.Lg else NovaIconSize.Lg + NovaSpace.Xs)
+                            .clip(NovaShapes.Full)
                             .background(Color(if (Nova.isDark) a.fillDark else a.fillLight)),
                     )
                 }
@@ -410,7 +406,7 @@ fun AppearancePicker(selected: ThemeChoice, onSelect: (ThemeChoice) -> Unit) {
         Modifier
             .fillMaxWidth()
             .chipSurface(NovaShapes.Pill)
-            .padding(horizontal = NovaSpace.M, vertical = 10.dp),
+            .padding(NovaSpace.M),
         horizontalArrangement = Arrangement.spacedBy(NovaSpace.S),
     ) {
         ThemeChoice.values().forEach { c ->
@@ -425,41 +421,42 @@ fun AppearancePicker(selected: ThemeChoice, onSelect: (ThemeChoice) -> Unit) {
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .height(104.dp)
+                        .height(PreviewHeight)
                         .clip(NovaShapes.Control)
-                        .border(2.dp, outline, NovaShapes.Control),
+                        .border(NovaStroke.Emphasis, outline, NovaShapes.Control),
                 ) {
                     ThemePreview(c)
                     if (sel) {
                         Box(
                             Modifier
                                 .align(Alignment.BottomStart)
-                                .padding(6.dp)
-                                .size(22.dp)
-                                .clip(CircleShape)
+                                .padding(NovaSpace.S)
+                                .size(NovaIconSize.Lg)
+                                .clip(NovaShapes.Full)
                                 .background(Nova.Lime),
                             contentAlignment = Alignment.Center,
-                        ) { CheckIcon(Nova.OnLime, Modifier.size(14.dp)) }
+                        ) { CheckIcon(Nova.OnLime, Modifier.size(NovaIconSize.Sm)) }
                     }
                 }
                 Text(
                     c.label,
                     color = if (sel) Nova.White else Nova.TextMuted,
-                    style = NovaType.Secondary,
-                    modifier = Modifier.padding(top = NovaSpace.S, bottom = 2.dp),
+                    style = NovaType.Body,
+                    modifier = Modifier.padding(top = NovaSpace.S, bottom = NovaSpace.Xxs),
                 )
             }
         }
     }
 }
 
+private val PreviewHeight = 104.dp
+
 @Composable
 private fun ThemePreview(choice: ThemeChoice) {
-    val light = Color(0xFFF2F2F4)
-    val lightBar = Color(0xFFDADADF)
-    val dark = Color(0xFF1C1C1F)
-    val darkBar = Color(0xFF36363B)
-    Canvas(Modifier.fillMaxWidth().height(104.dp)) {
+    // The tiles are drawn from the two real palettes, so they can never drift from the actual themes.
+    val light = Nova.previewPalette(dark = false)
+    val dark = Nova.previewPalette(dark = true)
+    Canvas(Modifier.fillMaxWidth().height(PreviewHeight)) {
         fun drawMock(bg: Color, bar: Color, notch: Color, clipLeft: Float, clipRight: Float) {
             // Everything is drawn full-size and cut to the [clipLeft, clipRight] fraction of the width.
             clipRect(size.width * clipLeft, 0f, size.width * clipRight, size.height) {
@@ -470,12 +467,14 @@ private fun ThemePreview(choice: ThemeChoice) {
                 drawRoundRect(bar, Offset(size.width * .2f, size.height * .62f), Size(size.width * .6f, size.height * .3f), CornerRadius(size.height * .1f))
             }
         }
+        fun drawLight(l: Float, r: Float) = drawMock(light.bg, light.barTrack, light.text, l, r)
+        fun drawDark(l: Float, r: Float) = drawMock(dark.cardRaised, dark.barOff, dark.bg, l, r)
         when (choice) {
-            ThemeChoice.Light -> drawMock(light, lightBar, Color(0xFF111113), 0f, 1f)
-            ThemeChoice.Dark -> drawMock(dark, darkBar, Color.Black, 0f, 1f)
+            ThemeChoice.Light -> drawLight(0f, 1f)
+            ThemeChoice.Dark -> drawDark(0f, 1f)
             ThemeChoice.System -> {
-                drawMock(light, lightBar, Color(0xFF111113), 0f, .5f)
-                drawMock(dark, darkBar, Color.Black, .5f, 1f)
+                drawLight(0f, .5f)
+                drawDark(.5f, 1f)
             }
         }
     }

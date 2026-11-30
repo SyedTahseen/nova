@@ -15,14 +15,16 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.novavpn.app.ui.theme.NovaIconSize
+import com.novavpn.app.ui.theme.NovaStroke
 
 /** Single chevron. [left] mirrors it. */
 @Composable
 fun ChevronIcon(
     color: Color,
-    modifier: Modifier = Modifier.size(20.dp),
+    modifier: Modifier = Modifier.size(NovaIconSize.Md),
     left: Boolean = false,
-    strokeWidth: Dp = 2.dp,
+    strokeWidth: Dp = NovaStroke.Emphasis,
 ) {
     Canvas(modifier) {
         val w = size.width
@@ -58,7 +60,7 @@ fun TripleChevron(color: Color, alphas: List<Float>, left: Boolean) {
 }
 
 @Composable
-fun CheckIcon(color: Color, modifier: Modifier = Modifier.size(20.dp)) {
+fun CheckIcon(color: Color, modifier: Modifier = Modifier.size(NovaIconSize.Md)) {
     Canvas(modifier) {
         val w = size.width
         val h = size.height
@@ -70,14 +72,14 @@ fun CheckIcon(color: Color, modifier: Modifier = Modifier.size(20.dp)) {
         drawPath(
             path,
             color,
-            style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+            style = Stroke(NovaStroke.Emphasis.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
         )
     }
 }
 
 /** The "(•)" broadcast glyph used for pings and the map marker. */
 @Composable
-fun SignalIcon(color: Color, modifier: Modifier = Modifier.size(18.dp)) {
+fun SignalIcon(color: Color, modifier: Modifier = Modifier.size(NovaIconSize.Md)) {
     Canvas(modifier) {
         val c = center
         val w = size.width
@@ -114,9 +116,9 @@ fun DotsGridIcon(color: Color, modifier: Modifier = Modifier.size(22.dp, 16.dp))
 
 /** Three horizontal bars – the menu / settings glyph. */
 @Composable
-fun HamburgerIcon(color: Color, modifier: Modifier = Modifier.size(22.dp)) {
+fun HamburgerIcon(color: Color, modifier: Modifier = Modifier.size(NovaIconSize.Lg)) {
     Canvas(modifier) {
-        val stroke = 2.dp.toPx()
+        val stroke = NovaStroke.Emphasis.toPx()
         val x0 = size.width * 0.12f
         val x1 = size.width * 0.88f
         for (f in listOf(0.26f, 0.5f, 0.74f)) {
@@ -128,16 +130,16 @@ fun HamburgerIcon(color: Color, modifier: Modifier = Modifier.size(22.dp)) {
 
 /** Magnifying glass. */
 @Composable
-fun SearchIcon(color: Color, modifier: Modifier = Modifier.size(22.dp)) {
+fun SearchIcon(color: Color, modifier: Modifier = Modifier.size(NovaIconSize.Lg)) {
     Canvas(modifier) {
         val w = size.width
-        val stroke = Stroke(2.dp.toPx(), cap = StrokeCap.Round)
+        val stroke = Stroke(NovaStroke.Emphasis.toPx(), cap = StrokeCap.Round)
         drawCircle(color, radius = w * 0.28f, center = Offset(w * 0.45f, w * 0.45f), style = stroke)
         drawLine(
             color,
             Offset(w * 0.66f, w * 0.66f),
             Offset(w * 0.84f, w * 0.84f),
-            strokeWidth = 2.dp.toPx(),
+            strokeWidth = NovaStroke.Emphasis.toPx(),
             cap = StrokeCap.Round,
         )
     }
@@ -145,11 +147,11 @@ fun SearchIcon(color: Color, modifier: Modifier = Modifier.size(22.dp)) {
 
 /** Plus sign. */
 @Composable
-fun PlusIcon(color: Color, modifier: Modifier = Modifier.size(22.dp)) {
+fun PlusIcon(color: Color, modifier: Modifier = Modifier.size(NovaIconSize.Lg)) {
     Canvas(modifier) {
         val w = size.width
         val h = size.height
-        val sw = 2.dp.toPx()
+        val sw = NovaStroke.Emphasis.toPx()
         drawLine(color, Offset(w * 0.2f, h * 0.5f), Offset(w * 0.8f, h * 0.5f), sw, StrokeCap.Round)
         drawLine(color, Offset(w * 0.5f, h * 0.2f), Offset(w * 0.5f, h * 0.8f), sw, StrokeCap.Round)
     }
@@ -157,7 +159,7 @@ fun PlusIcon(color: Color, modifier: Modifier = Modifier.size(22.dp)) {
 
 /** Three vertical dots – the overflow menu glyph. */
 @Composable
-fun MoreIcon(color: Color, modifier: Modifier = Modifier.size(22.dp)) {
+fun MoreIcon(color: Color, modifier: Modifier = Modifier.size(NovaIconSize.Lg)) {
     Canvas(modifier) {
         val r = size.width * 0.075f
         for (f in listOf(0.24f, 0.5f, 0.76f)) {
@@ -168,11 +170,11 @@ fun MoreIcon(color: Color, modifier: Modifier = Modifier.size(22.dp)) {
 
 /** X – closes the search field. */
 @Composable
-fun CloseIcon(color: Color, modifier: Modifier = Modifier.size(22.dp)) {
+fun CloseIcon(color: Color, modifier: Modifier = Modifier.size(NovaIconSize.Lg)) {
     Canvas(modifier) {
         val w = size.width
         val h = size.height
-        val sw = 2.dp.toPx()
+        val sw = NovaStroke.Emphasis.toPx()
         drawLine(color, Offset(w * 0.26f, h * 0.26f), Offset(w * 0.74f, h * 0.74f), sw, StrokeCap.Round)
         drawLine(color, Offset(w * 0.74f, h * 0.26f), Offset(w * 0.26f, h * 0.74f), sw, StrokeCap.Round)
     }
@@ -180,7 +182,7 @@ fun CloseIcon(color: Color, modifier: Modifier = Modifier.size(22.dp)) {
 
 /** Lightning bolt – the flash button. [filled] when the torch is on. */
 @Composable
-fun FlashIcon(color: Color, filled: Boolean = false, modifier: Modifier = Modifier.size(22.dp)) {
+fun FlashIcon(color: Color, filled: Boolean = false, modifier: Modifier = Modifier.size(NovaIconSize.Lg)) {
     Canvas(modifier) {
         val w = size.width
         val h = size.height
@@ -194,17 +196,17 @@ fun FlashIcon(color: Color, filled: Boolean = false, modifier: Modifier = Modifi
             close()
         }
         if (filled) drawPath(path, color)
-        else drawPath(path, color, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        else drawPath(path, color, style = Stroke(NovaStroke.Emphasis.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
     }
 }
 
 /** Picture frame with a mountain and sun – the album button. */
 @Composable
-fun AlbumIcon(color: Color, modifier: Modifier = Modifier.size(22.dp)) {
+fun AlbumIcon(color: Color, modifier: Modifier = Modifier.size(NovaIconSize.Lg)) {
     Canvas(modifier) {
         val w = size.width
         val h = size.height
-        val sw = 2.dp.toPx()
+        val sw = NovaStroke.Emphasis.toPx()
         drawRoundRect(
             color,
             topLeft = Offset(w * 0.1f, h * 0.18f),
@@ -226,7 +228,7 @@ fun AlbumIcon(color: Color, modifier: Modifier = Modifier.size(22.dp)) {
 
 /** Left arrow (shaft and head) for Back buttons. */
 @Composable
-fun BackArrowIcon(color: Color, modifier: Modifier = Modifier.size(24.dp), strokeWidth: Dp = 2.dp) {
+fun BackArrowIcon(color: Color, modifier: Modifier = Modifier.size(NovaIconSize.Lg), strokeWidth: Dp = NovaStroke.Emphasis) {
     Canvas(modifier) {
         val w = size.width
         val h = size.height

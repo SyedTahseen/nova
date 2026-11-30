@@ -9,9 +9,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.unit.dp
 import com.novavpn.app.ui.Motion
 import com.novavpn.app.ui.theme.Nova
+import com.novavpn.app.ui.theme.NovaAlpha
+import com.novavpn.app.ui.theme.NovaStroke
 
 /**
  * Shared pill surface: Nova.Pill fill + Nova.PillBorder outline.
@@ -20,18 +21,18 @@ import com.novavpn.app.ui.theme.Nova
  */
 fun Modifier.chipSurface(shape: Shape, selected: Boolean = false, fillAlpha: Float = 1f): Modifier = composed {
     val fill by animateColorAsState(
-        if (selected) Nova.Lime.copy(alpha = 0.10f) else Nova.Pill.copy(alpha = fillAlpha),
+        if (selected) Nova.SelectedFill else Nova.Pill.copy(alpha = fillAlpha),
         tween(Motion.Short), label = "chipFill",
     )
     val outline by animateColorAsState(
-        if (selected) Nova.Lime.copy(alpha = 0.85f) else Nova.PillBorder,
+        if (selected) Nova.SelectedBorder else Nova.PillBorder,
         tween(Motion.Short), label = "chipBorder",
     )
     this
         .clip(shape)
         .background(fill)
-        .border(1.dp, outline, shape)
+        .border(NovaStroke.Hairline, outline, shape)
 }
 
 /** Fill opacity for pills that float over the map. */
-const val PILL_OVERLAY_ALPHA = 0.9f
+const val PILL_OVERLAY_ALPHA = NovaAlpha.Overlay

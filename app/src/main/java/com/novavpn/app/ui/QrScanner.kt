@@ -69,7 +69,14 @@ import com.novavpn.app.ui.components.AlbumIcon
 import com.novavpn.app.ui.components.CloseIcon
 import com.novavpn.app.ui.components.FlashIcon
 import com.novavpn.app.ui.theme.Nova
+import com.novavpn.app.ui.theme.NovaIconSize
+import com.novavpn.app.ui.theme.NovaLayout
+import com.novavpn.app.ui.theme.NovaRadius
 import com.novavpn.app.ui.theme.NovaShapes
+import com.novavpn.app.ui.theme.NovaSize
+import com.novavpn.app.ui.theme.NovaSpace
+import com.novavpn.app.ui.theme.NovaStroke
+import com.novavpn.app.ui.Press
 import com.novavpn.app.ui.theme.NovaType
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -164,17 +171,17 @@ private fun ScannerContent(onResult: (String) -> Unit, onClose: () -> Unit) {
             FrameOverlay()
         } else {
             Column(
-                Modifier.fillMaxSize().padding(horizontal = 40.dp),
+                Modifier.fillMaxSize().padding(horizontal = NovaSpace.Xxxl),
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text("Camera access is off", color = Nova.White, style = NovaType.Title)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(NovaSpace.S))
                 Text(
                     "Allow the camera to scan a QR code, or pick a photo from your album.",
                     color = Nova.TextMuted, style = NovaType.Body, textAlign = TextAlign.Center,
                 )
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(NovaSpace.Xl))
                 ScannerButton(
                     label = "Allow camera",
                     onClick = {
@@ -194,33 +201,33 @@ private fun ScannerContent(onResult: (String) -> Unit, onClose: () -> Unit) {
         ScannerButton(
             label = "Cancel",
             onClick = onClose,
-            modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(start = 16.dp, top = 12.dp),
-        ) { CloseIcon(Nova.White, Modifier.size(20.dp)) }
+            modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(start = NovaLayout.ScreenPadding, top = NovaLayout.HeaderTop),
+        ) { CloseIcon(Nova.White, Modifier.size(NovaIconSize.Md)) }
 
         // Flash + Album, footer.
         Column(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(bottom = 24.dp),
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(bottom = NovaSpace.Xxl),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (hasCamera) {
                 Text("Scan a server QR code", color = Nova.White, style = NovaType.BodyStrong)
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(NovaSpace.Xs))
                 Text("Fit the code inside the frame", color = Nova.TextMuted, style = NovaType.Caption)
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(NovaSpace.Xl))
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(NovaSpace.M)) {
                 if (hasCamera) {
                     ScannerButton(
                         label = "Flash",
                         selected = torchOn,
                         enabled = hasFlash,
                         onClick = { torchOn = !torchOn },
-                    ) { FlashIcon(if (torchOn) Nova.LimeInk else Nova.White, filled = torchOn, modifier = Modifier.size(20.dp)) }
+                    ) { FlashIcon(if (torchOn) Nova.LimeInk else Nova.White, filled = torchOn, modifier = Modifier.size(NovaIconSize.Md)) }
                 }
                 ScannerButton(
                     label = "Album",
                     onClick = { album.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                ) { AlbumIcon(Nova.White, Modifier.size(20.dp)) }
+                ) { AlbumIcon(Nova.White, Modifier.size(NovaIconSize.Md)) }
             }
         }
     }
@@ -238,16 +245,15 @@ private fun ScannerButton(
 ) {
     val shape = NovaShapes.Pill
     // Fully opaque in every state (the camera must not show through); selected = lime-tinted fill + lime outline.
-    val fill by animateColorAsState(if (selected) (if (Nova.isDark) Color(0xFF292C1C) else Color(0xFFF1F7C8)) else Nova.Pill, tween(Motion.Short), label = "btnFill")
-    val outline by animateColorAsState(if (selected) Nova.Lime else Nova.PillBorder, tween(Motion.Short), label = "btnBorder")
+    val fill by animateColorAsState(if (selected) Nova.SelectedFillSolid else Nova.Pill, tween(Motion.Short), label = "btnFill")
+    val outline by animateColorAsState(if (selected) Nova.SelectedBorder else Nova.PillBorder, tween(Motion.Short), label = "btnBorder")
     Row(
         modifier
-            .height(48.dp)
-            // pressedScale = 1f: no size change on press, the colour change shows the state
-            .pressable(shape, 1f, enabled = enabled, label = label, onClick = onClick)
+            .height(NovaSize.Control)
+            .pressable(shape, Press.Pill, enabled = enabled, label = label, onClick = onClick)
             .background(fill)
-            .border(1.dp, outline, shape)
-            .padding(horizontal = 18.dp),
+            .border(NovaStroke.Hairline, outline, shape)
+            .padding(horizontal = NovaSpace.L),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
@@ -259,8 +265,8 @@ private fun ScannerButton(
                 selected -> Nova.LimeInk
                 else -> Nova.White
             },
-            style = NovaType.Secondary,
-            modifier = Modifier.padding(start = if (icon != null) 8.dp else 0.dp),
+            style = NovaType.Body,
+            modifier = Modifier.padding(start = if (icon != null) NovaSpace.S else 0.dp),
         )
     }
 }
@@ -311,12 +317,12 @@ private fun FrameOverlay() {
     Canvas(Modifier.fillMaxSize().graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)) {
         val side = minOf(size.width * 0.7f, 300.dp.toPx())
         val topLeft = Offset((size.width - side) / 2f, (size.height - side) / 2f - 24.dp.toPx())
-        val radius = 28.dp.toPx()
-        drawRect(Color.Black.copy(alpha = 0.6f))
+        val radius = NovaRadius.Card.toPx()
+        drawRect(Nova.Scrim)
         drawRoundRect(Color.Black, topLeft, Size(side, side), CornerRadius(radius), blendMode = BlendMode.Clear)
 
         val arm = 34.dp.toPx()
-        val sw = 4.dp.toPx()
+        val sw = NovaSpace.Xs.toPx()
         val l = topLeft.x
         val t = topLeft.y
         val r = l + side

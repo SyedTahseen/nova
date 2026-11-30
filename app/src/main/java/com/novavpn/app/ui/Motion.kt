@@ -16,9 +16,11 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -53,6 +55,11 @@ object Motion {
     const val Short = 200
     const val Medium = 300
     const val Long = 450
+    /** Ambient / cinematic motion (map camera, marker reveal, marker pulse, orb speed changes). */
+    const val Reveal = 600
+    const val OrbSpeed = 700
+    const val Camera = 900
+    const val Ambient = 1800
 
     /** Popup menu morph (transitions.dev "Menu dropdown"): grows from its trigger, closes faster. */
     const val MenuOpen = 250
@@ -63,8 +70,13 @@ object Motion {
     const val MenuMinStart = 0.25f
     const val Overlap = 90
 
-    /** Screen-to-screen fade. Outrun uses 700; lower this if it feels slow. */
-    const val Axis = 700
+    /** One full cycle of a looping hint (the slide-to-confirm chevrons). */
+    const val Pulse = 1500
+    /** Confirming a slide: how long the knob takes to snap to the end. */
+    const val Snap = Fast
+
+    /** The spring behind every press-in. */
+    const val PressDamping = 0.55f
 
     val Standard = FastOutSlowInEasing
     /** The easing of the menu morph; also used for the search field so they feel the same. */
@@ -78,6 +90,8 @@ object Press {
     const val Pill = 0.97f
     const val Card = 0.985f
     const val Small = 0.92f
+    /** Ripple only, no scale: for rows that sit inside a shared card and for inline text links. */
+    const val None = 1f
 }
 
 /**
@@ -102,7 +116,7 @@ fun Modifier.pressable(
     val pressed by source.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed && enabled) pressedScale else 1f,
-        animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
+        animationSpec = spring(dampingRatio = Motion.PressDamping, stiffness = Spring.StiffnessMedium),
         label = "pressScale",
     )
     this
@@ -119,6 +133,18 @@ fun Modifier.pressable(
             onClick = onClick,
         )
 }
+
+// ---- appear / disappear in place ----------------------------------------------------------
+
+/** A block that opens downwards (an error line, a warning, plan details). Pair with [collapseExit]. */
+fun expandEnter(): EnterTransition =
+    fadeIn(tween(Motion.Short, easing = Motion.Enter)) +
+        expandVertically(tween(Motion.Medium, easing = Motion.Standard))
+
+/** Leaving is faster than arriving. */
+fun collapseExit(): ExitTransition =
+    fadeOut(tween(Motion.Fast)) +
+        shrinkVertically(tween(Motion.Short, easing = Motion.Standard))
 
 // ---- transitions ---------------------------------------------------------------------------
 
@@ -157,14 +183,6 @@ fun sidePanelTransition(entering: Boolean): ContentTransform =
             -1f, SizeTransform(clip = false),
         )
     }
-
-/**
- * Navigation between Home / Settings / Regions. Same as Outrun's axisTransition: the old screen and
- * the new one cross-fade over [Motion.Axis]. Nothing is stacked, one screen exists at a time.
- */
-fun axisTransition(): ContentTransform = ContentTransform(
-    fadeIn(tween(Motion.Axis)), fadeOut(tween(Motion.Axis)), 0f, SizeTransform(clip = false),
-)
 
 /** Swap between Home and Connected (same level, so a shorter fade). */
 fun screenTransition(): ContentTransform = ContentTransform(

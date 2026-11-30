@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.platform.LocalDensity
+import com.novavpn.app.ui.Motion
 import com.novavpn.app.ui.theme.Nova
 import kotlin.math.cos
 import kotlin.math.max
@@ -194,7 +195,7 @@ fun OrbView(
 
     // Time in seconds, wrapped at LOOP_S. Speed changes ease in so the motion never jumps.
     var time by remember { mutableFloatStateOf(0f) }
-    val easedSpeed by animateFloatAsState(speed, tween(700), label = "orbSpeed")
+    val easedSpeed by animateFloatAsState(speed, tween(Motion.OrbSpeed), label = "orbSpeed")
     val speedNow = rememberUpdatedState(easedSpeed)
     LaunchedEffect(Unit) {
         var last = 0L
@@ -210,7 +211,7 @@ fun OrbView(
     }
 
     val dim = if (Nova.isDark) 0.32f else 0f
-    val ringColor = if (Nova.isDark) Color.White else Color(0xFF2B2B31)
+    val ringColor = Nova.OrbRing
 
     Canvas(modifier) {
         val t = time

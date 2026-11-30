@@ -54,7 +54,17 @@ import com.novavpn.app.ui.components.SettingsHeading
 import com.novavpn.app.ui.components.SettingsLinkRow
 import com.novavpn.app.ui.components.NovaDialog
 import com.novavpn.app.ui.components.SettingsToggleRow
+import com.novavpn.app.ui.Press
+import com.novavpn.app.ui.pressable
+import com.novavpn.app.ui.components.NovaHeader
+import com.novavpn.app.ui.components.NovaScreen
+import com.novavpn.app.ui.components.NovaScreenTitle
+import com.novavpn.app.ui.components.NovaScrollColumn
+import com.novavpn.app.ui.components.NovaTextButton
+import com.novavpn.app.ui.components.NovaTone
 import com.novavpn.app.ui.theme.Nova
+import com.novavpn.app.ui.theme.NovaShapes
+import com.novavpn.app.ui.theme.NovaSpace
 import com.novavpn.app.ui.theme.NovaType
 import com.novavpn.app.widget.NovaWidget
 
@@ -113,44 +123,24 @@ fun SettingsScreen(
                         "It can't protect you when the app is stopped or the phone restarts. For that, turn on Always-on VPN " +
                         "and Block connections without VPN for Nova in Android's VPN settings.",
                     color = Nova.TextMuted,
-                    style = NovaType.Secondary,
+                    style = NovaType.Body,
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
+                NovaTextButton("VPN settings", onClick = {
                     killSwitchInfo = false
                     runCatching { context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS)) }
-                }) { Text("VPN settings", color = Nova.LimeInk) }
+                })
             },
-            dismissButton = { TextButton(onClick = { killSwitchInfo = false }) { Text("Got it", color = Nova.White) } },
+            dismissButton = { NovaTextButton("Got it", onClick = { killSwitchInfo = false }, tone = NovaTone.Neutral) },
         )
     }
 
-    // Same rhythm as the Regions screen: a fixed title row (12 above, 4 below), then a list that starts
-    // 8 below it, 10 between blocks, 16 at the sides and 24 at the bottom.
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(Nova.Black)
-            .statusBarsPadding()
-            .navigationBarsPadding(),
-    ) {
-        // Header: title only (Back is the system back gesture). As tall as the pill row on other screens.
-        Box(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 20.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            Text("Settings", color = Nova.White, style = NovaType.ScreenTitle)
-        }
+    NovaScreen {
+        // Title only (Back is the system back gesture).
+        NovaHeader { NovaScreenTitle("Settings") }
 
-        Column(
-            Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
+        NovaScrollColumn {
 
         SettingsHeading("Appearance")
         AppearancePicker(theme) { vm.setTheme(it) }
@@ -248,9 +238,9 @@ fun SettingsScreen(
 
         // Footer: version and licenses
         Column(
-            Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 8.dp),
+            Modifier.fillMaxWidth().padding(top = NovaSpace.L, bottom = NovaSpace.S),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.spacedBy(NovaSpace.Xxs),
         ) {
             Text("App version: $version", color = Nova.TextMuted, style = NovaType.Caption)
             Text(
@@ -258,11 +248,10 @@ fun SettingsScreen(
                 color = Nova.LimeInk,
                 style = NovaType.Caption,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable {
+                    .pressable(NovaShapes.Small, Press.None) {
                         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(LICENSES_URL))) }
                     }
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(horizontal = NovaSpace.M, vertical = NovaSpace.S),
             )
         }
         }
