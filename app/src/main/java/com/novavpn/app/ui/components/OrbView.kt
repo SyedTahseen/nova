@@ -32,13 +32,13 @@ import kotlin.math.max
 import kotlin.math.pow
 import kotlin.math.sin
 
-// A planet with two orbit rings, drawn in code (no pictures, no meshes). Planet and rings are ONE rigid 3D system:
-//  - everything is described in the planet's own frame (y = spin axis). The sphere's colour blobs sit at fixed
-//    longitudes/latitudes, fixed on it; ring A lies in the equator, ring B is an inclined orbit whose
-//    node slowly swings. Dots travel along the rings.
-//  - one shared "pose" (view elevation + roll) and one shared float/drift are then applied to the blobs AND the rings,
-//    so when the system leans or drifts, the globe and its rings lean and drift together, like a gyroscope.
-//  - ring halves behind the planet are drawn first, then the sphere, then the halves in front, dimmer the further away.
+// A planet with two orbit rings, drawn in code (no pictures, no meshes):
+//  - the sphere is a gradient with soft blobs of colour sitting on it. The patches are fixed on the planet; the whole
+//    globe turns anticlockwise on the screen (one turn per 10 s). A frosted rim, a soft highlight, a darker lower-right
+//    and a fine grain give it the matte look of the design.
+//  - a soft glow surrounds the planet. It is built from the patches, so it turns, and changes colour, with the globe.
+//  - the rings are real 3D circles that wobble slowly on their own. Their far halves are drawn behind the sphere and
+//    their near halves in front of it, dimmer the further away they are. Dots travel along them.
 // Every period divides LOOP_S, so the clock can wrap without a visible jump.
 
 private const val LOOP_S = 60f
@@ -77,13 +77,55 @@ private val BLOBS = arrayOf(
     Blob(260f, -55f, 0.70f, 4), Blob(290f, 45f, 0.80f, 0),
 )
 
-/** The globe's own anticlockwise turn on the screen (one turn per 10 s), applied to the patches and the glow only. */
+/** Turns a point on the globe anticlockwise about the screen centre: one turn per 10 s, from the design's start tilt. */
 private fun globeTurn(t: Float, out: FloatArray) {
-    val a = TAU * t / 10f
+    val a = TAU * t / 10f + 0.3f
     val x = out[0]
     val y = out[1]
     out[0] = x * cos(a) - y * sin(a)
     out[1] = x * sin(a) + y * cos(a)
+}
+
+/**
+ * The light the planet gives off. Each colour patch throws its own soft halo, pushed out from the centre towards
+ * the side of the planet the patch is on, and fading in and out as the patch faces us or turns away. The patches
+ * go round with the globe, so the glow turns with it too, and breathes slowly.
+ */
+private fun DrawScope.drawGlow(palette: PlanetPalette, t: Float, c: Offset, r: Float, tmp: FloatArray) {
+    val reach = r * 1.7f
+    val breath = 1f + 0.10f * sin(TAU * t / 10f)
+    // A faint steady halo so the planet never sits on a bare background
+    drawCircle(
+        brush = Brush.radialGradient(
+            0f to palette.base[2].copy(alpha = 0.10f * breath),
+            0.58f to palette.base[2].copy(alpha = 0.10f * breath),
+            0.80f to palette.base[2].copy(alpha = 0.035f * breath),
+            1f to Color.Transparent,
+            center = c, radius = reach,
+        ),
+        radius = reach, center = c,
+    )
+    for (b in BLOBS) {
+        val lat = b.lat * DEG
+        val lon = b.lon * DEG
+        tmp[0] = cos(lat) * sin(lon); tmp[1] = sin(lat); tmp[2] = cos(lat) * cos(lon)
+        globeTurn(t, tmp)
+        val w = smooth(-0.6f, 0.8f, tmp[2])
+        if (w <= 0.01f) continue
+        val col = palette.blobs[b.color]
+        val centre = Offset(c.x + tmp[0] * r * 0.5f, c.y - tmp[1] * r * 0.5f)
+        val a = 0.20f * w * breath
+        drawCircle(
+            brush = Brush.radialGradient(
+                0f to col.copy(alpha = a),
+                0.58f to col.copy(alpha = a),
+                0.80f to col.copy(alpha = a * 0.3f),
+                1f to Color.Transparent,
+                center = centre, radius = reach * b.size,
+            ),
+            radius = reach * b.size, center = centre,
+        )
+    }
 }
 
 private fun smooth(a: Float, b: Float, x: Float): Float {
@@ -91,47 +133,32 @@ private fun smooth(a: Float, b: Float, x: Float): Float {
     return t * t * (3f - 2f * t)
 }
 
-/**
- * The shared orientation of the whole system: how the planet's frame is leaned towards/away from the viewer
- * ([elev]) and turned on the screen ([roll]). Used for blobs and rings alike.
- */
-private class Pose {
-    private var ce = 1f; private var se = 0f; private var cr = 1f; private var sr = 0f
-    fun set(elev: Float, roll: Float) { ce = cos(elev); se = sin(elev); cr = cos(roll); sr = sin(roll) }
-
-    /** Planet frame (x right, y up/axis, z towards us) -> view frame (same axes), written to [out] at [o]. */
-    fun view(x: Float, y: Float, z: Float, out: FloatArray, o: Int) {
-        val y1 = y * ce - z * se
-        val z1 = y * se + z * ce
-        out[o] = x * cr - y1 * sr
-        out[o + 1] = x * sr + y1 * cr
-        out[o + 2] = z1
-    }
-}
-
-/** One orbit ring in the planet's frame: a circle of [radius] (sphere radii), inclined [incl] to the equator. */
-private class RingPose(val radius: Float, val incl: Float) {
-    var node = 0f   // turn about the planet's axis: swings the inclined ring round the planet
+/** One orbit ring: a circle of [radius] (in sphere radii) tilted in 3D, [shift] sideways from the centre. */
+private class RingPose(val radius: Float, val shift: Float) {
+    var tilt = 0f   // about the horizontal axis: squashes the circle into a wide ellipse
+    var yaw = 0f    // about the vertical axis: squashes it into a tall ellipse
+    var roll = 0f   // turn on the screen
 
     /** Writes screen x, screen y and nearness (0 = far side, 1 = near side) of the point at [theta] into [out]. */
-    fun at(theta: Float, pose: Pose, cx: Float, cy: Float, r: Float, out: FloatArray, o: Int) {
-        val px = radius * cos(theta) * cos(incl)
-        val py = radius * cos(theta) * sin(incl)
-        val pz = radius * sin(theta)
-        val x = px * cos(node) + pz * sin(node)
-        val z = -px * sin(node) + pz * cos(node)
-        pose.view(x, py, z, out, o)
-        val vz = out[o + 2]
-        out[o] = cx + out[o] * r
-        out[o + 1] = cy - out[o + 1] * r
-        out[o + 2] = (vz / radius + 1f) * 0.5f
+    fun at(theta: Float, cx: Float, cy: Float, r: Float, out: FloatArray, o: Int) {
+        val x0 = radius * cos(theta)
+        val y0 = radius * sin(theta)
+        val y1 = y0 * cos(tilt)
+        val z1 = y0 * sin(tilt)
+        val x2 = x0 * cos(yaw) + z1 * sin(yaw)
+        val z2 = -x0 * sin(yaw) + z1 * cos(yaw)
+        val x3 = x2 * cos(roll) - y1 * sin(roll) + shift
+        val y3 = x2 * sin(roll) + y1 * cos(roll)
+        out[o] = cx + x3 * r
+        out[o + 1] = cy + y3 * r
+        out[o + 2] = (z2 / radius + 1f) * 0.5f
     }
 }
 
 /** A dot riding a ring: start angle (degrees), turns per LOOP_S (negative = other way), size in radii, brightness. */
 private class Dot(val start: Float, val turns: Int, val size: Float, val alpha: Float)
 
-private val RING_A_DOTS = arrayOf(Dot(266f, -3, 0.04f, 1f), Dot(333f, -3, 0.03f, 0.7f), Dot(175f, -3, 0.03f, 0.45f))
+private val RING_A_DOTS = arrayOf(Dot(266f, 3, 0.04f, 1f), Dot(333f, 3, 0.03f, 0.7f), Dot(175f, 3, 0.03f, 0.45f))
 private val RING_B_DOTS = arrayOf(Dot(283f, -4, 0.03f, 0.7f), Dot(20f, -4, 0.04f, 1f))
 
 private fun grainBrush(): ShaderBrush {
@@ -159,9 +186,8 @@ fun OrbView(
 ) {
     val grain = remember { grainBrush() }
     val layerPaint = remember { Paint() }
-    val pose = remember { Pose() }
-    val ringA = remember { RingPose(radius = 1.25f, incl = 0f) }          // the equator
-    val ringB = remember { RingPose(radius = 1.2f, incl = 70f * DEG) }    // an inclined orbit
+    val ringA = remember { RingPose(radius = 1.25f, shift = 0f) }
+    val ringB = remember { RingPose(radius = 1.2f, shift = 0.12f) }
     val pts = remember { FloatArray((SEGMENTS + 1) * 3) }
     val tmp = remember { FloatArray(3) }
     val density = LocalDensity.current.density
@@ -187,82 +213,34 @@ fun OrbView(
 
     Canvas(modifier) {
         val t = time
+        val c = center
         val r = size.minDimension / 2f * 0.76f
         val stroke = max(r * 0.016f, 1.6f * density)
 
-        // The whole system floats a little, as one piece (all periods divide LOOP_S)
-        val c = center + Offset(
-            r * 0.025f * sin(TAU * t / 20f + 1f),
-            r * 0.035f * sin(TAU * t / 15f),
-        )
-        // ... and leans as one piece: viewed slightly from below, rocking and rolling gently (rings keep this motion)
-        pose.set(
-            elev = -(24f + 4f * sin(TAU * t / 20f)) * DEG,
-            roll = (-3f + 7f * sin(TAU * t / 30f + 1f)) * DEG,
-        )
-        // Only the inclined ring's node moves on its own, swinging it round the planet's axis
-        ringB.node = (38f + 10f * sin(TAU * t / 30f + 0.5f)) * DEG
+        // Slow wobble of the rings (all periods divide LOOP_S)
+        ringA.tilt = -(66f + 5f * sin(TAU * t / 20f)) * DEG
+        ringA.roll = (-2f + 8f * sin(TAU * t / 30f + 1f)) * DEG
+        ringB.yaw = -(60f + 14f * sin(TAU * t / 30f + 0.5f)) * DEG
+        ringB.roll = (14f + 6f * sin(TAU * t / 20f + 2f)) * DEG
 
-        drawGlow(palette, pose, t, c, r, tmp)
+        drawGlow(palette, t, c, r, tmp)
 
         if (rings) {
-            drawRing(ringA, pose, RING_A_DOTS, false, t, c, r, stroke, ringColor, pts, tmp)
-            drawRing(ringB, pose, RING_B_DOTS, false, t, c, r, stroke, ringColor, pts, tmp)
+            drawRing(ringA, RING_A_DOTS, false, t, c, r, stroke, ringColor, pts, tmp)
+            drawRing(ringB, RING_B_DOTS, false, t, c, r, stroke, ringColor, pts, tmp)
         }
 
-        drawSphere(palette, pose, t, c, r, grain, layerPaint, tmp)
+        drawSphere(palette, t, c, r, grain, layerPaint, tmp)
 
         if (rings) {
-            drawRing(ringA, pose, RING_A_DOTS, true, t, c, r, stroke, ringColor, pts, tmp)
-            drawRing(ringB, pose, RING_B_DOTS, true, t, c, r, stroke, ringColor, pts, tmp)
+            drawRing(ringA, RING_A_DOTS, true, t, c, r, stroke, ringColor, pts, tmp)
+            drawRing(ringB, RING_B_DOTS, true, t, c, r, stroke, ringColor, pts, tmp)
         }
-    }
-}
-
-/**
- * The light the planet gives off. Each colour blob throws its own soft halo, pushed out from the centre towards
- * the side of the planet the blob is on, and fading in and out as the blob turns to face us or away. So as the
- * globe turns, the glow around it turns with it, and breathes slowly.
- */
-private fun DrawScope.drawGlow(palette: PlanetPalette, pose: Pose, t: Float, c: Offset, r: Float, tmp: FloatArray) {
-    val reach = r * 1.7f
-    val breath = 1f + 0.10f * sin(TAU * t / 10f)
-    // A faint steady halo so the planet never sits on a bare background
-    drawCircle(
-        brush = Brush.radialGradient(
-            0f to palette.base[2].copy(alpha = 0.10f * breath),
-            0.58f to palette.base[2].copy(alpha = 0.10f * breath),
-            0.80f to palette.base[2].copy(alpha = 0.035f * breath),
-            1f to Color.Transparent,
-            center = c, radius = reach,
-        ),
-        radius = reach, center = c,
-    )
-    for (b in BLOBS) {
-        val lon = b.lon * DEG
-        val lat = b.lat * DEG
-        pose.view(cos(lat) * sin(lon), sin(lat), cos(lat) * cos(lon), tmp, 0)
-        globeTurn(t, tmp)
-        val w = smooth(-0.6f, 0.8f, tmp[2])
-        if (w <= 0.01f) continue
-        val col = palette.blobs[b.color]
-        val centre = Offset(c.x + tmp[0] * r * 0.5f, c.y - tmp[1] * r * 0.5f)
-        val a = 0.20f * w * breath
-        drawCircle(
-            brush = Brush.radialGradient(
-                0f to col.copy(alpha = a),
-                0.58f to col.copy(alpha = a),
-                0.80f to col.copy(alpha = a * 0.3f),
-                1f to Color.Transparent,
-                center = centre, radius = reach * b.size,
-            ),
-            radius = reach * b.size, center = centre,
-        )
     }
 }
 
 private fun DrawScope.drawSphere(
-    palette: PlanetPalette, pose: Pose, t: Float, c: Offset, r: Float, grain: ShaderBrush, layerPaint: Paint,
+    palette: PlanetPalette, t: Float, c: Offset, r: Float, grain: ShaderBrush, layerPaint: Paint,
     tmp: FloatArray,
 ) {
     val bounds = Rect(c.x - r, c.y - r, c.x + r, c.y + r)
@@ -280,11 +258,11 @@ private fun DrawScope.drawSphere(
             radius = r, center = c,
         )
 
-        // Colour blobs: fixed on the planet, placed by the shared pose, then turned with the globe (the glow follows the same turn)
+        // Colour patches: fixed on the planet, turned anticlockwise with the globe
         for (b in BLOBS) {
             val lon = b.lon * DEG
             val lat = b.lat * DEG
-            pose.view(cos(lat) * sin(lon), sin(lat), cos(lat) * cos(lon), tmp, 0)
+            tmp[0] = cos(lat) * sin(lon); tmp[1] = sin(lat); tmp[2] = cos(lat) * cos(lon)
             globeTurn(t, tmp)
             val sx = tmp[0]
             val sy = tmp[1]
@@ -338,10 +316,10 @@ private fun DrawScope.drawSphere(
 
 /** Draws the far half ([front] = false, behind the sphere) or the near half (in front) of a ring, with its dots. */
 private fun DrawScope.drawRing(
-    ring: RingPose, pose: Pose, dots: Array<Dot>, front: Boolean, t: Float, c: Offset, r: Float, stroke: Float,
+    ring: RingPose, dots: Array<Dot>, front: Boolean, t: Float, c: Offset, r: Float, stroke: Float,
     color: Color, pts: FloatArray, tmp: FloatArray,
 ) {
-    for (k in 0..SEGMENTS) ring.at(TAU * k / SEGMENTS, pose, c.x, c.y, r, pts, k * 3)
+    for (k in 0..SEGMENTS) ring.at(TAU * k / SEGMENTS, c.x, c.y, r, pts, k * 3)
     for (k in 0 until SEGMENTS) {
         val u = (pts[k * 3 + 2] + pts[k * 3 + 5]) * 0.5f
         if ((u >= 0.5f) != front) continue
@@ -354,7 +332,7 @@ private fun DrawScope.drawRing(
         )
     }
     for (d in dots) {
-        ring.at(d.start * DEG + TAU * d.turns * t / LOOP_S, pose, c.x, c.y, r, tmp, 0)
+        ring.at((d.start * DEG + TAU * d.turns * t / LOOP_S), c.x, c.y, r, tmp, 0)
         val u = tmp[2]
         if ((u >= 0.5f) != front) continue
         drawCircle(
