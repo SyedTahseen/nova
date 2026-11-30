@@ -164,6 +164,7 @@ fun SettingsScreen(
                 SettingsGlyph.Shield, "NetShield",
                 onClick = onOpenNetShield,
                 value = if (!netShield) "Off" else if (blockAdult) "Ads and adult" else "On",
+                subtitle = "Block ads, trackers and malicious sites",
             )
             SettingsLinkRow(
                 SettingsGlyph.Split, "Split tunneling",
@@ -209,9 +210,11 @@ fun SettingsScreen(
                     }
                 },
                 value = if (notifOn) "On" else "Off",
+                subtitle = "Connection status and alerts",
             )
             SettingsToggleRow(
-                SettingsGlyph.Data, "Update subscriptions on launch", autoUpdateSubs, { vm.setAutoUpdateSubs(it) },
+                SettingsGlyph.Data, "Update subscriptions", autoUpdateSubs, { vm.setAutoUpdateSubs(it) },
+                subtitle = "Refresh server lists when the app opens",
             )
             SettingsLinkRow(
                 SettingsGlyph.Apps, "Widget",
@@ -225,6 +228,7 @@ fun SettingsScreen(
                     }
                 },
                 value = if (widgetCount > 0) "Added" else "Add",
+                subtitle = "Connect from your home screen",
             )
             Choice(SettingsGlyph.Text, "Language", listOf("English", "Русский", "فارسی", "中文"), "English", divider = false)
         }
