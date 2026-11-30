@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
@@ -123,10 +124,15 @@ fun OrbView(modifier: Modifier = Modifier, speed: Float = 1f) {
         val c = center
         val r = size.minDimension / 2f * 0.76f      // sphere radius on screen
 
+        // The picture has a transparent middle, so what shows through it depends on the theme: nothing on dark
+        // (the dark background itself), a light lime body on light so the sphere does not look empty.
+        val body = if (Nova.isDark) 0f else 0.30f
+
         // Bloom around the rim
         drawCircle(
             brush = Brush.radialGradient(
-                0.0f to Nova.Lime.copy(alpha = 0.45f),      // hidden behind the sphere
+                0.0f to Nova.Lime.copy(alpha = body),       // behind the sphere
+                0.70f to Nova.Lime.copy(alpha = body),
                 0.757f to Nova.Lime.copy(alpha = 0.45f),    // brightest right at the rim (1 / 1.32), no gap
                 0.80f to Nova.Lime.copy(alpha = 0.22f),
                 0.87f to Nova.Lime.copy(alpha = 0.07f),
@@ -139,19 +145,24 @@ fun OrbView(modifier: Modifier = Modifier, speed: Float = 1f) {
             center = c,
         )
 
-        // The still picture: rim, edge, and everything the moving copies cover.
-        val side = (r * 2f).roundToInt()
-        val offset = IntOffset((c.x - side / 2f).roundToInt(), (c.y - side / 2f).roundToInt())
-        drawImage(image, dstOffset = offset, dstSize = IntSize(side, side), filterQuality = FilterQuality.Medium)
-
-        // Two moving copies, half a cycle apart. The first is drawn solid, the second fades in over it by its own
-        // weight (0 → 1 → 0 across its cycle), so at every moment the weights add up to one.
         clip.reset()
         clip.addOval(Rect(c.x - r * CLIP, c.y - r * CLIP, c.x + r * CLIP, c.y + r * CLIP))
+
+        // The still picture: only the rim and edge. The middle of the picture is transparent, so it is left to the
+        // moving copies (drawing it too would leave a frozen set of ribbons under the moving ones).
+        val side = (r * 2f).roundToInt()
+        val offset = IntOffset((c.x - side / 2f).roundToInt(), (c.y - side / 2f).roundToInt())
+        clipPath(clip, clipOp = ClipOp.Difference) {
+            drawImage(image, dstOffset = offset, dstSize = IntSize(side, side), filterQuality = FilterQuality.Medium)
+        }
+
+        // Two moving copies, half a cycle apart. Each fades in and out across its own cycle (0 → 1 → 0), and the
+        // first takes whatever the second leaves, so the two weights always add up to one. They sit on a
+        // transparent middle, so they are blended by weight rather than drawn one over a solid other.
         clipPath(clip) {
             val p2 = (t + 0.5f) % 1f
             val w2 = smoothstep(0f, 1f, 1f - abs(2f * p2 - 1f))
-            drawCopy(bitmap, current, verts, paint, t, 1f, c.x, c.y, r)
+            drawCopy(bitmap, current, verts, paint, t, 1f - w2, c.x, c.y, r)
             drawCopy(bitmap, current, verts, paint, p2, w2, c.x, c.y, r)
         }
     }
