@@ -11,20 +11,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.res.imageResource
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import com.novavpn.app.R
 import com.novavpn.app.ui.theme.Nova
 import kotlin.math.abs
@@ -45,7 +38,6 @@ private const val SWIRL = 0.5f              // extra turning around the centre
 private const val PERIOD_MS = 10000f        // one drift cycle
 private const val RIM_START = 0.65f         // drift fades to zero between these two radii
 private const val RIM_END = 0.93f
-private const val CLIP = 0.97f              // moving copies are clipped inside this radius (the rim is the still copy)
 
 // Stream function waves (kx, ky, phase, amplitude)
 private val WAVES = arrayOf(
@@ -109,8 +101,14 @@ fun OrbView(modifier: Modifier = Modifier, speed: Float = 1f) {
     val bitmap = remember(image) { image.asAndroidBitmap() }
     val current = remember { Current() }
     val verts = remember { FloatArray((GRID + 1) * (GRID + 1) * 2) }
-    val paint = remember { android.graphics.Paint().apply { isFilterBitmap = true } }
-    val clip = remember { Path() }
+    // ADD blends the two copies by plain addition (premultiplied), so weights that sum to 1 give exactly the
+    // picture's own opacity at every moment. Normal source-over would dip in opacity mid-crossfade.
+    val paint = remember {
+        android.graphics.Paint().apply {
+            isFilterBitmap = true
+            xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.ADD)
+        }
+    }
 
     val infinite = rememberInfiniteTransition(label = "orb")
     val t by infinite.animateFloat(
@@ -141,25 +139,23 @@ fun OrbView(modifier: Modifier = Modifier, speed: Float = 1f) {
             center = c,
         )
 
-        clip.reset()
-        clip.addOval(Rect(c.x - r * CLIP, c.y - r * CLIP, c.x + r * CLIP, c.y + r * CLIP))
-
-        // The still picture: only the rim and edge. The middle of the picture is transparent, so it is left to the
-        // moving copies (drawing it too would leave a frozen set of ribbons under the moving ones).
-        val side = (r * 2f).roundToInt()
-        val offset = IntOffset((c.x - side / 2f).roundToInt(), (c.y - side / 2f).roundToInt())
-        clipPath(clip, clipOp = ClipOp.Difference) {
-            drawImage(image, dstOffset = offset, dstSize = IntSize(side, side), filterQuality = FilterQuality.Medium)
+        // Light theme: the picture's middle is see-through and pale ribbons vanish on a pale screen, so a dark disc
+        // goes behind the sphere to give them the same contrast as on the dark theme.
+        if (!Nova.isDark) {
+            drawCircle(color = Color(0xFF0B0D00), radius = r * 0.985f, center = c)
         }
 
-        // Two moving copies, half a cycle apart. Each fades in and out across its own cycle (0 → 1 → 0), and the
-        // first takes whatever the second leaves, so the two weights always add up to one. They sit on a
-        // transparent middle, so they are blended by weight rather than drawn one over a solid other.
-        clipPath(clip) {
-            val p2 = (t + 0.5f) % 1f
-            val w2 = smoothstep(0f, 1f, 1f - abs(2f * p2 - 1f))
+        // Two moving copies, half a cycle apart, drawn into their own layer and added together. Their weights
+        // always sum to one. The mesh only moves points inside the rim, so the rim itself stays still without any
+        // separate "still" copy or clip edge (that clip edge was the thin ring around the orb).
+        val p2 = (t + 0.5f) % 1f
+        val w2 = smoothstep(0f, 1f, 1f - abs(2f * p2 - 1f))
+        drawIntoCanvas { canvas ->
+            val nc = canvas.nativeCanvas
+            val save = nc.saveLayer(c.x - r * 1.05f, c.y - r * 1.05f, c.x + r * 1.05f, c.y + r * 1.05f, null)
             drawCopy(bitmap, current, verts, paint, t, 1f - w2, c.x, c.y, r)
             drawCopy(bitmap, current, verts, paint, p2, w2, c.x, c.y, r)
+            nc.restoreToCount(save)
         }
     }
 }
