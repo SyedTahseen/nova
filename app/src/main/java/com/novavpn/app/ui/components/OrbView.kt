@@ -27,8 +27,6 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalDensity
-import com.novavpn.app.R
-import com.novavpn.app.data.AccentChoice
 import com.novavpn.app.ui.theme.Nova
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -59,6 +57,9 @@ class PlanetPalette(
     val blobs: List<Color>,
     /** Hue used for the frosted rim. */
     val frost: Color = Color(0xFFE6DDF2),
+    /** Pale and deep patches scattered over the surface, so the turning is easy to see. */
+    val light: Color = Color(0xFFFFE9D6),
+    val dark: Color = Color(0xFF3B0B33),
 ) {
     companion object {
         val Design = PlanetPalette(
@@ -70,17 +71,38 @@ class PlanetPalette(
     }
 }
 
-/** A colour blob on the sphere: longitude and latitude in degrees, size in sphere radii, index into palette.blobs. */
-private class Blob(val lon: Float, val lat: Float, val size: Float, val color: Int)
+/**
+ * A patch on the sphere: longitude and latitude in degrees, size in sphere radii, which colour it is
+ * (0-4 index palette.blobs, [LIGHT] and [DARK] are the pale and deep patches) and how strong it is.
+ */
+private class Blob(val lon: Float, val lat: Float, val size: Float, val color: Int, val strength: Float = 0.95f)
 
-private val BLOBS = arrayOf(
-    // The side facing us at the start (matches the design)
-    Blob(-40f, 55f, 0.80f, 0), Blob(30f, 45f, 0.75f, 1), Blob(40f, -5f, 0.95f, 2),
-    Blob(-10f, -30f, 0.85f, 3), Blob(-70f, -45f, 0.80f, 4),
-    // The far side, which turns into view
-    Blob(150f, 50f, 0.80f, 1), Blob(185f, 0f, 0.95f, 2), Blob(215f, -35f, 0.85f, 3),
-    Blob(260f, -55f, 0.70f, 4), Blob(290f, 45f, 0.80f, 0),
-)
+private const val LIGHT = 5
+private const val DARK = 6
+
+private val BLOBS: Array<Blob> = buildList {
+    // Big soft masses of colour: they set the look at the start (matches the design)
+    add(Blob(-40f, 55f, 0.80f, 0)); add(Blob(30f, 45f, 0.75f, 1)); add(Blob(40f, -5f, 0.95f, 2))
+    add(Blob(-10f, -30f, 0.85f, 3)); add(Blob(-70f, -45f, 0.80f, 4))
+    // ... and the same on the far side, which turns into view
+    add(Blob(150f, 50f, 0.80f, 1)); add(Blob(185f, 0f, 0.95f, 2)); add(Blob(215f, -35f, 0.85f, 3))
+    add(Blob(260f, -55f, 0.70f, 4)); add(Blob(290f, 45f, 0.80f, 0))
+    // Smaller patches of every colour, spread all round. They are what makes the turning easy to see.
+    val rnd = java.util.Random(11)
+    val count = 24
+    for (i in 0 until count) {
+        val kind = (i * 3) % 7                      // cycles through all seven colours
+        add(
+            Blob(
+                lon = i * 360f / count + rnd.nextFloat() * 10f,
+                lat = -70f + rnd.nextFloat() * 140f,
+                size = 0.20f + rnd.nextFloat() * 0.26f,
+                color = kind,
+                strength = when (kind) { LIGHT -> 0.40f; DARK -> 0.45f; else -> 0.85f },
+            ),
+        )
+    }
+}.toTypedArray()
 
 private fun smooth(a: Float, b: Float, x: Float): Float {
     val t = ((x - a) / (b - a)).coerceIn(0f, 1f)
@@ -212,7 +234,7 @@ private fun DrawScope.drawSphere(
 
         // Colour blobs, carried round by the planet's spin. The planet is turned in space exactly like the main ring
         // (same tilt, same roll), so its equator lies in the ring's plane and its axis stands square to it.
-        val spin = TAU * t / 30f
+        val spin = TAU * t / 20f
         val cosT = cos(tilt); val sinT = sin(tilt)
         val cosR = cos(roll); val sinR = sin(roll)
         for (b in BLOBS) {
@@ -225,14 +247,14 @@ private fun DrawScope.drawSphere(
             val z = y0 * sinT + z0 * cosT                  // > 0 on the side facing us
             val x = x0 * cosR - y1 * sinR
             val y = x0 * sinR + y1 * cosR
-            val alpha = smooth(-0.35f, 0.45f, z) * 0.95f
+            val alpha = smooth(-0.35f, 0.45f, z) * b.strength
             if (alpha <= 0.004f) continue
             // Past the edge the blob slides outward instead of showing through the sphere
             val rho = hypot(x, y)
             val dist = if (z >= 0f) rho else 2f - rho
             val angle = if (rho > 1e-4f) atan2(y, x) else 0f
             val centre = Offset(c.x + cos(angle) * dist * r, c.y + sin(angle) * dist * r)
-            val col = palette.blobs[b.color]
+            val col = when (b.color) { LIGHT -> palette.light; DARK -> palette.dark; else -> palette.blobs[b.color] }
             val radius = r * b.size
             // Foreshortened along the way to the centre, like a patch on a real globe
             withTransform({
@@ -243,7 +265,7 @@ private fun DrawScope.drawSphere(
                 drawCircle(
                     brush = Brush.radialGradient(
                         0f to col.copy(alpha = alpha),
-                        0.55f to col.copy(alpha = alpha * 0.6f),
+                        0.5f to col.copy(alpha = alpha * 0.85f),
                         1f to col.copy(alpha = 0f),
                         center = Offset.Zero, radius = radius,
                     ),
@@ -311,16 +333,4 @@ private fun DrawScope.drawRing(
             center = Offset(tmp[0], tmp[1]),
         )
     }
-}
-
-/** The orb picture painted in [accent]'s colour (res/drawable-nodpi/orb*.webp). Only the home screen widget uses these now. */
-fun orbDrawable(accent: AccentChoice): Int = when (accent) {
-    AccentChoice.Lime -> R.drawable.orb
-    AccentChoice.Violet -> R.drawable.orb_violet
-    AccentChoice.Pink -> R.drawable.orb_pink
-    AccentChoice.Green -> R.drawable.orb_green
-    AccentChoice.Orange -> R.drawable.orb_orange
-    AccentChoice.Blue -> R.drawable.orb_blue
-    AccentChoice.Red -> R.drawable.orb_red
-    AccentChoice.Cyan -> R.drawable.orb_cyan
 }

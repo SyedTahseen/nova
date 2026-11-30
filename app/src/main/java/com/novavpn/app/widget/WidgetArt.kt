@@ -2,15 +2,19 @@ package com.novavpn.app.widget
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
+import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
+import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.RadialGradient
+import android.graphics.Shader
 import android.graphics.Path
 import android.graphics.RectF
-import com.novavpn.app.R
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
@@ -48,7 +52,7 @@ internal object WidgetArt {
     )
 
     /** Returns the art for a card of [widthDp] x [heightDp], or null if it couldn't be drawn. */
-    fun render(ctx: Context, widthDp: Int, heightDp: Int, on: Boolean, accent: com.novavpn.app.data.AccentChoice = com.novavpn.app.data.AccentChoice.Lime): Bitmap? = runCatching {
+    fun render(ctx: Context, widthDp: Int, heightDp: Int, on: Boolean): Bitmap? = runCatching {
         val density = ctx.resources.displayMetrics.density
         var w = (widthDp * density).roundToInt().coerceAtLeast(1)
         var h = (heightDp * density).roundToInt().coerceAtLeast(1)
@@ -92,7 +96,7 @@ internal object WidgetArt {
         rings.forEach { arc(it, it.frontStart, dimAlpha); arc(it, it.backStart, dimAlpha) }
 
         // 2. The orb itself (greyed out while the VPN is off).
-        drawOrb(ctx, canvas, RectF(cx - r, cy - r, cx + r, cy + r), on, accent)
+        drawOrb(canvas, RectF(cx - r, cy - r, cx + r, cy + r), on)
 
         // 3. Front arcs: soft outside the orb, bright where they cross it.
         rings.forEach { arc(it, it.frontStart, outsideAlpha) }
@@ -119,26 +123,77 @@ internal object WidgetArt {
         bmp
     }.getOrNull()
 
-    private fun drawOrb(ctx: Context, canvas: Canvas, dst: RectF, on: Boolean, accent: com.novavpn.app.data.AccentChoice) {
-        // The orb image is 1024 px wide; decode it no bigger than needed.
-        val orbRes = com.novavpn.app.ui.components.orbDrawable(accent)
-        val target = dst.width().roundToInt().coerceAtLeast(1)
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true; inScaled = false }
-        BitmapFactory.decodeResource(ctx.resources, orbRes, bounds)
-        var sample = 1
-        while (bounds.outWidth / (sample * 2) >= target) sample *= 2
-        val orb = BitmapFactory.decodeResource(
-            ctx.resources, orbRes,
-            BitmapFactory.Options().apply { inSampleSize = sample; inScaled = false },
-        ) ?: return
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    /** The planet as one still frame of the app's: gradient sphere, colour patches, frosted rim, shading, grain. */
+    private fun drawOrb(canvas: Canvas, dst: RectF, on: Boolean) {
+        val cx = dst.centerX(); val cy = dst.centerY(); val r = dst.width() / 2f
+        val layerPaint = Paint()
         if (!on) {
+            // Greyed out while the VPN is off
             val grey = ColorMatrix().apply { setSaturation(0f) }
             grey.postConcat(ColorMatrix(floatArrayOf(.55f, 0f, 0f, 0f, 0f, 0f, .55f, 0f, 0f, 0f, 0f, 0f, .55f, 0f, 0f, 0f, 0f, 0f, 1f, 0f)))
-            paint.colorFilter = ColorMatrixColorFilter(grey)
+            layerPaint.colorFilter = ColorMatrixColorFilter(grey)
         }
-        canvas.drawBitmap(orb, null, dst, paint)
-        orb.recycle()
+        // Everything is drawn into one layer: the base disc first, then the rest only where the disc is
+        // (SRC_ATOP), so the edge stays smooth.
+        val save = canvas.saveLayer(dst, layerPaint)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+
+        p.shader = LinearGradient(
+            cx - r * 0.3f, cy - r, cx + r * 0.3f, cy + r,
+            intArrayOf(0xFF7B5AA6.toInt(), 0xFFC23A85.toInt(), 0xFFEC3F2C.toInt(), 0xFFF48A10.toInt()),
+            null, Shader.TileMode.CLAMP,
+        )
+        canvas.drawCircle(cx, cy, r, p)
+
+        p.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP)
+        fun glow(x: Float, y: Float, radius: Float, color: Int, alpha: Float) {
+            p.shader = RadialGradient(
+                x, y, radius,
+                intArrayOf(withAlpha(color, alpha), withAlpha(color, alpha * 0.6f), withAlpha(color, 0f)),
+                floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP,
+            )
+            canvas.drawCircle(x, y, radius, p)
+        }
+        // Colour patches, placed as the app's planet shows them at the start
+        glow(cx - 0.57f * r, cy - 0.72f * r, 0.80f * r, 0xFF8A63B8.toInt(), 0.9f)
+        glow(cx + 0.44f * r, cy - 0.68f * r, 0.75f * r, 0xFFC9348A.toInt(), 0.9f)
+        glow(cx + 0.57f * r, cy + 0.14f * r, 0.95f * r, 0xFFEE3A28.toInt(), 0.9f)
+        glow(cx - 0.09f * r, cy + 0.50f * r, 0.85f * r, 0xFFF58A0E.toInt(), 0.9f)
+        glow(cx - 0.45f * r, cy + 0.75f * r, 0.80f * r, 0xFFF2BA08.toInt(), 0.9f)
+
+        // Frosted rim
+        p.shader = RadialGradient(
+            cx, cy, r, intArrayOf(0x00000000, 0x00000000, withAlpha(0xFFE6DDF2.toInt(), 0.32f)),
+            floatArrayOf(0f, 0.72f, 1f), Shader.TileMode.CLAMP,
+        )
+        canvas.drawCircle(cx, cy, r, p)
+        // Soft highlight, upper left
+        p.shader = RadialGradient(
+            cx - r * 0.45f, cy - r * 0.5f, r * 0.9f, withAlpha(Color.WHITE, 0.20f), 0x00FFFFFF, Shader.TileMode.CLAMP,
+        )
+        canvas.drawCircle(cx, cy, r, p)
+        // Darker lower right
+        p.shader = RadialGradient(
+            cx + r * 0.5f, cy + r * 0.5f, r * 1.4f, intArrayOf(0x00000000, 0x00000000, withAlpha(Color.BLACK, 0.28f)),
+            floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP,
+        )
+        canvas.drawCircle(cx, cy, r, p)
+        // Grain
+        p.shader = grainShader
+        canvas.drawCircle(cx, cy, r, p)
+
+        canvas.restoreToCount(save)
+    }
+
+    private val grainShader: BitmapShader by lazy {
+        val n = 128
+        val px = IntArray(n * n)
+        val rnd = java.util.Random(7)
+        for (i in px.indices) {
+            val v = if (rnd.nextBoolean()) 255 else 0
+            px[i] = (rnd.nextInt(56) shl 24) or (v shl 16) or (v shl 8) or v
+        }
+        BitmapShader(Bitmap.createBitmap(px, n, n, Bitmap.Config.ARGB_8888), Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
     }
 
     private fun withAlpha(color: Int, alpha: Float): Int =
