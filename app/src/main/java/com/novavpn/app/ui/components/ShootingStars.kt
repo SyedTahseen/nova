@@ -30,19 +30,24 @@ private const val TAU = 6.2831855f
  * One shooting star. It starts just outside the screen at [edge] (0..1 round the perimeter) and flies in a straight
  * line towards a point ([aimX], [aimY]) in the middle part of the screen, at [speed] screen-widths per second.
  */
-private class Shooter(val start: Float, val edge: Float, val aimX: Float, val aimY: Float, val speed: Float, val peak: Float)
+private class Shooter(
+    val start: Float, val edge: Float, val aimX: Float, val aimY: Float, val speed: Float, val peak: Float,
+    /** true = flies in front of the planet, false = behind it */
+    val front: Boolean,
+)
 
 private val SHOOTERS: List<Shooter> = run {
     val rnd = java.util.Random(23)
     List((LOOP_S / SLOT_S).toInt()) {
         Shooter(
-            start = it * SLOT_S + rnd.nextFloat() * 1.2f,
+            // Small jitter only: a star starts every 2.4-2.9 s and lives 3.8 s, so the sky never goes empty
+            start = it * SLOT_S + rnd.nextFloat() * 0.5f,
             edge = rnd.nextFloat(),
             aimX = 0.2f + rnd.nextFloat() * 0.6f,
             aimY = 0.15f + rnd.nextFloat() * 0.55f,
             speed = 0.24f + rnd.nextFloat() * 0.10f,
-            // Some slots stay empty so the sky doesn't feel like a metronome
-            peak = if (rnd.nextFloat() < 0.35f) 0f else 0.45f + rnd.nextFloat() * 0.4f,
+            peak = 0.5f + rnd.nextFloat() * 0.4f,
+            front = rnd.nextFloat() < 0.45f,
         )
     }
 }
@@ -54,11 +59,12 @@ private fun fade(u: Float): Float {
 }
 
 /**
- * Faint shooting stars drifting across the sky behind the planet: a tiny bright point with a short soft tail, flying
- * straight across the screen in a few seconds from a random side. They pass behind the planet, rings and cards.
+ * Faint shooting stars drifting across the sky: a tiny bright point with a short soft tail, flying straight across
+ * the screen in a few seconds from a random side. Use two layers: [front] = false behind the planet, true in front of
+ * it (each star belongs to one layer, so some pass behind the planet and some over it).
  */
 @Composable
-fun ShootingStars(modifier: Modifier = Modifier) {
+fun ShootingStars(modifier: Modifier = Modifier, front: Boolean = false) {
     val density = LocalDensity.current.density
     val clock = rememberInfiniteTransition(label = "shootingStars")
     val t by clock.animateFloat(
@@ -72,7 +78,7 @@ fun ShootingStars(modifier: Modifier = Modifier) {
         val h = size.height
         val tail = 16f * density
         for (s in SHOOTERS) {
-            if (s.peak <= 0f) continue
+            if (s.front != front) continue
             val u = ((t - s.start) % LOOP_S + LOOP_S) % LOOP_S
             if (u > LIFE_S) continue
             // Start point on the perimeter, a little outside the screen

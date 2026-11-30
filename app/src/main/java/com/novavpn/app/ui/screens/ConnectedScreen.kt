@@ -66,6 +66,7 @@ import com.novavpn.app.ui.components.chipSurface
 import com.novavpn.app.ui.components.SlideDirection
 import com.novavpn.app.ui.components.SlideToggle
 import com.novavpn.app.ui.components.ShootingStars
+import androidx.compose.ui.draw.clipToBounds
 import com.novavpn.app.ui.theme.Nova
 import com.novavpn.app.vpn.Speed
 import com.novavpn.app.vpn.VpnState
@@ -149,6 +150,8 @@ fun ConnectedScreen(
                         )
                     }
                 }
+                // Shooting stars that fly in front of the planet (the others pass behind it)
+                ShootingStars(Modifier.fillMaxSize().clipToBounds(), front = true)
             }
 
             // Location card – same shape, padding and button as a server row (RegionRow): 74dp tall
