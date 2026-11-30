@@ -228,15 +228,13 @@ fun SettingsNote(text: String) {
     Text(text, color = Nova.TextMuted, style = NovaType.Caption, modifier = Modifier.padding(horizontal = NovaSpace.Xs))
 }
 
-/**
- * Holds a group of settings rows. Each row is its own card, spaced 10dp apart exactly like the
- * server rows on the Regions screen.
- */
+/** Card that holds a group of settings rows. */
 @Composable
 fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        Modifier
+            .fillMaxWidth()
+            .chipSurface(NovaShapes.Pill),
         content = content,
     )
 }
@@ -245,35 +243,41 @@ fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
 @Composable
 fun SettingsHeading(text: String) = SectionLabel(text)
 
-// Same metrics as a server row on Regions: its own card, 74dp tall (10dp above and below a 54dp
-// control), 10dp between cards (see SettingsGroup). [divider] is kept for callers but no longer used.
 @Composable
 private fun SettingsRowBase(
     glyph: SettingsGlyph,
     title: String,
     subtitle: String?,
-    @Suppress("UNUSED_PARAMETER") divider: Boolean,
+    divider: Boolean,
     onClick: (() -> Unit)?,
     trailing: @Composable () -> Unit,
 ) {
-    val shape = NovaShapes.Pill
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .then(if (onClick != null) Modifier.pressable(shape, Press.Card, role = Role.Button, onClick = onClick) else Modifier)
-            .chipSurface(shape)
-            .heightIn(min = 74.dp)
-            .padding(start = 16.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        SettingsIcon(glyph, Nova.White)
-        Column(Modifier.weight(1f).padding(start = 14.dp, end = NovaSpace.S)) {
-            Text(title, color = Nova.White, style = NovaType.BodyStrong)
-            if (subtitle != null) {
-                Text(subtitle, color = Nova.TextMuted, style = NovaType.Small, modifier = Modifier.padding(top = 1.dp))
+    Column {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .then(if (onClick != null) Modifier.pressable(RectangleShape, 1f, role = Role.Button, onClick = onClick) else Modifier)
+                .heightIn(min = 74.dp) // same as a server row on Regions (54dp control + 10dp above and below)
+                .padding(horizontal = NovaSpace.L, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SettingsIcon(glyph, Nova.White)
+            Column(Modifier.weight(1f).padding(start = 14.dp, end = NovaSpace.S)) {
+                Text(title, color = Nova.White, style = NovaType.Secondary) // same style as a server name
+                if (subtitle != null) {
+                    Text(subtitle, color = Nova.TextMuted, style = NovaType.Small, modifier = Modifier.padding(top = 1.dp))
+                }
             }
+            trailing()
         }
-        trailing()
+        if (divider) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(Nova.CardBorder),
+            )
+        }
     }
 }
 
