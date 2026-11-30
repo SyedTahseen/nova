@@ -26,8 +26,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.platform.LocalDensity
-import com.novavpn.app.R
-import com.novavpn.app.data.AccentChoice
 import com.novavpn.app.ui.theme.Nova
 import kotlin.math.cos
 import kotlin.math.max
@@ -196,6 +194,8 @@ fun OrbView(
         // Only the inclined ring's node moves on its own, swinging it round the planet's axis
         ringB.node = (38f + 10f * sin(TAU * t / 30f + 0.5f)) * DEG
 
+        drawGlow(palette, pose, t, c, r, tmp)
+
         if (rings) {
             drawRing(ringA, pose, RING_A_DOTS, false, t, c, r, stroke, ringColor, pts, tmp)
             drawRing(ringB, pose, RING_B_DOTS, false, t, c, r, stroke, ringColor, pts, tmp)
@@ -207,6 +207,48 @@ fun OrbView(
             drawRing(ringA, pose, RING_A_DOTS, true, t, c, r, stroke, ringColor, pts, tmp)
             drawRing(ringB, pose, RING_B_DOTS, true, t, c, r, stroke, ringColor, pts, tmp)
         }
+    }
+}
+
+/**
+ * The light the planet gives off. Each colour blob throws its own soft halo, pushed out from the centre towards
+ * the side of the planet the blob is on, and fading in and out as the blob turns to face us or away. So as the
+ * globe spins, the glow around it changes colour and slides round with it, and breathes slowly.
+ */
+private fun DrawScope.drawGlow(palette: PlanetPalette, pose: Pose, t: Float, c: Offset, r: Float, tmp: FloatArray) {
+    val reach = r * 1.7f
+    val breath = 1f + 0.10f * sin(TAU * t / 10f)
+    // A faint steady halo so the planet never sits on a bare background
+    drawCircle(
+        brush = Brush.radialGradient(
+            0f to palette.base[2].copy(alpha = 0.22f * breath),
+            0.58f to palette.base[2].copy(alpha = 0.22f * breath),
+            0.80f to palette.base[2].copy(alpha = 0.07f * breath),
+            1f to Color.Transparent,
+            center = c, radius = reach,
+        ),
+        radius = reach, center = c,
+    )
+    val spin = TAU * t / 30f
+    for (b in BLOBS) {
+        val lon = b.lon * DEG + spin
+        val lat = b.lat * DEG
+        pose.view(cos(lat) * sin(lon), sin(lat), cos(lat) * cos(lon), tmp, 0)
+        val w = smooth(-0.6f, 0.8f, tmp[2])
+        if (w <= 0.01f) continue
+        val col = palette.blobs[b.color]
+        val centre = Offset(c.x + tmp[0] * r * 0.5f, c.y - tmp[1] * r * 0.5f)
+        val a = 0.42f * w * breath
+        drawCircle(
+            brush = Brush.radialGradient(
+                0f to col.copy(alpha = a),
+                0.58f to col.copy(alpha = a),
+                0.80f to col.copy(alpha = a * 0.3f),
+                1f to Color.Transparent,
+                center = centre, radius = reach * b.size,
+            ),
+            radius = reach * b.size, center = centre,
+        )
     }
 }
 
@@ -312,16 +354,4 @@ private fun DrawScope.drawRing(
             center = Offset(tmp[0], tmp[1]),
         )
     }
-}
-
-/** The orb picture painted in [accent]'s colour (res/drawable-nodpi/orb*.webp). Only the home screen widget uses these now. */
-fun orbDrawable(accent: AccentChoice): Int = when (accent) {
-    AccentChoice.Lime -> R.drawable.orb
-    AccentChoice.Violet -> R.drawable.orb_violet
-    AccentChoice.Pink -> R.drawable.orb_pink
-    AccentChoice.Green -> R.drawable.orb_green
-    AccentChoice.Orange -> R.drawable.orb_orange
-    AccentChoice.Blue -> R.drawable.orb_blue
-    AccentChoice.Red -> R.drawable.orb_red
-    AccentChoice.Cyan -> R.drawable.orb_cyan
 }

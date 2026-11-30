@@ -51,7 +51,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -104,16 +103,7 @@ fun ConnectedScreen(
     Box(
         Modifier
             .fillMaxSize()
-            .background(Nova.Black)
-            .background(
-                Brush.radialGradient(
-                    0f to Nova.GlowTop.copy(alpha = 0.75f),
-                    0.55f to Nova.GlowMid.copy(alpha = 0.35f),
-                    1f to Color.Transparent,
-                    center = Offset(540f, 330f),
-                    radius = 1100f,
-                ),
-            ),
+            .background(Nova.Black),
     ) {
         Column(
             Modifier

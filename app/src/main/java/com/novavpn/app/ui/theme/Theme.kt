@@ -31,8 +31,6 @@ data class NovaPalette(
     val orange: Color,
     val green: Color,
     val gray: Color,
-    val glowTop: Color,
-    val glowMid: Color,
     val bannerBase: Color,
     val bannerTint: Color,
     val barTrack: Color,
@@ -60,8 +58,6 @@ private val DarkPalette = NovaPalette(
     orange = Color(0xFFFF8A4C),
     green = Color(0xFF9BE15D),
     gray = Color(0xFF5A5A60),
-    glowTop = Color(0xFF3A4200),
-    glowMid = Color(0xFF141800),
     bannerBase = Color(0xFF0C0C0D),
     bannerTint = Color(0xFF1A1F00),
     barTrack = Color(0xFF2A2A2E),
@@ -89,8 +85,6 @@ private val LightPalette = NovaPalette(
     orange = Color(0xFFD9701F),
     green = Color(0xFF4F9A1A),
     gray = Color(0xFFA0A0A8),
-    glowTop = Color(0xFFD9EE7E),
-    glowMid = Color(0xFFEAF4BC),
     bannerBase = Color(0xFFFFFFFF),
     bannerTint = Color(0xFFEFF6C8),
     barTrack = Color(0xFFDADADF),
@@ -102,7 +96,7 @@ private val LightPalette = NovaPalette(
     grid = Color(0xFFDDE0E6),
 )
 
-/** The base palette with [accent] swapped in for the lime fill, its text shade and the tinted glows. */
+/** The base palette with [accent] swapped in for the lime fill and its text shade. */
 private fun build(dark: Boolean, accent: AccentChoice): NovaPalette {
     val base = if (dark) DarkPalette else LightPalette
     if (accent == AccentChoice.Lime) return base // the original look, exactly
@@ -115,8 +109,6 @@ private fun build(dark: Boolean, accent: AccentChoice): NovaPalette {
         lime = fill,
         onLime = if (fill.luminance() > 0.18f) Color.Black else Color.White,
         limeInk = ink,
-        glowTop = wash(0.26f, 0.55f),
-        glowMid = wash(0.085f, 0.30f),
         bannerTint = wash(0.11f, 0.26f),
     )
 }
@@ -165,9 +157,7 @@ object Nova {
     val Green: Color get() = palette.green
     val Gray: Color get() = palette.gray
 
-    // Decorative gradients (banner, glow) and small UI details
-    val GlowTop: Color get() = palette.glowTop
-    val GlowMid: Color get() = palette.glowMid
+    // Decorative gradients (banner) and small UI details
     val BannerBase: Color get() = palette.bannerBase
     val BannerTint: Color get() = palette.bannerTint
     val BarTrack: Color get() = palette.barTrack

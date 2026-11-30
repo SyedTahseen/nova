@@ -2,23 +2,24 @@ package com.novavpn.app.widget
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.ColorMatrix
-import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RadialGradient
+import android.graphics.LinearGradient
+import android.graphics.Shader
 import android.graphics.RectF
-import com.novavpn.app.R
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
+import androidx.compose.ui.graphics.toArgb
+import com.novavpn.app.ui.components.PlanetPalette
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * Draws the picture behind the widget text: the app's orb sitting low in the card (cut off by the bottom
+ * Draws the picture behind the widget text: the app's planet sitting low in the card (cut off by the bottom
  * edge) with two orbit rings and a few dots on them. Drawn in code at the widget's real size so the
  * proportions hold when the widget is resized, and the corners are rounded here too.
  */
@@ -48,7 +49,7 @@ internal object WidgetArt {
     )
 
     /** Returns the art for a card of [widthDp] x [heightDp], or null if it couldn't be drawn. */
-    fun render(ctx: Context, widthDp: Int, heightDp: Int, on: Boolean, accent: com.novavpn.app.data.AccentChoice = com.novavpn.app.data.AccentChoice.Lime): Bitmap? = runCatching {
+    fun render(ctx: Context, widthDp: Int, heightDp: Int, on: Boolean): Bitmap? = runCatching {
         val density = ctx.resources.displayMetrics.density
         var w = (widthDp * density).roundToInt().coerceAtLeast(1)
         var h = (heightDp * density).roundToInt().coerceAtLeast(1)
@@ -88,11 +89,14 @@ internal object WidgetArt {
             canvas.restore()
         }
 
+        // 0. Glow around the planet (only while the VPN is on).
+        if (on) drawGlow(canvas, cx, cy, r)
+
         // 1. Rings behind the orb.
         rings.forEach { arc(it, it.frontStart, dimAlpha); arc(it, it.backStart, dimAlpha) }
 
         // 2. The orb itself (greyed out while the VPN is off).
-        drawOrb(ctx, canvas, RectF(cx - r, cy - r, cx + r, cy + r), on, accent)
+        drawPlanet(canvas, cx, cy, r, on)
 
         // 3. Front arcs: soft outside the orb, bright where they cross it.
         rings.forEach { arc(it, it.frontStart, outsideAlpha) }
@@ -119,26 +123,77 @@ internal object WidgetArt {
         bmp
     }.getOrNull()
 
-    private fun drawOrb(ctx: Context, canvas: Canvas, dst: RectF, on: Boolean, accent: com.novavpn.app.data.AccentChoice) {
-        // The orb image is 1024 px wide; decode it no bigger than needed.
-        val orbRes = com.novavpn.app.ui.components.orbDrawable(accent)
-        val target = dst.width().roundToInt().coerceAtLeast(1)
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true; inScaled = false }
-        BitmapFactory.decodeResource(ctx.resources, orbRes, bounds)
-        var sample = 1
-        while (bounds.outWidth / (sample * 2) >= target) sample *= 2
-        val orb = BitmapFactory.decodeResource(
-            ctx.resources, orbRes,
-            BitmapFactory.Options().apply { inSampleSize = sample; inScaled = false },
-        ) ?: return
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        if (!on) {
-            val grey = ColorMatrix().apply { setSaturation(0f) }
-            grey.postConcat(ColorMatrix(floatArrayOf(.55f, 0f, 0f, 0f, 0f, 0f, .55f, 0f, 0f, 0f, 0f, 0f, .55f, 0f, 0f, 0f, 0f, 0f, 1f, 0f)))
-            paint.colorFilter = ColorMatrixColorFilter(grey)
+    private fun drawGlow(canvas: Canvas, cx: Float, cy: Float, r: Float) {
+        val pal = PlanetPalette.Design
+        val reach = r * 1.7f
+        val col = pal.base[2].toArgb()
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = RadialGradient(
+                cx, cy, reach, intArrayOf(withAlpha(col, 0.30f), withAlpha(col, 0.30f), withAlpha(col, 0.08f), 0),
+                floatArrayOf(0f, 0.58f, 0.80f, 1f), Shader.TileMode.CLAMP,
+            )
         }
-        canvas.drawBitmap(orb, null, dst, paint)
-        orb.recycle()
+        canvas.drawCircle(cx, cy, reach, paint)
+    }
+
+    /** The planet, painted like the app's: a gradient sphere with soft colour blobs, a frosted rim and a highlight. */
+    private fun drawPlanet(canvas: Canvas, cx: Float, cy: Float, r: Float, on: Boolean) {
+        val pal = PlanetPalette.Design
+        // Greyed out while the VPN is off
+        fun tone(c: androidx.compose.ui.graphics.Color): Int {
+            val argb = c.toArgb()
+            if (on) return argb
+            val g = (0.3f * Color.red(argb) + 0.59f * Color.green(argb) + 0.11f * Color.blue(argb)) * 0.55f
+            return Color.rgb(g.roundToInt(), g.roundToInt(), g.roundToInt())
+        }
+        canvas.save()
+        canvas.clipPath(Path().apply { addCircle(cx, cy, r, Path.Direction.CW) })
+
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(
+                cx - r * 0.3f, cy - r, cx + r * 0.3f, cy + r,
+                pal.base.map { tone(it) }.toIntArray(), null, Shader.TileMode.CLAMP,
+            )
+        }
+        canvas.drawCircle(cx, cy, r, fill)
+
+        // Blobs on the side facing us: x, y (in radii from centre, y up), size, palette index
+        val blobs = arrayOf(
+            floatArrayOf(-0.45f, 0.55f, 0.8f, 0f), floatArrayOf(0.4f, 0.55f, 0.75f, 1f), floatArrayOf(0.6f, 0f, 0.95f, 2f),
+            floatArrayOf(-0.1f, -0.45f, 0.85f, 3f), floatArrayOf(-0.5f, -0.6f, 0.75f, 4f),
+        )
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        for (b in blobs) {
+            val col = tone(pal.blobs[b[3].toInt()])
+            val bx = cx + b[0] * r
+            val by = cy - b[1] * r
+            val br = b[2] * r * 0.9f
+            p.shader = RadialGradient(
+                bx, by, br, intArrayOf(withAlpha(col, 0.95f), withAlpha(col, 0.57f), 0),
+                floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP,
+            )
+            canvas.drawCircle(bx, by, br, p)
+        }
+
+        // Frosted rim
+        val frost = if (on) pal.frost.toArgb() else Color.rgb(200, 200, 205)
+        p.shader = RadialGradient(
+            cx, cy, r, intArrayOf(0, 0, withAlpha(frost, 0.32f)), floatArrayOf(0f, 0.72f, 1f), Shader.TileMode.CLAMP,
+        )
+        canvas.drawCircle(cx, cy, r, p)
+        // Soft highlight, upper left
+        p.shader = RadialGradient(
+            cx - r * 0.45f, cy - r * 0.5f, r * 0.9f, intArrayOf(withAlpha(Color.WHITE, 0.20f), 0),
+            null, Shader.TileMode.CLAMP,
+        )
+        canvas.drawCircle(cx, cy, r, p)
+        // Darker lower right
+        p.shader = RadialGradient(
+            cx + r * 0.5f, cy + r * 0.5f, r * 1.4f, intArrayOf(0, 0, withAlpha(Color.BLACK, 0.28f)),
+            floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP,
+        )
+        canvas.drawCircle(cx, cy, r, p)
+        canvas.restore()
     }
 
     private fun withAlpha(color: Int, alpha: Float): Int =
