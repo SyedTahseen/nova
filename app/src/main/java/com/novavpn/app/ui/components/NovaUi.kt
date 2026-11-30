@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.novavpn.app.ui.Motion
+import com.novavpn.app.ui.stateSpec
 import com.novavpn.app.ui.Press
 import com.novavpn.app.ui.menuPageTransition
 import com.novavpn.app.ui.pressable
@@ -203,7 +204,7 @@ fun NovaButton(
             kind == NovaButtonKind.Secondary -> Nova.Card
             else -> Nova.Red.copy(alpha = NovaAlpha.SelectedFill)
         },
-        tween(Motion.Short), label = "buttonFill",
+        stateSpec(), label = "buttonFill",
     )
     val content by animateColorAsState(
         when {
@@ -212,7 +213,7 @@ fun NovaButton(
             kind == NovaButtonKind.Secondary -> Nova.White
             else -> Nova.Red
         },
-        tween(Motion.Short), label = "buttonContent",
+        stateSpec(), label = "buttonContent",
     )
     Box(
         modifier
@@ -303,18 +304,18 @@ fun EmptyStateCard(
 fun NovaIconPill(
     onClick: () -> Unit,
     label: String,
-    width: Dp = NovaSize.IconPillWidth,
     overlay: Boolean = false,
-    icon: @Composable () -> Unit,
+    /** Receives the size every pill icon must use (NovaSize.IconPillIcon): `{ SearchIcon(Nova.White, it) }`. */
+    icon: @Composable (Modifier) -> Unit,
 ) {
     Box(
         Modifier
-            .size(width = width, height = NovaSize.Control)
+            .size(width = NovaSize.IconPillWidth, height = NovaSize.Control)
             .pressable(NovaShapes.Pill, Press.Pill, label = label, onClick = onClick)
             .chipSurface(NovaShapes.Pill, fillAlpha = if (overlay) PILL_OVERLAY_ALPHA else 1f),
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.size(NovaIconSize.Lg), contentAlignment = Alignment.Center) { icon() }
+        icon(Modifier.size(NovaSize.IconPillIcon))
     }
 }
 
@@ -426,7 +427,7 @@ fun NovaDropdownMenu(
     expanded: Boolean,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
-    offset: DpOffset = DpOffset(0.dp, 6.dp),
+    offset: DpOffset = NovaMenu.Below,
     /**
      * null = the menu is as wide as its widest row (short menus like Copy / Delete stay compact).
      * Menus whose content changes between pages (the three-dot menu) pass a fixed width so the card
@@ -610,7 +611,7 @@ fun NovaChipRow(options: List<String>, selected: String, onSelect: (String) -> U
                     .padding(horizontal = NovaSpace.L),
                 contentAlignment = Alignment.Center,
             ) {
-                val textColor by animateColorAsState(if (sel) Nova.LimeInk else Nova.White, tween(Motion.Short), label = "chipText")
+                val textColor by animateColorAsState(if (sel) Nova.LimeInk else Nova.White, stateSpec(), label = "chipText")
                 Text(o, color = textColor, style = NovaType.Body)
             }
         }

@@ -11,6 +11,8 @@ import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -77,6 +79,8 @@ object Motion {
 
     /** The spring behind every press-in. */
     const val PressDamping = 0.55f
+    /** The spring when a dragged control lets go and returns (the slide knob): a hint of overshoot, never floaty. */
+    const val ReturnDamping = 0.75f
 
     val Standard = FastOutSlowInEasing
     /** The easing of the menu morph; also used for the search field so they feel the same. */
@@ -84,6 +88,17 @@ object Motion {
     val Enter = LinearOutSlowInEasing
     val Exit = FastOutLinearInEasing
 }
+
+/**
+ * The one spec for every change of state (selected / unselected, on / off, enabled / disabled):
+ * fills, outlines, text colours, switch knobs, chevrons. Same duration and easing everywhere, so
+ * nothing in the app changes state faster or slower than anything else.
+ */
+fun <T> stateSpec(): TweenSpec<T> = tween(Motion.Short, easing = Motion.Standard)
+
+/** Spring for a dragged control that is released short of its goal and returns to rest. */
+fun returnSpring(): SpringSpec<Float> =
+    spring(dampingRatio = Motion.ReturnDamping, stiffness = Spring.StiffnessMedium)
 
 /** How far a pressed element shrinks. 1f = ripple only. */
 object Press {

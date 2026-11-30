@@ -1,5 +1,8 @@
 package com.novavpn.app.ui.screens
 
+import com.novavpn.app.ui.components.NovaCheckbox
+import com.novavpn.app.ui.components.NovaEmptyText
+import com.novavpn.app.ui.components.NovaNote
 import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
@@ -180,12 +183,7 @@ private fun MainPage(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = NovaLayout.ContentBottom),
         verticalArrangement = Arrangement.spacedBy(NovaLayout.BlockGap),
     ) {
-        Text(
-            "Choose which apps and IP addresses use the VPN.",
-            color = Nova.TextMuted,
-            style = NovaType.Caption,
-            modifier = Modifier.padding(horizontal = NovaLayout.LabelInset),
-        )
+        NovaNote("Choose which apps and IP addresses use the VPN.")
         SettingsGroup {
             SettingsToggleRow(SettingsGlyph.Split, "Split tunneling", enabled, onEnabled, divider = false)
         }
@@ -193,24 +191,16 @@ private fun MainPage(
         if (enabled) {
             SettingsHeading("Mode")
             NovaChipRow(listOf("Exclude", "Include"), if (including) "Include" else "Exclude") { onMode(it == "Include") }
-            Text(
+            NovaNote(
                 if (including) "Only the selected apps and IP addresses use the VPN. With nothing selected, everything does."
                 else "The selected apps and IP addresses bypass the VPN. Everything else uses it.",
-                color = Nova.TextMuted,
-                style = NovaType.Caption,
-                modifier = Modifier.padding(horizontal = NovaLayout.LabelInset),
             )
 
             SettingsGroup {
                 SettingsLinkRow(SettingsGlyph.Apps, "$word apps", onClick = onApps, value = formatItems(names))
                 SettingsLinkRow(SettingsGlyph.Globe, "$word IP addresses", onClick = onIps, value = formatItems(ips), divider = false)
             }
-            Text(
-                "Applies when you leave this screen." + if (!including) " Excluding IPv6 addresses needs Android 13 or newer." else "",
-                color = Nova.TextMuted,
-                style = NovaType.Caption,
-                modifier = Modifier.padding(horizontal = NovaLayout.LabelInset),
-            )
+            NovaNote("Applies when you leave this screen." + if (!including) " Excluding IPv6 addresses needs Android 13 or newer." else "")
         }
     }
 }
@@ -285,7 +275,7 @@ private fun ColumnScope.AppsPage(selected: Set<String>, note: String, title: Str
     }
     Box(Modifier.weight(1f).fillMaxWidth()) {
         if (list == null) {
-            Text("Loading apps…", color = Nova.TextMuted, style = NovaType.Body)
+            NovaEmptyText("Loading apps…")
         } else {
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(NovaLayout.BlockGap),
@@ -294,7 +284,7 @@ private fun ColumnScope.AppsPage(selected: Set<String>, note: String, title: Str
                 item(key = "h_selected") {
                     Column {
                         SectionHeader(title, selected.size)
-                        Text(note, color = Nova.TextMuted, style = NovaType.Caption, modifier = Modifier.padding(horizontal = NovaLayout.LabelInset))
+                        NovaNote(note)
                     }
                 }
                 items(chosen, key = { "s_" + it.pkg }) { app ->
@@ -303,7 +293,7 @@ private fun ColumnScope.AppsPage(selected: Set<String>, note: String, title: Str
                 item(key = "h_others") { SectionHeader("All other apps", others.size) }
                 if (others.isEmpty()) {
                     item(key = "none") {
-                        Text("No apps found", color = Nova.TextMuted, style = NovaType.Body, modifier = Modifier.padding(NovaLayout.LabelInset))
+                        NovaEmptyText("No apps found")
                     }
                 }
                 items(others, key = { "o_" + it.pkg }) { app ->
@@ -313,7 +303,7 @@ private fun ColumnScope.AppsPage(selected: Set<String>, note: String, title: Str
                     item(key = "h_system") { SectionHeader("System apps", if (system == null) null else systemOthers.size) }
                     if (system == null) {
                         item(key = "system_loading") {
-                            Text("Loading system apps…", color = Nova.TextMuted, style = NovaType.Body, modifier = Modifier.padding(NovaLayout.LabelInset))
+                            NovaEmptyText("Loading system apps…")
                         }
                     }
                     items(systemOthers, key = { "y_" + it.pkg }) { app ->
@@ -349,16 +339,7 @@ private fun AppRow(app: AppEntry, checked: Boolean, onToggle: () -> Unit) {
             Text(app.label, color = Nova.White, style = NovaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(app.pkg, color = Nova.TextMuted, style = NovaType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Box(
-            Modifier
-                .size(NovaSize.Checkbox)
-                .clip(NovaShapes.Check)
-                .then(
-                    if (checked) Modifier.background(Nova.Lime)
-                    else Modifier.border(NovaStroke.Emphasis, Nova.BarOff, NovaShapes.Check),
-                ),
-            contentAlignment = Alignment.Center,
-        ) { if (checked) CheckIcon(Nova.OnLime, Modifier.size(NovaIconSize.Sm)) }
+        NovaCheckbox(checked)
     }
 }
 
@@ -386,14 +367,12 @@ private fun ColumnScope.IpsPage(title: String, ips: List<String>, onChange: (Lis
             modifier = Modifier.weight(1f), isError = error, onDone = add,
         )
         NovaIconPill(onClick = { if (valid) add() else if (text.isNotEmpty()) error = true }, label = "Add") {
-            PlusIcon(if (valid) Nova.White else Nova.IconMuted)
+            PlusIcon(if (valid) Nova.White else Nova.IconMuted, it)
         }
     }
-    Text(
+    NovaNote(
         if (error) "Not a valid IPv4 or IPv6 address." else "Enter an IPv4 or IPv6 address, optionally with a prefix like 10.0.0.0/8.",
         color = if (error) Nova.Red else Nova.TextMuted,
-        style = NovaType.Caption,
-        modifier = Modifier.padding(horizontal = NovaLayout.LabelInset),
     )
 
     LazyColumn(
@@ -404,7 +383,7 @@ private fun ColumnScope.IpsPage(title: String, ips: List<String>, onChange: (Lis
         item(key = "h") { SectionHeader(title, ips.size) }
         if (ips.isEmpty()) {
             item(key = "none") {
-                Text("No IP addresses added", color = Nova.TextMuted, style = NovaType.Body, modifier = Modifier.padding(NovaLayout.LabelInset))
+                NovaEmptyText("No IP addresses added")
             }
         }
         items(ips, key = { it }) { ip ->

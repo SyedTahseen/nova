@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.novavpn.app.data.Subscription
 import com.novavpn.app.ui.Motion
+import com.novavpn.app.ui.stateSpec
 import com.novavpn.app.ui.components.ChevronIcon
 import com.novavpn.app.ui.Press
 import com.novavpn.app.ui.collapseExit
@@ -64,7 +65,7 @@ fun SubscriptionHeader(
     val expireMs = info?.expireAt?.takeIf { it > 0 }?.times(1000)
     val expired = expireMs != null && expireMs <= now
     val depleted = total != null && used != null && used >= total
-    val rotation by animateFloatAsState(if (expanded) 90f else 0f, tween(Motion.Short), label = "subChevron")
+    val rotation by animateFloatAsState(if (expanded) 90f else 0f, stateSpec(), label = "subChevron")
 
     Column(Modifier.fillMaxWidth().padding(top = NovaLayout.SectionTop)) {
         Row(

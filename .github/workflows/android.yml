@@ -21,6 +21,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Fails the build when UI code bypasses the design system (raw colours, bare dp, ad-hoc animation specs).
+      - name: Check design tokens
+        run: python3 tools/check_design_tokens.py
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

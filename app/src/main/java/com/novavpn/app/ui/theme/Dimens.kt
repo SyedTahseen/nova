@@ -1,5 +1,6 @@
 package com.novavpn.app.ui.theme
 
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 
 /** Spacing scale (4dp grid). Paddings, gaps and offsets come from here, never from a bare number. */
@@ -32,7 +33,8 @@ object NovaSize {
     val Chip = 40.dp           // selectable chips
     val Row = 72.dp            // list rows and settings rows (56dp control + 8dp above and below)
     val RowControl = 56.dp     // the square button at the end of a row, primary buttons
-    val IconPillWidth = 56.dp
+    val IconPillWidth = 52.dp  // every icon pill (menu, search, add, more) is this wide ...
+    val IconPillIcon = 22.dp   // ... with this icon size
     val Switch = 52.dp         // switch width (height is 32)
     val SwitchHeight = 32.dp
     val SwitchKnob = 24.dp
@@ -44,6 +46,33 @@ object NovaSize {
     val AppIcon = 40.dp
     val Checkbox = 24.dp
     val Banner = 216.dp
+    val ThemePreview = 104.dp  // phone preview tile in Appearance
+    val SpeedBars = 56.dp      // the five speed meters on the Connected screen
+    val ScannerFrame = 300.dp  // QR frame: at most this wide (or 70% of the screen)
+    val ScannerFrameLift = 24.dp  // the QR frame sits this far above the screen's centre
+    val ScannerCorner = 34.dp  // length of each lime corner bracket
+    /** The orb that peeks into the Regions banner. It is artwork: sized and placed to the design, not to the grid. */
+    val BannerOrb = 338.dp
+    val BannerOrbOffsetX = 166.dp
+    val BannerOrbOffsetY = (-4).dp
+}
+
+/** Map drawing sizes (dp, converted to px at draw time). */
+object NovaMapSize {
+    val Dot = 3.dp           // an unselected server
+    val Marker = 4.5.dp      // the selected server
+    val MarkerHalo = 9.dp
+    val PulseStart = 6.dp    // the expanding ring starts here ...
+    val PulseTravel = 22.dp  // ... and grows by this much
+    val PulseStroke = 1.5.dp
+    val LabelGap = 22.dp
+    val GridStep = 30.dp
+    /** The country pill above the marker is deliberately more compact than a regular 48dp pill. */
+    val LabelBadge = 30.dp         // accent circle with the signal icon
+    val LabelPadStart = 5.dp       // badge sits this far from the pill's left edge
+    val LabelPadEnd = 14.dp
+    val LabelPadVertical = 5.dp    // pill height = badge + 2 x this = 40dp
+    val LabelTextGap = 10.dp       // badge to country name
 }
 
 /** Icon sizes. Row and menu icons use Md; icons inside pills and buttons use Lg. */
@@ -82,4 +111,8 @@ object NovaMenu {
     val MinWidth = 140.dp       // smallest a content-sized menu gets
     val ScreenMargin = NovaSpace.S
     val Shadow = NovaElevation.Menu
+    /** Where a menu opens relative to its trigger. Menus never invent their own offsets. */
+    val Below = DpOffset(0.dp, NovaSpace.Xs + NovaSpace.Xxs)           // under a pill or button (default)
+    val OverRow = DpOffset(0.dp, -NovaSpace.S)                          // a choice row: the menu covers the row's value
+    val AtPress = DpOffset(NovaSpace.L, 0.dp)                           // long-press on a list row
 }

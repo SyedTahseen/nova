@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.novavpn.app.ui.Motion
+import com.novavpn.app.ui.returnSpring
 import com.novavpn.app.ui.theme.Nova
 import com.novavpn.app.ui.theme.NovaElevation
 import com.novavpn.app.ui.theme.NovaShapes
@@ -148,11 +149,11 @@ fun SlideToggle(
                                     delay(500)
                                     progress.snapTo(0f)
                                 } else {
-                                    progress.animateTo(0f, spring())
+                                    progress.animateTo(0f, returnSpring())
                                 }
                             }
                         },
-                        onDragCancel = { scope.launch { progress.animateTo(0f, spring()) } },
+                        onDragCancel = { scope.launch { progress.animateTo(0f, returnSpring()) } },
                         onHorizontalDrag = { change, dragAmount ->
                             change.consume()
                             val d = if (direction == SlideDirection.Right) dragAmount else -dragAmount

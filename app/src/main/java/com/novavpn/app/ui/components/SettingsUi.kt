@@ -1,5 +1,6 @@
 package com.novavpn.app.ui.components
 
+import com.novavpn.app.ui.theme.NovaMenu
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -44,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import com.novavpn.app.data.AccentChoice
 import com.novavpn.app.data.ThemeChoice
 import com.novavpn.app.ui.Motion
+import com.novavpn.app.ui.stateSpec
 import com.novavpn.app.ui.Press
 import com.novavpn.app.ui.pressable
 import com.novavpn.app.ui.theme.Nova
@@ -196,12 +198,12 @@ fun SettingsIcon(glyph: SettingsGlyph, color: Color, modifier: Modifier = Modifi
 /** On/off switch. Purely visual: the row around it handles the tap. */
 @Composable
 fun NovaSwitch(checked: Boolean) {
-    val track by animateColorAsState(if (checked) Nova.Lime else Nova.BarTrack, tween(Motion.Short), label = "switchTrack")
-    val knob by animateColorAsState(if (checked) Nova.OnLime else Nova.IconMuted, tween(Motion.Short), label = "switchKnob")
+    val track by animateColorAsState(if (checked) Nova.Lime else Nova.BarTrack, stateSpec(), label = "switchTrack")
+    val knob by animateColorAsState(if (checked) Nova.OnLime else Nova.IconMuted, stateSpec(), label = "switchKnob")
     val inset = (NovaSize.SwitchHeight - NovaSize.SwitchKnob) / 2
     val x by animateDpAsState(
         if (checked) NovaSize.Switch - NovaSize.SwitchKnob - inset else inset,
-        tween(Motion.Short, easing = Motion.Standard), label = "switchX",
+        stateSpec(), label = "switchX",
     )
     Box(
         Modifier
@@ -238,9 +240,7 @@ fun SettingsPageHeader(title: String, onBack: () -> Unit) = NovaPageHeader(title
 
 /** Small explanatory text under a heading or group. */
 @Composable
-fun SettingsNote(text: String) {
-    Text(text, color = Nova.TextMuted, style = NovaType.Caption, modifier = Modifier.padding(horizontal = NovaLayout.LabelInset))
-}
+fun SettingsNote(text: String) = NovaNote(text)
 
 /** Card that holds a group of settings rows. */
 @Composable
@@ -323,7 +323,7 @@ fun SettingsChoiceRow(
         NovaDropdownMenu(
             expanded = open,
             onDismissRequest = { open = false },
-            offset = DpOffset(0.dp, (-8).dp),
+            offset = NovaMenu.OverRow,
         ) {
             options.forEach { o ->
                 NovaMenuItem(o, checked = o == selected) { onSelect(o); open = false }
@@ -371,7 +371,7 @@ fun AccentPicker(selected: AccentChoice, onSelect: (AccentChoice) -> Unit) {
     ) {
         AccentChoice.entries.forEach { a ->
             val sel = a == selected
-            val ring by animateColorAsState(if (sel) Nova.White else Color.Transparent, tween(Motion.Short), label = "accentRing")
+            val ring by animateColorAsState(if (sel) Nova.White else Color.Transparent, stateSpec(), label = "accentRing")
             Box(
                 Modifier
                     .weight(1f)
@@ -417,11 +417,11 @@ fun AppearancePicker(selected: ThemeChoice, onSelect: (ThemeChoice) -> Unit) {
                     .pressable(NovaShapes.Control, Press.Small, role = Role.RadioButton, onClick = { onSelect(c) }),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                val outline by animateColorAsState(if (sel) Nova.Lime else Color.Transparent, tween(Motion.Short), label = "themeOutline")
+                val outline by animateColorAsState(if (sel) Nova.Lime else Color.Transparent, stateSpec(), label = "themeOutline")
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .height(PreviewHeight)
+                        .height(NovaSize.ThemePreview)
                         .clip(NovaShapes.Control)
                         .border(NovaStroke.Emphasis, outline, NovaShapes.Control),
                 ) {
@@ -449,14 +449,13 @@ fun AppearancePicker(selected: ThemeChoice, onSelect: (ThemeChoice) -> Unit) {
     }
 }
 
-private val PreviewHeight = 104.dp
 
 @Composable
 private fun ThemePreview(choice: ThemeChoice) {
     // The tiles are drawn from the two real palettes, so they can never drift from the actual themes.
     val light = Nova.previewPalette(dark = false)
     val dark = Nova.previewPalette(dark = true)
-    Canvas(Modifier.fillMaxWidth().height(PreviewHeight)) {
+    Canvas(Modifier.fillMaxWidth().height(NovaSize.ThemePreview)) {
         fun drawMock(bg: Color, bar: Color, notch: Color, clipLeft: Float, clipRight: Float) {
             // Everything is drawn full-size and cut to the [clipLeft, clipRight] fraction of the width.
             clipRect(size.width * clipLeft, 0f, size.width * clipRight, size.height) {

@@ -1,5 +1,9 @@
 package com.novavpn.app.ui.screens
 
+import com.novavpn.app.ui.components.NovaNote
+import com.novavpn.app.ui.components.NovaDialogText
+import com.novavpn.app.ui.components.NovaEmptyText
+import com.novavpn.app.ui.components.NovaSearchField
 import com.novavpn.app.ui.theme.NovaShapes
 import com.novavpn.app.ui.theme.NovaType
 import android.widget.Toast
@@ -83,6 +87,7 @@ import com.novavpn.app.ui.components.NovaMenuBack
 import com.novavpn.app.ui.components.NovaMenuItem
 import com.novavpn.app.ui.components.NovaMenuPages
 import com.novavpn.app.ui.Motion
+import com.novavpn.app.ui.stateSpec
 import com.novavpn.app.ui.Press
 import com.novavpn.app.ui.searchTransition
 import com.novavpn.app.ui.pressable
@@ -286,11 +291,9 @@ fun RegionsScreen(
                 }
             } else if (filtered.isEmpty()) {
                 item {
-                    Text(
+                    NovaEmptyText(
                         "No servers match \"${query.trim()}\"",
-                        color = Nova.TextMuted,
-                        style = NovaType.Body,
-                        modifier = Modifier.fillMaxWidth().padding(top = NovaSpace.Xxxl),
+                        Modifier.padding(top = NovaSpace.Xxl),
                     )
                 }
             }
@@ -359,7 +362,7 @@ fun RegionsScreen(
         NovaDialog(
             onDismissRequest = { confirm = null },
             title = c.title,
-            text = { Text(c.message) },
+            text = { NovaDialogText(c.message) },
             confirmButton = {
                 NovaTextButton(c.action, onClick = { c.run(); confirm = null }, tone = NovaTone.Danger)
             },
@@ -476,45 +479,19 @@ private fun RegionsHeader(
             horizontalArrangement = Arrangement.spacedBy(NovaSpace.S),
         ) {
         if (isSearching) {
-            val focus = remember { FocusRequester() }
-            val keyboard = LocalSoftwareKeyboardController.current
-            LaunchedEffect(Unit) { focus.requestFocus() }
-
-            Row(
-                Modifier
-                    .weight(1f)
-                    .height(NovaSize.Control)
-                    .chipSurface(pill)
-                    .padding(start = NovaSpace.L, end = NovaSpace.Xs),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                SearchIcon(Nova.TextMuted, Modifier.size(NovaIconSize.Md))
-                Box(Modifier.weight(1f).padding(horizontal = NovaSpace.M), contentAlignment = Alignment.CenterStart) {
-                    if (query.isEmpty()) Text("Search regions", color = Nova.TextMuted, style = NovaType.Body)
-                    BasicTextField(
-                        value = query,
-                        onValueChange = onQueryChange,
-                        singleLine = true,
-                        textStyle = NovaType.Body.copy(color = Nova.White),
-                        cursorBrush = SolidColor(Nova.LimeInk),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
-                        modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                    )
-                }
-                Box(
-                    Modifier
-                        .size(NovaSize.Chip)
-                        .pressable(NovaShapes.Full, Press.Small, label = "Close search", onClick = onCloseSearch),
-                    contentAlignment = Alignment.Center,
-                ) { CloseIcon(Nova.White, Modifier.size(NovaIconSize.Md)) }
-            }
+            NovaSearchField(
+                query = query,
+                onQueryChange = onQueryChange,
+                onClose = onCloseSearch,
+                placeholder = "Search regions",
+                modifier = Modifier.weight(1f),
+            )
         } else {
             NovaScreenTitle("Regions", Modifier.weight(1f))
-            NovaIconPill(onClick = onOpenSearch, label = "Search") { SearchIcon(Nova.White) }
+            NovaIconPill(onClick = onOpenSearch, label = "Search") { SearchIcon(Nova.White, it) }
 
             Box {
-                NovaIconPill(onClick = { addOpen = true }, label = "Add server") { PlusIcon(Nova.White) }
+                NovaIconPill(onClick = { addOpen = true }, label = "Add server") { PlusIcon(Nova.White, it) }
                 NovaDropdownMenu(
                     expanded = addOpen,
                     onDismissRequest = { addOpen = false },
@@ -530,7 +507,7 @@ private fun RegionsHeader(
         }
 
         Box {
-            NovaIconPill(onClick = { page = "root"; moreOpen = true }, label = "More options") { MoreIcon(Nova.White) }
+            NovaIconPill(onClick = { page = "root"; moreOpen = true }, label = "More options") { MoreIcon(Nova.White, it) }
             NovaDropdownMenu(
                 expanded = moreOpen,
                 fixedWidth = NovaMenu.Width, // pages differ in width; keep the card steady while switching
@@ -602,16 +579,12 @@ private fun SubscriptionDialog(
         title = "Add subscription",
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(NovaSpace.M)) {
-                Text(
-                    "Paste the subscription URL from your provider. Its servers are added as a group and can be updated later.",
-                    color = Nova.TextMuted,
-                    style = NovaType.Body,
-                )
+                NovaDialogText("Paste the subscription URL from your provider. Its servers are added as a group and can be updated later.")
                 NovaTextField(url, onUrlChange, "https://…", singleLine = false, keyboardType = KeyboardType.Uri)
                 NovaTextField(name, { name = it }, "Name (optional)", singleLine = true, keyboardType = KeyboardType.Text)
                 NovaTextButton("Paste from clipboard", onClick = { onUrlChange(onPaste()) }, enabled = !busy)
-                if (busy) Text("Downloading…", color = Nova.TextMuted, style = NovaType.Caption)
-                error?.let { Text(it, color = Nova.Red, style = NovaType.Caption) }
+                if (busy) NovaNote("Downloading…")
+                error?.let { NovaNote(it, color = Nova.Red) }
             }
         },
         confirmButton = {
@@ -646,11 +619,7 @@ private fun ManualDialog(
                 NovaChipRow(listOf("Link", "Fields"), tab) { tab = it; error = null }
 
                 if (tab == "Link") {
-                    Text(
-                        "Paste a vless, vmess, trojan, ss, socks or wireguard link.",
-                        color = Nova.TextMuted,
-                        style = NovaType.Body,
-                    )
+                    NovaDialogText("Paste a vless, vmess, trojan, ss, socks or wireguard link.")
                     NovaTextField(link, { link = it; error = null }, "vless://, vmess://, trojan://, ss://…", false, KeyboardType.Uri)
                     NovaTextField(linkName, { linkName = it }, "Name (optional)", true, KeyboardType.Text)
                     NovaTextButton("Paste from clipboard", onClick = { link = onPaste(); error = null })
@@ -717,7 +686,7 @@ private fun ManualDialog(
                         }
                     }
                 }
-                error?.let { Text(it, color = Nova.Red, style = NovaType.Caption) }
+                error?.let { NovaNote(it, color = Nova.Red) }
             }
         },
         confirmButton = {
@@ -756,9 +725,9 @@ private fun Banner(regions: List<Region>, onClick: () -> Unit) {
         OrbView(
             rings = false,
             modifier = Modifier
-                .requiredSize(338.dp)
+                .requiredSize(NovaSize.BannerOrb)
                 .align(Alignment.CenterEnd)
-                .offset(x = 166.dp, y = (-4).dp),
+                .offset(x = NovaSize.BannerOrbOffsetX, y = NovaSize.BannerOrbOffsetY),
         )
 
         Text(
@@ -825,10 +794,10 @@ private fun RegionRow(
     onDelete: (() -> Unit)? = null,
 ) {
     val shape = NovaShapes.Pill
-    val bg by animateColorAsState(if (selected) Nova.Lime else Nova.Card, tween(Motion.Medium, easing = Motion.Standard), label = "rowBg")
-    val rowBorder by animateColorAsState(if (selected) Nova.Lime else Nova.CardBorder, tween(Motion.Medium, easing = Motion.Standard), label = "rowBorder")
+    val bg by animateColorAsState(if (selected) Nova.Lime else Nova.Card, stateSpec(), label = "rowBg")
+    val rowBorder by animateColorAsState(if (selected) Nova.Lime else Nova.CardBorder, stateSpec(), label = "rowBorder")
     val nameColor by animateColorAsState(
-        if (selected) Nova.OnLime else Nova.White, tween(Motion.Medium, easing = Motion.Standard), label = "rowName",
+        if (selected) Nova.OnLime else Nova.White, stateSpec(), label = "rowName",
     )
     var menuOpen by remember { mutableStateOf(false) }
     val hasMenu = onCopy != null || onDelete != null
@@ -877,7 +846,7 @@ private fun RegionRow(
             NovaDropdownMenu(
                 expanded = menuOpen,
                 onDismissRequest = { menuOpen = false },
-                offset = androidx.compose.ui.unit.DpOffset(NovaSpace.L, 0.dp),
+                offset = NovaMenu.AtPress,
             ) {
                 onCopy?.let { NovaMenuItem("Copy link") { menuOpen = false; it() } }
                 onDelete?.let { NovaMenuItem("Delete", color = Nova.Red) { menuOpen = false; it() } }

@@ -1,5 +1,7 @@
 package com.novavpn.app.ui.screens
 
+import com.novavpn.app.ui.components.NovaInlineMessage
+import com.novavpn.app.ui.theme.NovaSize
 import com.novavpn.app.ui.theme.NovaShapes
 import com.novavpn.app.ui.theme.NovaType
 import androidx.compose.animation.AnimatedContent
@@ -183,20 +185,7 @@ fun ConnectedScreen(
                 NovaRowButton { ChevronIcon(Nova.White, Modifier.size(NovaIconSize.Lg)) }
             }
 
-            var lastWarning by remember { mutableStateOf(vpn.warning) }
-            if (vpn.warning != null) lastWarning = vpn.warning
-            AnimatedVisibility(
-                visible = vpn.warning != null,
-                enter = expandEnter(),
-                exit = collapseExit(),
-            ) {
-                Text(
-                    lastWarning.orEmpty(),
-                    color = Nova.Orange,
-                    style = NovaType.Caption,
-                    modifier = Modifier.fillMaxWidth().padding(top = NovaSpace.S, start = NovaLayout.LabelInset, end = NovaLayout.LabelInset),
-                )
-            }
+            NovaInlineMessage(vpn.warning, Nova.Orange)
 
             Spacer(Modifier.height(NovaSpace.S))
 
@@ -225,7 +214,6 @@ private const val DOWN_REF = 15f
 private const val UP_REF = 8f
 
 private const val BAR_COUNT = 5
-private val SPEED_BARS_HEIGHT = 56.dp
 private const val BAR_MIN_FILL = 0.35f   // an idle bar still shows a short rounded stub, like the design
 
 @Composable
@@ -281,7 +269,7 @@ private fun rememberSpeedHistory(mbps: Float): List<Float> {
 private fun SpeedBars(samples: List<Float>, refMbps: Float) {
     val scale = maxOf(refMbps, samples.maxOrNull() ?: 0f)
     Row(
-        Modifier.fillMaxWidth().height(SPEED_BARS_HEIGHT),
+        Modifier.fillMaxWidth().height(NovaSize.SpeedBars),
         horizontalArrangement = Arrangement.spacedBy(NovaSpace.Xs),
     ) {
         for (i in 0 until BAR_COUNT) {

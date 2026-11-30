@@ -1,5 +1,6 @@
 package com.novavpn.app.ui.screens
 
+import com.novavpn.app.ui.components.NovaDialogText
 import android.Manifest
 import android.content.Intent
 import android.os.Build
@@ -118,12 +119,10 @@ fun SettingsScreen(
             title = "Kill switch is on",
             onDismissRequest = { killSwitchInfo = false },
             text = {
-                Text(
+                NovaDialogText(
                     "If the connection drops while Nova is running, all traffic is blocked until it reconnects, so nothing leaks. " +
                         "It can't protect you when the app is stopped or the phone restarts. For that, turn on Always-on VPN " +
                         "and Block connections without VPN for Nova in Android's VPN settings.",
-                    color = Nova.TextMuted,
-                    style = NovaType.Body,
                 )
             },
             confirmButton = {

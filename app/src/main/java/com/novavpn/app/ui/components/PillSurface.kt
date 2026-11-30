@@ -10,6 +10,7 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import com.novavpn.app.ui.Motion
+import com.novavpn.app.ui.stateSpec
 import com.novavpn.app.ui.theme.Nova
 import com.novavpn.app.ui.theme.NovaAlpha
 import com.novavpn.app.ui.theme.NovaStroke
@@ -19,14 +20,20 @@ import com.novavpn.app.ui.theme.NovaStroke
  * Pass [fillAlpha] < 1 for pills that float over the map (menu pill, map label) to make them slightly translucent.
  * Changing [selected] cross-fades the fill and the outline instead of snapping.
  */
-fun Modifier.chipSurface(shape: Shape, selected: Boolean = false, fillAlpha: Float = 1f): Modifier = composed {
+fun Modifier.chipSurface(
+    shape: Shape,
+    selected: Boolean = false,
+    fillAlpha: Float = 1f,
+    /** Selected fill without transparency, for pills that sit over something that must not show through (the camera). */
+    opaque: Boolean = false,
+): Modifier = composed {
     val fill by animateColorAsState(
-        if (selected) Nova.SelectedFill else Nova.Pill.copy(alpha = fillAlpha),
-        tween(Motion.Short), label = "chipFill",
+        if (selected) (if (opaque) Nova.SelectedFillSolid else Nova.SelectedFill) else Nova.Pill.copy(alpha = fillAlpha),
+        stateSpec(), label = "chipFill",
     )
     val outline by animateColorAsState(
         if (selected) Nova.SelectedBorder else Nova.PillBorder,
-        tween(Motion.Short), label = "chipBorder",
+        stateSpec(), label = "chipBorder",
     )
     this
         .clip(shape)

@@ -45,6 +45,7 @@ object NovaType {
     val Lead = style(16, 22)                            // card captions, slide-to-confirm label, units
     val Body = style(15, 20)                            // row titles, chips, fields, menu items, values
     val BodyStrong = style(15, 20, FontWeight.Medium)   // selected / emphasised body
+    val MapLabel = style(14, 20)                        // country name on the map pill
     val Caption = style(13, 18)                         // subtitles, notes, hints, messages
     val Small = style(12, 16)                           // meta: ping, package name, field labels
     val Label = style(11, 14, FontWeight.SemiBold, 0.6f) // upper-case menu labels

@@ -1,5 +1,7 @@
 package com.novavpn.app.ui.map
 
+import com.novavpn.app.ui.theme.NovaStroke
+import com.novavpn.app.ui.theme.NovaMapSize
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.produceState
 import kotlinx.coroutines.withContext
@@ -265,7 +267,7 @@ fun WorldMap(
 
             others.forEach { r ->
                 if (r.id != selected?.id) {
-                    drawCircle(Nova.Gray.copy(alpha = 0.7f), 3.dp.toPx(), Offset(proj.x(r.lon), proj.y(r.lat)))
+                    drawCircle(Nova.Gray.copy(alpha = 0.7f), NovaMapSize.Dot.toPx(), Offset(proj.x(r.lon), proj.y(r.lat)))
                 }
             }
 
@@ -285,16 +287,16 @@ fun WorldMap(
             val t = ring.value
             drawCircle(
                 Nova.Lime.copy(alpha = (1f - t) * 0.5f),
-                radius = 6.dp.toPx() + t * 22.dp.toPx(),
+                radius = NovaMapSize.PulseStart.toPx() + t * NovaMapSize.PulseTravel.toPx(),
                 center = m,
-                style = Stroke(1.5.dp.toPx()),
+                style = Stroke(NovaMapSize.PulseStroke.toPx()),
             )
-            drawCircle(Nova.Lime.copy(alpha = 0.25f), 9.dp.toPx(), m)
-            drawCircle(Nova.Lime, 4.5.dp.toPx(), m)
+            drawCircle(Nova.Lime.copy(alpha = 0.25f), NovaMapSize.MarkerHalo.toPx(), m)
+            drawCircle(Nova.Lime, NovaMapSize.Marker.toPx(), m)
         }
 
         // Floating label pill above the marker
-        val gapPx = with(density) { 22.dp.toPx() }
+        val gapPx = with(density) { NovaMapSize.LabelGap.toPx() }
         val mx = proj.x(selected.lon)
         val my = proj.y(selected.lat)
         Row(
@@ -307,11 +309,16 @@ fun WorldMap(
                 }
                 .pressable(NovaShapes.Pill, Press.Pill, onClick = onMarkerClick)
                 .chipSurface(NovaShapes.Pill, fillAlpha = PILL_OVERLAY_ALPHA)
-                .padding(start = NovaSpace.S, end = NovaSpace.L, top = NovaSpace.S, bottom = NovaSpace.S),
+                .padding(
+                    start = NovaMapSize.LabelPadStart,
+                    end = NovaMapSize.LabelPadEnd,
+                    top = NovaMapSize.LabelPadVertical,
+                    bottom = NovaMapSize.LabelPadVertical,
+                ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                Modifier.size(NovaSize.Chip).clip(NovaShapes.Full).background(Nova.Lime),
+                Modifier.size(NovaMapSize.LabelBadge).clip(NovaShapes.Full).background(Nova.Lime),
                 contentAlignment = Alignment.Center,
             ) {
                 SignalIcon(Nova.OnLime, Modifier.size(NovaIconSize.Sm))
@@ -319,8 +326,8 @@ fun WorldMap(
             Text(
                 selected.label,
                 color = Nova.White,
-                style = NovaType.Body,
-                modifier = Modifier.padding(start = NovaSpace.M),
+                style = NovaType.MapLabel,
+                modifier = Modifier.padding(start = NovaMapSize.LabelTextGap),
             )
         }
         } // selected != null
@@ -328,17 +335,17 @@ fun WorldMap(
 }
 
 private fun DrawScope.drawGrid(proj: Projection) {
-    val step = 30.dp.toPx()
+    val step = NovaMapSize.GridStep.toPx()
     val ox = proj.xRaw(0.0) % step
     val oy = proj.y(0.0) % step
     var x = ox
     while (x < size.width) {
-        drawLine(Nova.Grid, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
+        drawLine(Nova.Grid, Offset(x, 0f), Offset(x, size.height), NovaStroke.Hairline.toPx())
         x += step
     }
     var y = oy
     while (y < size.height) {
-        drawLine(Nova.Grid, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
+        drawLine(Nova.Grid, Offset(0f, y), Offset(size.width, y), NovaStroke.Hairline.toPx())
         y += step
     }
 }
@@ -362,7 +369,7 @@ private fun DrawScope.drawLand(paths: MapPaths, proj: Projection) {
             drawPath(
                 paths.land,
                 Nova.LandBorder,
-                style = Stroke(width = 1.dp.toPx() / s, join = StrokeJoin.Round),
+                style = Stroke(width = NovaStroke.Hairline.toPx() / s, join = StrokeJoin.Round),
             )
             drawPath(paths.water, Nova.Ocean)
         }

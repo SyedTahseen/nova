@@ -1,5 +1,6 @@
 package com.novavpn.app.ui.screens
 
+import com.novavpn.app.ui.components.NovaInlineMessage
 import com.novavpn.app.ui.theme.NovaShapes
 import com.novavpn.app.ui.theme.NovaType
 import androidx.compose.animation.AnimatedVisibility
@@ -16,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.novavpn.app.ui.Motion
+import com.novavpn.app.ui.stateSpec
 import com.novavpn.app.ui.Press
 import com.novavpn.app.ui.pressable
 import androidx.compose.foundation.Image
@@ -108,7 +110,7 @@ fun HomeScreen(
                 .padding(start = NovaLayout.ScreenPadding, top = NovaLayout.HeaderTop),
         ) {
             NovaIconPill(onClick = onOpenSettings, label = "Open settings", overlay = true) {
-                HamburgerIcon(Nova.White)
+                HamburgerIcon(Nova.White, it)
             }
         }
 
@@ -119,21 +121,7 @@ fun HomeScreen(
                 .navigationBarsPadding()
                 .padding(bottom = NovaSpace.L),
         ) {
-            // Keep the last message while it fades out so the text does not vanish mid-animation.
-            var lastError by remember { mutableStateOf(error) }
-            if (error != null) lastError = error
-            AnimatedVisibility(
-                visible = error != null,
-                enter = expandEnter(),
-                exit = collapseExit(),
-            ) {
-                Text(
-                    text = lastError.orEmpty(),
-                    color = Nova.Red,
-                    style = NovaType.Caption,
-                    modifier = Modifier.padding(horizontal = NovaSpace.Xl, vertical = NovaSpace.S),
-                )
-            }
+            NovaInlineMessage(error, Nova.Red, Modifier.padding(horizontal = NovaLayout.ScreenPadding))
 
             if (selected == null) {
                 EmptyStateCard(
@@ -221,7 +209,7 @@ private fun RegionChip(region: Region, selected: Boolean, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         FlagBadge(region.code)
-        val labelColor by animateColorAsState(if (selected) Nova.LimeInk else Nova.White, tween(Motion.Short), label = "chipLabel")
+        val labelColor by animateColorAsState(if (selected) Nova.LimeInk else Nova.White, stateSpec(), label = "chipLabel")
         Text(
             text = region.label,
             color = labelColor,

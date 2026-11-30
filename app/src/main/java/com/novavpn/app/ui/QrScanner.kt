@@ -67,6 +67,7 @@ import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
 import com.novavpn.app.ui.components.AlbumIcon
 import com.novavpn.app.ui.components.CloseIcon
+import com.novavpn.app.ui.components.chipSurface
 import com.novavpn.app.ui.components.FlashIcon
 import com.novavpn.app.ui.theme.Nova
 import com.novavpn.app.ui.theme.NovaIconSize
@@ -244,15 +245,12 @@ private fun ScannerButton(
     icon: (@Composable () -> Unit)? = null,
 ) {
     val shape = NovaShapes.Pill
-    // Fully opaque in every state (the camera must not show through); selected = lime-tinted fill + lime outline.
-    val fill by animateColorAsState(if (selected) Nova.SelectedFillSolid else Nova.Pill, tween(Motion.Short), label = "btnFill")
-    val outline by animateColorAsState(if (selected) Nova.SelectedBorder else Nova.PillBorder, tween(Motion.Short), label = "btnBorder")
+    // Fully opaque in every state (the camera must not show through); selected = accent-tinted fill + accent outline.
     Row(
         modifier
             .height(NovaSize.Control)
             .pressable(shape, Press.Pill, enabled = enabled, label = label, onClick = onClick)
-            .background(fill)
-            .border(NovaStroke.Hairline, outline, shape)
+            .chipSurface(shape, selected, opaque = true)
             .padding(horizontal = NovaSpace.L),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
@@ -266,7 +264,7 @@ private fun ScannerButton(
                 else -> Nova.White
             },
             style = NovaType.Body,
-            modifier = Modifier.padding(start = if (icon != null) NovaSpace.S else 0.dp),
+            modifier = if (icon != null) Modifier.padding(start = NovaSpace.S) else Modifier,
         )
     }
 }
@@ -315,13 +313,13 @@ private fun CameraPreview(
 @Composable
 private fun FrameOverlay() {
     Canvas(Modifier.fillMaxSize().graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)) {
-        val side = minOf(size.width * 0.7f, 300.dp.toPx())
-        val topLeft = Offset((size.width - side) / 2f, (size.height - side) / 2f - 24.dp.toPx())
+        val side = minOf(size.width * 0.7f, NovaSize.ScannerFrame.toPx())
+        val topLeft = Offset((size.width - side) / 2f, (size.height - side) / 2f - NovaSize.ScannerFrameLift.toPx())
         val radius = NovaRadius.Card.toPx()
         drawRect(Nova.Scrim)
         drawRoundRect(Color.Black, topLeft, Size(side, side), CornerRadius(radius), blendMode = BlendMode.Clear)
 
-        val arm = 34.dp.toPx()
+        val arm = NovaSize.ScannerCorner.toPx()
         val sw = NovaSpace.Xs.toPx()
         val l = topLeft.x
         val t = topLeft.y
