@@ -59,6 +59,7 @@ class MainActivity : ComponentActivity() {
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
             != PackageManager.PERMISSION_GRANTED
         ) {
+            AppSettings.setNotifAsked(this) // Settings then opens the system page instead of asking again
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
 

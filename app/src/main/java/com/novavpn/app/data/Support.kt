@@ -45,7 +45,7 @@ object Support {
             st.warning?.let { appendLine("Warning: $it") }
             appendLine(
                 "Settings: dns=${AppSettings.dns(c)}, lan=${AppSettings.allowLan(c)}, ipv6=${AppSettings.ipv6(c)}, " +
-                    "mtu=${AppSettings.mtu(c)}, killSwitch=${AppSettings.killSwitch(c)}, autoReconnect=${AppSettings.autoReconnect(c)}, " +
+                    "mtu=${AppSettings.mtu(c)}, netShield=${AppSettings.netShield(c)}, killSwitch=${AppSettings.killSwitch(c)}, autoReconnect=${AppSettings.autoReconnect(c)}, " +
                     "split=${SplitTunnel.summary(c)}",
             )
             if (log != null) appendLine("Core log:\n$log")

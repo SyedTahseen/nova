@@ -44,7 +44,13 @@ object TunnelNetwork {
         val ipv6 = AppSettings.ipv6(c)
         val lan = AppSettings.allowLan(c)
         val choice = AppSettings.dns(c)
-        val dns = if (choice == DnsChoice.System) systemDns(c, ipv6, lan) else fixed(choice, ipv6)
+        val dns = when {
+            // NetShield wins over the DNS choice: its filtering only works if it is the one resolver used.
+            AppSettings.netShield(c) ->
+                AppSettings.netShieldDns(AppSettings.blockAdult(c), ipv6).map { InetAddress.getByName(it) }
+            choice == DnsChoice.System -> systemDns(c, ipv6, lan)
+            else -> fixed(choice, ipv6)
+        }
         return Config(
             AppSettings.mtu(c), ipv6, lan, dns.ifEmpty { fixed(DnsChoice.Cloudflare, ipv6) },
             includeIps = SplitTunnel.activeIncludeIps(c), excludeIps = SplitTunnel.activeExcludeIps(c),

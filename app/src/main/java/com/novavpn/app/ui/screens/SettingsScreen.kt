@@ -1,8 +1,13 @@
 package com.novavpn.app.ui.screens
 
+import android.Manifest
 import android.content.Intent
+import android.os.Build
 import android.provider.Settings
 import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,18 +25,22 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.novavpn.app.MainViewModel
 import com.novavpn.app.data.AppSettings
-import com.novavpn.app.data.DnsChoice
+import com.novavpn.app.data.AppNotifications
 import com.novavpn.app.data.SplitTunnel
 import com.novavpn.app.data.Support
 import com.novavpn.app.ui.components.AppearancePicker
@@ -44,14 +53,20 @@ import com.novavpn.app.ui.components.NovaDialog
 import com.novavpn.app.ui.components.SettingsToggleRow
 import com.novavpn.app.ui.theme.Nova
 import com.novavpn.app.ui.theme.NovaType
+import com.novavpn.app.widget.NovaWidget
 
 /**
- * Settings. Appearance, Connection, Network and Split tunneling are real. The remaining sections are
- * placeholders for now: their values are remembered while the screen is open but not yet wired
- * to the VPN service. Each one gets connected later, one by one.
+ * Settings. Everything here is real except Language, which is a placeholder for now: its value is
+ * remembered while the screen is open but not yet used. Network options (DNS, LAN, IPv6, MTU) live
+ * on the Advanced settings page.
  */
 @Composable
-fun SettingsScreen(vm: MainViewModel, onOpenSplitTunnel: () -> Unit) {
+fun SettingsScreen(
+    vm: MainViewModel,
+    onOpenSplitTunnel: () -> Unit,
+    onOpenAdvanced: () -> Unit,
+    onOpenNetShield: () -> Unit,
+) {
     val context = LocalContext.current
     val version = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
@@ -61,10 +76,27 @@ fun SettingsScreen(vm: MainViewModel, onOpenSplitTunnel: () -> Unit) {
     val autoConnect by vm.autoConnect.collectAsStateWithLifecycle()
     val killSwitch by vm.killSwitch.collectAsStateWithLifecycle()
     val autoReconnect by vm.autoReconnect.collectAsStateWithLifecycle()
-    val dns by vm.dns.collectAsStateWithLifecycle()
-    val allowLan by vm.allowLan.collectAsStateWithLifecycle()
-    val ipv6 by vm.ipv6.collectAsStateWithLifecycle()
-    val mtu by vm.mtu.collectAsStateWithLifecycle()
+    val netShield by vm.netShield.collectAsStateWithLifecycle()
+    val blockAdult by vm.blockAdult.collectAsStateWithLifecycle()
+    val autoUpdateSubs by vm.autoUpdateSubs.collectAsStateWithLifecycle()
+
+    // Notifications and the widget are controlled outside the app, so re-read them when we come back.
+    var notifOn by remember { mutableStateOf(AppNotifications.enabled(context)) }
+    var widgetCount by remember { mutableStateOf(NovaWidget.count(context)) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                notifOn = AppNotifications.enabled(context)
+                widgetCount = NovaWidget.count(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        notifOn = AppNotifications.enabled(context)
+    }
     var killSwitchInfo by rememberSaveable { mutableStateOf(false) }
     var licenses by rememberSaveable { mutableStateOf(false) }
 
@@ -114,49 +146,14 @@ fun SettingsScreen(vm: MainViewModel, onOpenSplitTunnel: () -> Unit) {
         SettingsHeading("Appearance")
         AppearancePicker(theme) { vm.setTheme(it) }
 
-        SettingsHeading("Connection")
+        SettingsHeading("Features")
         SettingsGroup {
-            SettingsToggleRow(
-                SettingsGlyph.Bolt, "Auto-connect", autoConnect, { vm.setAutoConnect(it) },
-                subtitle = "Connect when the app opens",
+            SettingsLinkRow(
+                SettingsGlyph.Shield, "NetShield",
+                onClick = onOpenNetShield,
+                value = if (!netShield) "Off" else if (blockAdult) "Ads and adult" else "On",
+                subtitle = "Block ads, trackers and malware",
             )
-            SettingsToggleRow(
-                SettingsGlyph.Shield, "Kill switch", killSwitch,
-                { on -> vm.setKillSwitch(on); if (on) killSwitchInfo = true },
-                subtitle = "Block traffic if the VPN drops",
-            )
-            SettingsToggleRow(
-                SettingsGlyph.Wifi, "Reconnect automatically", autoReconnect, { vm.setAutoReconnect(it) },
-                subtitle = "Retry when the connection drops or the network changes",
-                divider = false,
-            )
-        }
-
-        SettingsHeading("Network")
-        SettingsGroup {
-            SettingsChoiceRow(
-                SettingsGlyph.Globe, "DNS", DnsChoice.entries.map { it.label }, dns.label,
-                { label -> DnsChoice.entries.firstOrNull { it.label == label }?.let(vm::setDns) },
-                subtitle = if (dns == DnsChoice.System) "Uses your network's DNS servers" else null,
-            )
-            SettingsToggleRow(
-                SettingsGlyph.Server, "Allow LAN access", allowLan, { vm.setAllowLan(it) },
-                subtitle = "Reach your router, printers and cast devices without the VPN",
-            )
-            SettingsToggleRow(
-                SettingsGlyph.Globe, "IPv6", ipv6, { vm.setIpv6(it) },
-                subtitle = if (ipv6) "Apps can use IPv6 through the VPN" else "Off: apps use IPv4 only, IPv6 is blocked",
-            )
-            SettingsChoiceRow(
-                SettingsGlyph.Sliders, "MTU", AppSettings.MTU_OPTIONS.map { it.toString() }, mtu.toString(),
-                { v -> v.toIntOrNull()?.let(vm::setMtu) },
-                subtitle = "Lower it if some sites load slowly or stall",
-                divider = false,
-            )
-        }
-
-        SettingsHeading("Apps")
-        SettingsGroup {
             SettingsLinkRow(
                 SettingsGlyph.Split, "Split tunneling",
                 onClick = onOpenSplitTunnel,
@@ -165,10 +162,62 @@ fun SettingsScreen(vm: MainViewModel, onOpenSplitTunnel: () -> Unit) {
             )
         }
 
+        SettingsHeading("Connection")
+        SettingsGroup {
+            SettingsToggleRow(
+                SettingsGlyph.Bolt, "Auto-connect", autoConnect, { vm.setAutoConnect(it) },
+                subtitle = "Connect when the app opens",
+            )
+            SettingsToggleRow(
+                SettingsGlyph.Lock, "Kill switch", killSwitch,
+                { on -> vm.setKillSwitch(on); if (on) killSwitchInfo = true },
+                subtitle = "Block traffic if the VPN drops",
+            )
+            SettingsToggleRow(
+                SettingsGlyph.Wifi, "Reconnect automatically", autoReconnect, { vm.setAutoReconnect(it) },
+                subtitle = "Retry when the connection drops or the network changes",
+            )
+            SettingsLinkRow(
+                SettingsGlyph.Sliders, "Advanced settings",
+                onClick = onOpenAdvanced,
+                subtitle = "DNS, LAN access, IPv6 and MTU",
+                divider = false,
+            )
+        }
+
         SettingsHeading("App settings")
         SettingsGroup {
-            Toggle(SettingsGlyph.Bell, "Notifications", true)
-            Toggle(SettingsGlyph.Data, "Update subscriptions on launch", true)
+            SettingsLinkRow(
+                SettingsGlyph.Bell, "Notifications",
+                onClick = {
+                    if (!notifOn && Build.VERSION.SDK_INT >= 33 && !AppSettings.notifAsked(context)) {
+                        AppSettings.setNotifAsked(context)
+                        notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        AppNotifications.openSettings(context)
+                    }
+                },
+                value = if (notifOn) "On" else "Off",
+                subtitle = "Connection status and a Disconnect button",
+            )
+            SettingsToggleRow(
+                SettingsGlyph.Data, "Update subscriptions on launch", autoUpdateSubs, { vm.setAutoUpdateSubs(it) },
+                subtitle = "Refresh subscriptions when they are due as the app starts",
+            )
+            SettingsLinkRow(
+                SettingsGlyph.Apps, "Widget",
+                onClick = {
+                    if (!NovaWidget.requestPin(context)) {
+                        Toast.makeText(
+                            context,
+                            "Press and hold your home screen, then pick Nova VPN from Widgets",
+                            Toast.LENGTH_LONG,
+                        ).show()
+                    }
+                },
+                value = if (widgetCount > 0) "Added" else "Add",
+                subtitle = "Connect from your home screen",
+            )
             Choice(SettingsGlyph.Text, "Language", listOf("English", "Русский", "فارسی", "中文"), "English", divider = false)
         }
 
@@ -191,11 +240,11 @@ fun SettingsScreen(vm: MainViewModel, onOpenSplitTunnel: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Text("App version: $version", color = Nova.TextMuted, style = NovaType.Body)
+            Text("App version: $version", color = Nova.TextMuted, style = NovaType.Caption)
             Text(
                 "Third party licenses",
-                color = Nova.LimeInk,
-                style = NovaType.Body,
+                color = Nova.TextMuted,
+                style = NovaType.Caption,
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
                     .clickable { licenses = true }
@@ -205,19 +254,7 @@ fun SettingsScreen(vm: MainViewModel, onOpenSplitTunnel: () -> Unit) {
     }
 }
 
-// --- placeholder rows: remember their value while the screen is open, do nothing else yet ---------
-
-@Composable
-private fun Toggle(
-    glyph: SettingsGlyph,
-    title: String,
-    default: Boolean,
-    subtitle: String? = null,
-    divider: Boolean = true,
-) {
-    var on by rememberSaveable { mutableStateOf(default) }
-    SettingsToggleRow(glyph, title, on, { on = it }, subtitle = subtitle, divider = divider)
-}
+// --- placeholder row: remembers its value while the screen is open, does nothing else yet ----------
 
 @Composable
 private fun Choice(

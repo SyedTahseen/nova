@@ -227,6 +227,25 @@ private fun ColumnScope.AppsPage(selected: Set<String>, note: String, title: Str
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
     var apps by remember { mutableStateOf<List<AppEntry>?>(null) }
+    var showSystem by rememberSaveable { mutableStateOf(false) }
+    var system by remember { mutableStateOf<List<AppEntry>?>(null) }
+
+    // Apps with internet access but no launcher icon (system services, background apps); loaded on demand.
+    LaunchedEffect(showSystem) {
+        if (showSystem && system == null) {
+            system = withContext(Dispatchers.IO) {
+                val pm = context.packageManager
+                pm.getInstalledApplications(0)
+                    .filter { info ->
+                        info.packageName != context.packageName &&
+                            pm.getLaunchIntentForPackage(info.packageName) == null &&
+                            pm.checkPermission(android.Manifest.permission.INTERNET, info.packageName) == PackageManager.PERMISSION_GRANTED
+                    }
+                    .map { AppEntry(it.packageName, runCatching { it.loadLabel(pm).toString() }.getOrDefault(it.packageName)) }
+                    .sortedBy { it.label.lowercase() }
+            }
+        }
+    }
 
     LaunchedEffect(Unit) {
         apps = withContext(Dispatchers.IO) {
@@ -245,14 +264,23 @@ private fun ColumnScope.AppsPage(selected: Set<String>, note: String, title: Str
     fun AppEntry.matches() = q.isEmpty() || label.lowercase().contains(q) || pkg.lowercase().contains(q)
     val list = apps
     // Picked apps that aren't in the launcher list (uninstalled, or without a launcher icon) still show, so they can be removed.
-    val chosen = remember(list, selected, q) {
-        val known = list.orEmpty()
-        val missing = selected.filter { pkg -> known.none { it.pkg == pkg } }.map { AppEntry(it, it) }
+    val chosen = remember(list, system, showSystem, selected, q) {
+        val known = list.orEmpty() + (if (showSystem) system.orEmpty() else emptyList())
+        val pm = context.packageManager
+        val missing = selected.filter { pkg -> known.none { it.pkg == pkg } }.map { pkg ->
+            AppEntry(pkg, runCatching { pm.getApplicationInfo(pkg, 0).loadLabel(pm).toString() }.getOrDefault(pkg))
+        }
         (known.filter { it.pkg in selected } + missing).filter { it.matches() }.sortedBy { it.label.lowercase() }
     }
     val others = remember(list, selected, q) { list.orEmpty().filter { it.pkg !in selected && it.matches() } }
+    val systemOthers = remember(system, showSystem, selected, q) {
+        if (showSystem) system.orEmpty().filter { it.pkg !in selected && it.matches() } else emptyList()
+    }
 
     NovaTextField(query, { query = it }, "Search apps", singleLine = true, keyboardType = KeyboardType.Text)
+    SettingsGroup {
+        SettingsToggleRow(SettingsGlyph.Server, "Show system apps", showSystem, { showSystem = it }, divider = false)
+    }
     Box(Modifier.weight(1f).fillMaxWidth()) {
         if (list == null) {
             Text("Loading apps…", color = Nova.TextMuted, style = NovaType.Secondary)
@@ -275,6 +303,17 @@ private fun ColumnScope.AppsPage(selected: Set<String>, note: String, title: Str
                 }
                 items(others, key = { "o_" + it.pkg }) { app ->
                     AppRow(app, false) { onChange(selected + app.pkg) }
+                }
+                if (showSystem) {
+                    item(key = "h_system") { SectionHeader("System apps", if (system == null) null else systemOthers.size) }
+                    if (system == null) {
+                        item(key = "system_loading") {
+                            Text("Loading system apps…", color = Nova.TextMuted, style = NovaType.Secondary, modifier = Modifier.padding(NovaSpace.Xs))
+                        }
+                    }
+                    items(systemOthers, key = { "y_" + it.pkg }) { app ->
+                        AppRow(app, false) { onChange(selected + app.pkg) }
+                    }
                 }
             }
         }

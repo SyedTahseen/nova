@@ -23,6 +23,7 @@ import com.novavpn.app.core.XrayConfigBuilder
 import com.novavpn.app.core.XrayCore
 import com.novavpn.app.data.AppSettings
 import com.novavpn.app.data.SplitTunnel
+import com.novavpn.app.widget.NovaWidget
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -56,6 +57,12 @@ class NovaVpnService : VpnService() {
 
     /** Pinged when the device's default network changed or came back; wakes the health check and reconnect waits. */
     private val netSignal = Channel<Unit>(Channel.CONFLATED)
+
+    override fun onCreate() {
+        super.onCreate()
+        // Keep the home screen widget in step with the tunnel.
+        scope.launch { VpnController.state.collect { NovaWidget.refresh(applicationContext) } }
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
@@ -370,6 +377,7 @@ class NovaVpnService : VpnService() {
         teardownCore()
         VpnController.update { VpnState() }
         VpnController.setSpeed(Speed())
+        NovaWidget.refresh(applicationContext) // the collector above is already cancelled
         super.onDestroy()
     }
 

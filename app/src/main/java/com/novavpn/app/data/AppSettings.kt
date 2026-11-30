@@ -29,6 +29,10 @@ object AppSettings {
     private const val KEY_ALLOW_LAN = "allow_lan"
     private const val KEY_IPV6 = "ipv6"
     private const val KEY_MTU = "mtu"
+    private const val KEY_NETSHIELD = "netshield"
+    private const val KEY_BLOCK_ADULT = "block_adult"
+    private const val KEY_AUTO_UPDATE_SUBS = "auto_update_subs"
+    private const val KEY_NOTIF_ASKED = "notif_asked"
 
     /** MTU values offered in Settings. */
     val MTU_OPTIONS = listOf(1280, 1400, 1500)
@@ -68,4 +72,27 @@ object AppSettings {
 
     fun mtu(c: Context): Int = prefs(c).getInt(KEY_MTU, DEFAULT_MTU).takeIf { it in MTU_OPTIONS } ?: DEFAULT_MTU
     fun setMtu(c: Context, v: Int) = prefs(c).edit().putInt(KEY_MTU, v).apply()
+
+    /** NetShield: DNS lookups go to a filtering resolver (AdGuard DNS) that blocks ads, trackers and malware. */
+    fun netShield(c: Context): Boolean = prefs(c).getBoolean(KEY_NETSHIELD, false)
+    fun setNetShield(c: Context, v: Boolean) = prefs(c).edit().putBoolean(KEY_NETSHIELD, v).apply()
+
+    /** NetShield, stricter: also blocks adult content (AdGuard "family" servers). */
+    fun blockAdult(c: Context): Boolean = prefs(c).getBoolean(KEY_BLOCK_ADULT, false)
+    fun setBlockAdult(c: Context, v: Boolean) = prefs(c).edit().putBoolean(KEY_BLOCK_ADULT, v).apply()
+
+    /** DNS servers NetShield uses. IPv6 ones are only included when IPv6 is on. */
+    fun netShieldDns(adult: Boolean, ipv6: Boolean): List<String> {
+        val v4 = if (adult) listOf("94.140.14.15", "94.140.15.16") else listOf("94.140.14.14", "94.140.15.15")
+        val v6 = if (adult) listOf("2a10:50c0::bad1:ff", "2a10:50c0::bad2:ff") else listOf("2a10:50c0::ad1:ff", "2a10:50c0::ad2:ff")
+        return if (ipv6) v4 + v6 else v4
+    }
+
+    /** Refresh subscriptions that are due when the app starts. */
+    fun autoUpdateSubs(c: Context): Boolean = prefs(c).getBoolean(KEY_AUTO_UPDATE_SUBS, true)
+    fun setAutoUpdateSubs(c: Context, v: Boolean) = prefs(c).edit().putBoolean(KEY_AUTO_UPDATE_SUBS, v).apply()
+
+    /** True once the notification permission prompt has been shown (Android won't show it again after a refusal). */
+    fun notifAsked(c: Context): Boolean = prefs(c).getBoolean(KEY_NOTIF_ASKED, false)
+    fun setNotifAsked(c: Context) = prefs(c).edit().putBoolean(KEY_NOTIF_ASKED, true).apply()
 }

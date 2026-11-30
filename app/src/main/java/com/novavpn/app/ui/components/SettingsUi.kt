@@ -210,6 +210,23 @@ fun NovaSwitch(checked: Boolean) {
     }
 }
 
+/** Title bar of a settings sub page: a Back pill and the page title. */
+@Composable
+fun SettingsPageHeader(title: String, onBack: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        NovaIconPill(onClick = onBack, label = "Back", width = 64.dp) {
+            ChevronIcon(Nova.White, Modifier.size(22.dp), left = true)
+        }
+        Text(title, color = Nova.White, style = NovaType.ScreenTitle, modifier = Modifier.padding(start = 16.dp))
+    }
+}
+
+/** Small explanatory text under a heading or group. */
+@Composable
+fun SettingsNote(text: String) {
+    Text(text, color = Nova.TextMuted, style = NovaType.Caption, modifier = Modifier.padding(horizontal = NovaSpace.Xs))
+}
+
 /** Card that holds a group of settings rows. */
 @Composable
 fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {

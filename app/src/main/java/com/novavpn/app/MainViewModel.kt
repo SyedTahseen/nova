@@ -14,6 +14,7 @@ import com.novavpn.app.data.Subscription
 import com.novavpn.app.data.SubscriptionClient
 import com.novavpn.app.data.ThemeChoice
 import com.novavpn.app.vpn.VpnController
+import com.novavpn.app.widget.NovaWidget
 import com.novavpn.app.vpn.VpnStatus
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -80,6 +81,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _mtu = MutableStateFlow(AppSettings.mtu(app))
     val mtu: StateFlow<Int> = _mtu.asStateFlow()
 
+    private val _netShield = MutableStateFlow(AppSettings.netShield(app))
+    val netShield: StateFlow<Boolean> = _netShield.asStateFlow()
+
+    private val _blockAdult = MutableStateFlow(AppSettings.blockAdult(app))
+    val blockAdult: StateFlow<Boolean> = _blockAdult.asStateFlow()
+
+    private val _autoUpdateSubs = MutableStateFlow(AppSettings.autoUpdateSubs(app))
+    val autoUpdateSubs: StateFlow<Boolean> = _autoUpdateSubs.asStateFlow()
+
     fun setTheme(v: ThemeChoice) { _theme.value = v; AppSettings.setTheme(getApplication(), v) }
     fun setAutoConnect(v: Boolean) { _autoConnect.value = v; AppSettings.setAutoConnect(getApplication(), v) }
     fun setKillSwitch(v: Boolean) { _killSwitch.value = v; AppSettings.setKillSwitch(getApplication(), v) }
@@ -90,6 +100,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setAllowLan(v: Boolean) { if (v != _allowLan.value) { _allowLan.value = v; AppSettings.setAllowLan(getApplication(), v); reapplyTunnel() } }
     fun setIpv6(v: Boolean) { if (v != _ipv6.value) { _ipv6.value = v; AppSettings.setIpv6(getApplication(), v); reapplyTunnel() } }
     fun setMtu(v: Int) { if (v != _mtu.value) { _mtu.value = v; AppSettings.setMtu(getApplication(), v); reapplyTunnel() } }
+
+    fun setNetShield(v: Boolean) { if (v != _netShield.value) { _netShield.value = v; AppSettings.setNetShield(getApplication(), v); reapplyTunnel() } }
+    fun setBlockAdult(v: Boolean) { if (v != _blockAdult.value) { _blockAdult.value = v; AppSettings.setBlockAdult(getApplication(), v); reapplyTunnel() } }
+
+    fun setAutoUpdateSubs(v: Boolean) {
+        if (v == _autoUpdateSubs.value) return
+        _autoUpdateSubs.value = v
+        AppSettings.setAutoUpdateSubs(getApplication(), v)
+        if (v) autoUpdateSubscriptions() // catch up right away on anything that is already due
+    }
 
     /** Reconnects to the current server so changed network / split tunneling settings take effect right away. */
     fun reapplyTunnel() {
@@ -183,7 +203,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         refreshPings()
-        autoUpdateSubscriptions()
+        if (_autoUpdateSubs.value) autoUpdateSubscriptions()
     }
 
     /** Re-downloads subscriptions that are older than the interval their provider asked for (default 24 h). */
@@ -211,6 +231,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun select(id: String?) {
         _selectedId.value = id
         prefs.edit().apply { if (id == null) remove(KEY_SELECTED) else putString(KEY_SELECTED, id) }.apply()
+        NovaWidget.refresh(getApplication()) // the widget shows the selected server
     }
 
     fun setSort(mode: SortMode) {

@@ -17,8 +17,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.novavpn.app.MainViewModel
 import com.novavpn.app.data.Region
+import com.novavpn.app.ui.screens.AdvancedSettingsScreen
 import com.novavpn.app.ui.screens.ConnectedScreen
 import com.novavpn.app.ui.screens.HomeScreen
+import com.novavpn.app.ui.screens.NetShieldScreen
 import com.novavpn.app.ui.screens.REGION_ROW_START
 import com.novavpn.app.ui.screens.RegionsScreen
 import com.novavpn.app.ui.screens.SettingsScreen
@@ -28,7 +30,10 @@ import com.novavpn.app.vpn.VpnController
 import com.novavpn.app.vpn.VpnStatus
 
 /** The screens of the app. Exactly one is shown at a time; Settings and Regions slide over the main screen. */
-private enum class Screen { Home, Connected, Settings, Regions, Apps }
+private enum class Screen { Home, Connected, Settings, Regions, Apps, Advanced, NetShield }
+
+/** Pages opened from Settings; they slide over it from the right. */
+private val SettingsPages = setOf(Screen.Apps, Screen.Advanced, Screen.NetShield)
 
 @Composable
 fun NovaApp(
@@ -63,7 +68,7 @@ fun NovaApp(
     fun goBack() {
         sub = when (sub) {
             "regions" -> regionsParent
-            "apps" -> "settings"
+            "apps", "advanced", "netshield" -> "settings"
             else -> "main"
         }
         openAddOnShow = false
@@ -78,6 +83,8 @@ fun NovaApp(
         "settings" -> Screen.Settings
         "regions" -> Screen.Regions
         "apps" -> Screen.Apps
+        "advanced" -> Screen.Advanced
+        "netshield" -> Screen.NetShield
         else -> if (inSession) Screen.Connected else Screen.Home
     }
 
@@ -88,8 +95,8 @@ fun NovaApp(
             transitionSpec = {
                 when {
                     // Closing a panel: it slides back the way it came, over the screen below.
-                    initialState == Screen.Apps -> panelTransition(entering = false, fromLeft = false)
-                    targetState == Screen.Apps -> panelTransition(entering = true, fromLeft = false)
+                    initialState in SettingsPages -> panelTransition(entering = false, fromLeft = false)
+                    targetState in SettingsPages -> panelTransition(entering = true, fromLeft = false)
                     initialState == Screen.Regions -> panelTransition(entering = false, fromLeft = false)
                     initialState == Screen.Settings -> panelTransition(entering = false, fromLeft = true)
                     // Opening: Regions rises from the bottom, Settings comes in from the left.
@@ -126,7 +133,16 @@ fun NovaApp(
                     },
                 )
 
-                Screen.Settings -> SettingsScreen(vm = vm, onOpenSplitTunnel = { sub = "apps" })
+                Screen.Settings -> SettingsScreen(
+                    vm = vm,
+                    onOpenSplitTunnel = { sub = "apps" },
+                    onOpenAdvanced = { sub = "advanced" },
+                    onOpenNetShield = { sub = "netshield" },
+                )
+
+                Screen.Advanced -> AdvancedSettingsScreen(vm = vm, onBack = { goBack() })
+
+                Screen.NetShield -> NetShieldScreen(vm = vm, onBack = { goBack() })
 
                 Screen.Apps -> SplitTunnelScreen(vm = vm, onBack = { goBack() })
 
