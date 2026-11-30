@@ -25,29 +25,28 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalDensity
+import com.novavpn.app.R
+import com.novavpn.app.data.AccentChoice
 import com.novavpn.app.ui.theme.Nova
-import kotlin.math.atan2
 import kotlin.math.cos
-import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.pow
 import kotlin.math.sin
 
-// A planet with two orbit rings, drawn in code (no pictures, no meshes):
-//  - the sphere is a gradient with soft blobs of colour sitting on it at fixed longitudes/latitudes; as the planet
-//    turns, the blobs travel across it with the right foreshortening and fade over the edge, like a real globe.
-//    A frosted rim, a soft highlight, a darker lower-right and a fine grain give it the matte look of the design.
-//  - the rings are real 3D circles that wobble slowly. Their far halves are drawn behind the sphere and their near
-//    halves in front of it, dimmer the further away they are. Dots travel along them.
+// A planet with two orbit rings, drawn in code (no pictures, no meshes). Planet and rings are ONE rigid 3D system:
+//  - everything is described in the planet's own frame (y = spin axis). The sphere's colour blobs sit at fixed
+//    longitudes/latitudes and turn about that axis; ring A lies in the equator, ring B is an inclined orbit whose
+//    node slowly swings. Dots travel along the rings.
+//  - one shared "pose" (view elevation + roll) and one shared float/drift are then applied to the blobs AND the rings,
+//    so when the system leans or drifts, the globe and its rings lean and drift together, like a gyroscope.
+//  - ring halves behind the planet are drawn first, then the sphere, then the halves in front, dimmer the further away.
 // Every period divides LOOP_S, so the clock can wrap without a visible jump.
 
 private const val LOOP_S = 60f
 private const val TAU = 6.2831855f
 private const val DEG = 0.017453292f
 private const val SEGMENTS = 140
-private const val EQUATOR_VIEW = 23.6f   // degrees below the equator we look from (the main ring's tilt gives this)
 
 /** Colours of the planet. Swap this for another one to recolour everything. */
 class PlanetPalette(
@@ -57,9 +56,6 @@ class PlanetPalette(
     val blobs: List<Color>,
     /** Hue used for the frosted rim. */
     val frost: Color = Color(0xFFE6DDF2),
-    /** Pale and deep patches scattered over the surface, so the turning is easy to see. */
-    val light: Color = Color(0xFFFFE9D6),
-    val dark: Color = Color(0xFF3B0B33),
 ) {
     companion object {
         val Design = PlanetPalette(
@@ -71,70 +67,64 @@ class PlanetPalette(
     }
 }
 
-/**
- * A patch on the sphere: longitude and latitude in degrees, size in sphere radii, which colour it is
- * (0-4 index palette.blobs, [LIGHT] and [DARK] are the pale and deep patches) and how strong it is.
- */
-private class Blob(val lon: Float, val lat: Float, val size: Float, val color: Int, val strength: Float = 0.95f)
+/** A colour blob on the sphere: longitude and latitude in degrees, size in sphere radii, index into palette.blobs. */
+private class Blob(val lon: Float, val lat: Float, val size: Float, val color: Int)
 
-private const val LIGHT = 5
-private const val DARK = 6
-
-private val BLOBS: Array<Blob> = buildList {
-    // Big soft masses of colour: they set the look at the start (matches the design)
-    add(Blob(-40f, 55f, 0.80f, 0)); add(Blob(30f, 45f, 0.75f, 1)); add(Blob(40f, -5f, 0.95f, 2))
-    add(Blob(-10f, -30f, 0.85f, 3)); add(Blob(-70f, -45f, 0.80f, 4))
-    // ... and the same on the far side, which turns into view
-    add(Blob(150f, 50f, 0.80f, 1)); add(Blob(185f, 0f, 0.95f, 2)); add(Blob(215f, -35f, 0.85f, 3))
-    add(Blob(260f, -55f, 0.70f, 4)); add(Blob(290f, 45f, 0.80f, 0))
-    // Smaller patches of every colour, spread all round. They are what makes the turning easy to see.
-    val rnd = java.util.Random(11)
-    val count = 24
-    for (i in 0 until count) {
-        val kind = (i * 3) % 7                      // cycles through all seven colours
-        add(
-            Blob(
-                lon = i * 360f / count + rnd.nextFloat() * 10f,
-                lat = -70f + rnd.nextFloat() * 140f,
-                size = 0.20f + rnd.nextFloat() * 0.26f,
-                color = kind,
-                strength = when (kind) { LIGHT -> 0.40f; DARK -> 0.45f; else -> 0.85f },
-            ),
-        )
-    }
-}.toTypedArray()
+private val BLOBS = arrayOf(
+    // The side facing us at the start (matches the design)
+    Blob(-40f, 55f, 0.80f, 0), Blob(30f, 45f, 0.75f, 1), Blob(40f, -5f, 0.95f, 2),
+    Blob(-10f, -30f, 0.85f, 3), Blob(-45f, -50f, 0.75f, 4),
+    // The far side, which turns into view
+    Blob(150f, 50f, 0.80f, 1), Blob(185f, 0f, 0.95f, 2), Blob(215f, -35f, 0.85f, 3),
+    Blob(260f, -55f, 0.70f, 4), Blob(290f, 45f, 0.80f, 0),
+)
 
 private fun smooth(a: Float, b: Float, x: Float): Float {
     val t = ((x - a) / (b - a)).coerceIn(0f, 1f)
     return t * t * (3f - 2f * t)
 }
 
-/** One orbit ring: a circle of [radius] (in sphere radii) tilted in 3D, [shift] sideways from the centre. */
-private class RingPose(val radius: Float, val shift: Float) {
-    var tilt = 0f   // about the horizontal axis: squashes the circle into a wide ellipse
-    var yaw = 0f    // about the vertical axis: squashes it into a tall ellipse
-    var roll = 0f   // turn on the screen
+/**
+ * The shared orientation of the whole system: how the planet's frame is leaned towards/away from the viewer
+ * ([elev]) and turned on the screen ([roll]). Used for blobs and rings alike.
+ */
+private class Pose {
+    private var ce = 1f; private var se = 0f; private var cr = 1f; private var sr = 0f
+    fun set(elev: Float, roll: Float) { ce = cos(elev); se = sin(elev); cr = cos(roll); sr = sin(roll) }
+
+    /** Planet frame (x right, y up/axis, z towards us) -> view frame (same axes), written to [out] at [o]. */
+    fun view(x: Float, y: Float, z: Float, out: FloatArray, o: Int) {
+        val y1 = y * ce - z * se
+        val z1 = y * se + z * ce
+        out[o] = x * cr - y1 * sr
+        out[o + 1] = x * sr + y1 * cr
+        out[o + 2] = z1
+    }
+}
+
+/** One orbit ring in the planet's frame: a circle of [radius] (sphere radii), inclined [incl] to the equator. */
+private class RingPose(val radius: Float, val incl: Float) {
+    var node = 0f   // turn about the planet's axis: swings the inclined ring round the planet
 
     /** Writes screen x, screen y and nearness (0 = far side, 1 = near side) of the point at [theta] into [out]. */
-    fun at(theta: Float, cx: Float, cy: Float, r: Float, out: FloatArray, o: Int) {
-        val x0 = radius * cos(theta)
-        val y0 = radius * sin(theta)
-        val y1 = y0 * cos(tilt)
-        val z1 = y0 * sin(tilt)
-        val x2 = x0 * cos(yaw) + z1 * sin(yaw)
-        val z2 = -x0 * sin(yaw) + z1 * cos(yaw)
-        val x3 = x2 * cos(roll) - y1 * sin(roll) + shift
-        val y3 = x2 * sin(roll) + y1 * cos(roll)
-        out[o] = cx + x3 * r
-        out[o + 1] = cy + y3 * r
-        out[o + 2] = (z2 / radius + 1f) * 0.5f
+    fun at(theta: Float, pose: Pose, cx: Float, cy: Float, r: Float, out: FloatArray, o: Int) {
+        val px = radius * cos(theta) * cos(incl)
+        val py = radius * cos(theta) * sin(incl)
+        val pz = radius * sin(theta)
+        val x = px * cos(node) + pz * sin(node)
+        val z = -px * sin(node) + pz * cos(node)
+        pose.view(x, py, z, out, o)
+        val vz = out[o + 2]
+        out[o] = cx + out[o] * r
+        out[o + 1] = cy - out[o + 1] * r
+        out[o + 2] = (vz / radius + 1f) * 0.5f
     }
 }
 
 /** A dot riding a ring: start angle (degrees), turns per LOOP_S (negative = other way), size in radii, brightness. */
 private class Dot(val start: Float, val turns: Int, val size: Float, val alpha: Float)
 
-private val RING_A_DOTS = arrayOf(Dot(266f, 3, 0.04f, 1f), Dot(333f, 3, 0.03f, 0.7f), Dot(175f, 3, 0.03f, 0.45f))
+private val RING_A_DOTS = arrayOf(Dot(266f, -3, 0.04f, 1f), Dot(333f, -3, 0.03f, 0.7f), Dot(175f, -3, 0.03f, 0.45f))
 private val RING_B_DOTS = arrayOf(Dot(283f, -4, 0.03f, 0.7f), Dot(20f, -4, 0.04f, 1f))
 
 private fun grainBrush(): ShaderBrush {
@@ -162,8 +152,9 @@ fun OrbView(
 ) {
     val grain = remember { grainBrush() }
     val layerPaint = remember { Paint() }
-    val ringA = remember { RingPose(radius = 1.25f, shift = 0f) }
-    val ringB = remember { RingPose(radius = 1.2f, shift = 0f) }
+    val pose = remember { Pose() }
+    val ringA = remember { RingPose(radius = 1.25f, incl = 0f) }          // the equator
+    val ringB = remember { RingPose(radius = 1.2f, incl = 70f * DEG) }    // an inclined orbit
     val pts = remember { FloatArray((SEGMENTS + 1) * 3) }
     val tmp = remember { FloatArray(3) }
     val density = LocalDensity.current.density
@@ -189,33 +180,39 @@ fun OrbView(
 
     Canvas(modifier) {
         val t = time
-        val c = center
         val r = size.minDimension / 2f * 0.76f
         val stroke = max(r * 0.016f, 1.6f * density)
 
-        // Slow wobble of the rings (all periods divide LOOP_S)
-        ringA.tilt = -(66f + 5f * sin(TAU * t / 20f)) * DEG
-        ringA.roll = (-2f + 8f * sin(TAU * t / 30f + 1f)) * DEG
-        ringB.yaw = -(60f + 14f * sin(TAU * t / 30f + 0.5f)) * DEG
-        ringB.roll = (14f + 6f * sin(TAU * t / 20f + 2f)) * DEG
+        // The whole system floats a little, as one piece (all periods divide LOOP_S)
+        val c = center + Offset(
+            r * 0.025f * sin(TAU * t / 20f + 1f),
+            r * 0.035f * sin(TAU * t / 15f),
+        )
+        // ... and leans as one piece: viewed slightly from below, rocking and rolling gently
+        pose.set(
+            elev = -(24f + 4f * sin(TAU * t / 20f)) * DEG,
+            roll = (-3f + 7f * sin(TAU * t / 30f + 1f)) * DEG,
+        )
+        // Only the inclined ring's node moves on its own, swinging it round the planet's axis
+        ringB.node = (38f + 10f * sin(TAU * t / 30f + 0.5f)) * DEG
 
         if (rings) {
-            drawRing(ringA, RING_A_DOTS, false, t, c, r, stroke, ringColor, pts, tmp)
-            drawRing(ringB, RING_B_DOTS, false, t, c, r, stroke, ringColor, pts, tmp)
+            drawRing(ringA, pose, RING_A_DOTS, false, t, c, r, stroke, ringColor, pts, tmp)
+            drawRing(ringB, pose, RING_B_DOTS, false, t, c, r, stroke, ringColor, pts, tmp)
         }
 
-        drawSphere(palette, t, c, r, grain, layerPaint, ringA.tilt, ringA.roll)
+        drawSphere(palette, pose, t, c, r, grain, layerPaint, tmp)
 
         if (rings) {
-            drawRing(ringA, RING_A_DOTS, true, t, c, r, stroke, ringColor, pts, tmp)
-            drawRing(ringB, RING_B_DOTS, true, t, c, r, stroke, ringColor, pts, tmp)
+            drawRing(ringA, pose, RING_A_DOTS, true, t, c, r, stroke, ringColor, pts, tmp)
+            drawRing(ringB, pose, RING_B_DOTS, true, t, c, r, stroke, ringColor, pts, tmp)
         }
     }
 }
 
 private fun DrawScope.drawSphere(
-    palette: PlanetPalette, t: Float, c: Offset, r: Float, grain: ShaderBrush, layerPaint: Paint,
-    tilt: Float, roll: Float,
+    palette: PlanetPalette, pose: Pose, t: Float, c: Offset, r: Float, grain: ShaderBrush, layerPaint: Paint,
+    tmp: FloatArray,
 ) {
     val bounds = Rect(c.x - r, c.y - r, c.x + r, c.y + r)
     drawIntoCanvas { canvas ->
@@ -232,46 +229,28 @@ private fun DrawScope.drawSphere(
             radius = r, center = c,
         )
 
-        // Colour blobs, carried round by the planet's spin. The planet is turned in space exactly like the main ring
-        // (same tilt, same roll), so its equator lies in the ring's plane and its axis stands square to it.
-        val spin = TAU * t / 20f
-        val cosT = cos(tilt); val sinT = sin(tilt)
-        val cosR = cos(roll); val sinR = sin(roll)
+        // Colour blobs: spin about the planet's own axis, then the shared pose (the same one the rings use)
+        val spin = TAU * t / 30f
         for (b in BLOBS) {
-            val lam = (-90f + b.lon) * DEG + spin          // -90 faces us; the spin carries the blob round
-            val phi = (b.lat - EQUATOR_VIEW) * DEG         // the equator is seen from this far below
-            val x0 = cos(phi) * cos(lam)
-            val y0 = cos(phi) * sin(lam)
-            val z0 = -sin(phi)                             // north is up
-            val y1 = y0 * cosT - z0 * sinT
-            val z = y0 * sinT + z0 * cosT                  // > 0 on the side facing us
-            val x = x0 * cosR - y1 * sinR
-            val y = x0 * sinR + y1 * cosR
-            val alpha = smooth(-0.35f, 0.45f, z) * b.strength
-            if (alpha <= 0.004f) continue
-            // Past the edge the blob slides outward instead of showing through the sphere
-            val rho = hypot(x, y)
-            val dist = if (z >= 0f) rho else 2f - rho
-            val angle = if (rho > 1e-4f) atan2(y, x) else 0f
-            val centre = Offset(c.x + cos(angle) * dist * r, c.y + sin(angle) * dist * r)
-            val col = when (b.color) { LIGHT -> palette.light; DARK -> palette.dark; else -> palette.blobs[b.color] }
-            val radius = r * b.size
-            // Foreshortened along the way to the centre, like a patch on a real globe
-            withTransform({
-                translate(centre.x, centre.y)
-                rotate(angle / DEG, Offset.Zero)
-                scale(max(z, 0.15f), 1f, Offset.Zero)
-            }) {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        0f to col.copy(alpha = alpha),
-                        0.5f to col.copy(alpha = alpha * 0.85f),
-                        1f to col.copy(alpha = 0f),
-                        center = Offset.Zero, radius = radius,
-                    ),
-                    radius = radius, center = Offset.Zero, blendMode = BlendMode.SrcAtop,
-                )
-            }
+            val lon = b.lon * DEG + spin
+            val lat = b.lat * DEG
+            pose.view(cos(lat) * sin(lon), sin(lat), cos(lat) * cos(lon), tmp, 0)
+            val sx = tmp[0]
+            val sy = tmp[1]
+            val z = tmp[2]
+            if (z <= -0.05f) continue
+            val alpha = smooth(-0.05f, 0.55f, z) * 0.95f
+            val col = palette.blobs[b.color]
+            val centre = Offset(c.x + sx * r, c.y - sy * r)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    0f to col.copy(alpha = alpha),
+                    0.55f to col.copy(alpha = alpha * 0.6f),
+                    1f to col.copy(alpha = 0f),
+                    center = centre, radius = r * b.size * (0.5f + 0.5f * z),
+                ),
+                radius = r * b.size * (0.5f + 0.5f * z), center = centre, blendMode = BlendMode.SrcAtop,
+            )
         }
 
         // Frosted rim
@@ -308,10 +287,10 @@ private fun DrawScope.drawSphere(
 
 /** Draws the far half ([front] = false, behind the sphere) or the near half (in front) of a ring, with its dots. */
 private fun DrawScope.drawRing(
-    ring: RingPose, dots: Array<Dot>, front: Boolean, t: Float, c: Offset, r: Float, stroke: Float,
+    ring: RingPose, pose: Pose, dots: Array<Dot>, front: Boolean, t: Float, c: Offset, r: Float, stroke: Float,
     color: Color, pts: FloatArray, tmp: FloatArray,
 ) {
-    for (k in 0..SEGMENTS) ring.at(TAU * k / SEGMENTS, c.x, c.y, r, pts, k * 3)
+    for (k in 0..SEGMENTS) ring.at(TAU * k / SEGMENTS, pose, c.x, c.y, r, pts, k * 3)
     for (k in 0 until SEGMENTS) {
         val u = (pts[k * 3 + 2] + pts[k * 3 + 5]) * 0.5f
         if ((u >= 0.5f) != front) continue
@@ -324,7 +303,7 @@ private fun DrawScope.drawRing(
         )
     }
     for (d in dots) {
-        ring.at((d.start * DEG + TAU * d.turns * t / LOOP_S), c.x, c.y, r, tmp, 0)
+        ring.at(d.start * DEG + TAU * d.turns * t / LOOP_S, pose, c.x, c.y, r, tmp, 0)
         val u = tmp[2]
         if ((u >= 0.5f) != front) continue
         drawCircle(
@@ -333,4 +312,16 @@ private fun DrawScope.drawRing(
             center = Offset(tmp[0], tmp[1]),
         )
     }
+}
+
+/** The orb picture painted in [accent]'s colour (res/drawable-nodpi/orb*.webp). Only the home screen widget uses these now. */
+fun orbDrawable(accent: AccentChoice): Int = when (accent) {
+    AccentChoice.Lime -> R.drawable.orb
+    AccentChoice.Violet -> R.drawable.orb_violet
+    AccentChoice.Pink -> R.drawable.orb_pink
+    AccentChoice.Green -> R.drawable.orb_green
+    AccentChoice.Orange -> R.drawable.orb_orange
+    AccentChoice.Blue -> R.drawable.orb_blue
+    AccentChoice.Red -> R.drawable.orb_red
+    AccentChoice.Cyan -> R.drawable.orb_cyan
 }
