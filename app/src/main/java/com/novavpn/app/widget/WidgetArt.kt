@@ -24,8 +24,8 @@ import kotlin.math.sin
  * proportions hold when the widget is resized, and the corners are rounded here too.
  */
 internal object WidgetArt {
-    /** Corner radius of the widget card, in dp. Keep in step with res/drawable/widget_bg.xml. */
-    const val CORNER_DP = 22f
+    /** Corner radius of the widget card, in dp: NovaRadius.Card, and @dimen/nova_radius_card in res/drawable/widget_bg.xml. */
+    const val CORNER_DP = 28f
 
     private const val MAX_PX = 560           // longest side of the bitmap; the ImageView scales it to fit
     private const val SPHERE_RADIUS = 0.378f // orb radius, as a fraction of the shorter side

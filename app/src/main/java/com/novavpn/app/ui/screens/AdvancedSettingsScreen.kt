@@ -1,20 +1,7 @@
 package com.novavpn.app.ui.screens
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.novavpn.app.MainViewModel
 import com.novavpn.app.data.AppSettings
@@ -25,12 +12,10 @@ import com.novavpn.app.ui.components.SettingsGroup
 import com.novavpn.app.ui.components.SettingsHeading
 import com.novavpn.app.ui.components.SettingsInfoRow
 import com.novavpn.app.ui.components.SettingsNote
-import com.novavpn.app.ui.components.SettingsPageHeader
 import com.novavpn.app.ui.components.SettingsToggleRow
 import com.novavpn.app.ui.components.NovaPageHeader
 import com.novavpn.app.ui.components.NovaScreen
 import com.novavpn.app.ui.components.NovaScrollColumn
-import com.novavpn.app.ui.theme.Nova
 
 /** Advanced settings: the Network options that shape the tunnel interface (DNS, LAN, IPv6, MTU). */
 @Composable

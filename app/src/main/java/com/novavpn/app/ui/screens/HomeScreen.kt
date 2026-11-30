@@ -3,18 +3,11 @@ package com.novavpn.app.ui.screens
 import com.novavpn.app.ui.components.NovaInlineMessage
 import com.novavpn.app.ui.theme.NovaShapes
 import com.novavpn.app.ui.theme.NovaType
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.first
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.novavpn.app.ui.Motion
 import com.novavpn.app.ui.stateSpec
@@ -25,7 +18,6 @@ import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,9 +33,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,13 +41,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.novavpn.app.data.Region
 import com.novavpn.app.ui.components.HamburgerIcon
 import com.novavpn.app.ui.components.EmptyStateCard
-import com.novavpn.app.ui.components.PILL_OVERLAY_ALPHA
 import com.novavpn.app.ui.components.chipSurface
 import com.novavpn.app.ui.components.SlideDirection
 import com.novavpn.app.ui.components.SlideToggle
@@ -68,8 +53,6 @@ import com.novavpn.app.ui.theme.NovaLayout
 import com.novavpn.app.ui.theme.NovaSize
 import com.novavpn.app.ui.theme.NovaSpace
 import com.novavpn.app.ui.components.NovaIconPill
-import com.novavpn.app.ui.collapseExit
-import com.novavpn.app.ui.expandEnter
 import androidx.compose.ui.unit.Dp
 
 /** Item count / start index of the looping pill row: far enough from both ends that nobody reaches them. */

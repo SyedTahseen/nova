@@ -48,6 +48,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.AlertDialog
@@ -600,13 +601,14 @@ fun NovaMenuLabel(text: String) {
 /** Row of selectable chips (single choice). */
 @Composable
 fun NovaChipRow(options: List<String>, selected: String, onSelect: (String) -> Unit) {
+    val tick = rememberTick()
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(NovaSpace.S)) {
         options.forEach { o ->
             val sel = o == selected
             Box(
                 Modifier
                     .height(NovaSize.Chip)
-                    .pressable(NovaShapes.Control, Press.Small, onClick = { onSelect(o) })
+                    .pressable(NovaShapes.Control, Press.Small, onClick = { if (!sel) tick(); onSelect(o) })
                     .chipSurface(NovaShapes.Control, sel)
                     .padding(horizontal = NovaSpace.L),
                 contentAlignment = Alignment.Center,
@@ -637,12 +639,22 @@ fun NovaTextField(
     /** Called when the keyboard's Done key is pressed; also turns that key into "Done". */
     onDone: (() -> Unit)? = null,
 ) {
+    // The outline says what the field is doing: red = error, accent = being edited, plain = at rest.
+    var focused by remember { mutableStateOf(false) }
+    val outline by animateColorAsState(
+        when {
+            isError -> Nova.Red
+            focused -> Nova.SelectedBorder
+            else -> Nova.CardBorder
+        },
+        stateSpec(), label = "fieldBorder",
+    )
     Box(
         modifier
             .fillMaxWidth()
             .clip(NovaShapes.Field)
             .background(Nova.Card)
-            .border(NovaStroke.Hairline, if (isError) Nova.Red else Nova.CardBorder, NovaShapes.Field)
+            .border(NovaStroke.Hairline, outline, NovaShapes.Field)
             .defaultMinSize(minHeight = NovaSize.Control)
             .padding(horizontal = NovaSpace.L, vertical = NovaSpace.M),
         contentAlignment = Alignment.CenterStart,
@@ -660,7 +672,7 @@ fun NovaTextField(
                 imeAction = if (onDone != null) ImeAction.Done else ImeAction.Default,
             ),
             keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
         )
     }
 }

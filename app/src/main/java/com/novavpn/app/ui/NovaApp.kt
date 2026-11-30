@@ -1,6 +1,5 @@
 package com.novavpn.app.ui
 
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
@@ -8,15 +7,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.novavpn.app.MainViewModel
 import com.novavpn.app.data.Region
+import com.novavpn.app.ui.components.LocalNovaToaster
+import com.novavpn.app.ui.components.NovaToaster
+import com.novavpn.app.ui.components.NovaToastHost
 import com.novavpn.app.ui.screens.AdvancedSettingsScreen
 import com.novavpn.app.ui.screens.ConnectedScreen
 import com.novavpn.app.ui.screens.HomeScreen
@@ -41,7 +44,7 @@ fun NovaApp(
     onConnect: (Region) -> Unit,
     onDisconnect: () -> Unit,
 ) {
-    val context = LocalContext.current
+    val toaster = remember { NovaToaster() }
     val vpn by VpnController.state.collectAsStateWithLifecycle()
     val speed by VpnController.speed.collectAsStateWithLifecycle()
     val selectedId by vm.selectedId.collectAsStateWithLifecycle()
@@ -88,79 +91,84 @@ fun NovaApp(
         else -> if (inSession) Screen.Connected else Screen.Home
     }
 
-    Box(Modifier.fillMaxSize().background(Nova.Black)) {
-        AnimatedContent(
-            targetState = screen,
-            modifier = Modifier.fillMaxSize(),
-            transitionSpec = {
-                when {
-                    // Closing a panel: it slides back the way it came, over the screen below.
-                    initialState in SettingsPages -> sidePanelTransition(entering = false)
-                    targetState in SettingsPages -> sidePanelTransition(entering = true)
-                    initialState == Screen.Regions -> panelTransition(entering = false, fromLeft = false)
-                    initialState == Screen.Settings -> panelTransition(entering = false, fromLeft = true)
-                    // Opening: Regions rises from the bottom, Settings comes in from the left.
-                    targetState == Screen.Regions -> panelTransition(entering = true, fromLeft = false)
-                    targetState == Screen.Settings -> panelTransition(entering = true, fromLeft = true)
-                    else -> screenTransition()
+    CompositionLocalProvider(LocalNovaToaster provides toaster) {
+        Box(Modifier.fillMaxSize().background(Nova.Black)) {
+            AnimatedContent(
+                targetState = screen,
+                modifier = Modifier.fillMaxSize(),
+                transitionSpec = {
+                    when {
+                        // Closing a panel: it slides back the way it came, over the screen below.
+                        initialState in SettingsPages -> sidePanelTransition(entering = false)
+                        targetState in SettingsPages -> sidePanelTransition(entering = true)
+                        initialState == Screen.Regions -> panelTransition(entering = false, fromLeft = false)
+                        initialState == Screen.Settings -> panelTransition(entering = false, fromLeft = true)
+                        // Opening: Regions rises from the bottom, Settings comes in from the left.
+                        targetState == Screen.Regions -> panelTransition(entering = true, fromLeft = false)
+                        targetState == Screen.Settings -> panelTransition(entering = true, fromLeft = true)
+                        else -> screenTransition()
+                    }
+                },
+                label = "screen",
+            ) { s ->
+                when (s) {
+                    Screen.Connected -> ConnectedScreen(
+                        vpn = vpn,
+                        speed = speed,
+                        onOpenRegions = { openRegions("main") },
+                        onDisconnect = onDisconnect,
+                    )
+
+                    Screen.Home -> HomeScreen(
+                        regions = regions,
+                        pills = homePills,
+                        selected = selected,
+                        error = vpn.error,
+                        onSelect = { vm.select(it.id); VpnController.clearError() },
+                        onOpenRegions = { openRegions("main") },
+                        onOpenSettings = { sub = "settings" },
+                        onAddServer = { openRegions("main", add = true) },
+                        listState = regionRowState,
+                        centeredId = centeredRegionId,
+                        onCentered = { centeredRegionId = it },
+                        onConnect = {
+                            VpnController.clearError()
+                            selected?.let(connect)
+                        },
+                    )
+
+                    Screen.Settings -> SettingsScreen(
+                        vm = vm,
+                        onOpenSplitTunnel = { sub = "apps" },
+                        onOpenAdvanced = { sub = "advanced" },
+                        onOpenNetShield = { sub = "netshield" },
+                    )
+
+                    Screen.Advanced -> AdvancedSettingsScreen(vm = vm, onBack = { goBack() })
+
+                    Screen.NetShield -> NetShieldScreen(vm = vm, onBack = { goBack() })
+
+                    Screen.Apps -> SplitTunnelScreen(vm = vm, onBack = { goBack() })
+
+                    Screen.Regions -> RegionsScreen(
+                        vm = vm,
+                        onSelect = { r ->
+                            vm.select(r.id)
+                            goBack()
+                            // Switch servers on the fly if a tunnel is already up.
+                            // After a drop the kill switch is holding traffic; picking a server reconnects.
+                            if ((vpn.status == VpnStatus.Connected && vpn.regionId != r.id) || vpn.status == VpnStatus.Blocked) connect(r)
+                        },
+                        onMoreRegions = {
+                            toaster.show("More regions coming soon")
+                        },
+                        startWithAdd = openAddOnShow,
+                    )
                 }
-            },
-            label = "screen",
-        ) { s ->
-            when (s) {
-                Screen.Connected -> ConnectedScreen(
-                    vpn = vpn,
-                    speed = speed,
-                    onOpenRegions = { openRegions("main") },
-                    onDisconnect = onDisconnect,
-                )
-
-                Screen.Home -> HomeScreen(
-                    regions = regions,
-                    pills = homePills,
-                    selected = selected,
-                    error = vpn.error,
-                    onSelect = { vm.select(it.id); VpnController.clearError() },
-                    onOpenRegions = { openRegions("main") },
-                    onOpenSettings = { sub = "settings" },
-                    onAddServer = { openRegions("main", add = true) },
-                    listState = regionRowState,
-                    centeredId = centeredRegionId,
-                    onCentered = { centeredRegionId = it },
-                    onConnect = {
-                        VpnController.clearError()
-                        selected?.let(connect)
-                    },
-                )
-
-                Screen.Settings -> SettingsScreen(
-                    vm = vm,
-                    onOpenSplitTunnel = { sub = "apps" },
-                    onOpenAdvanced = { sub = "advanced" },
-                    onOpenNetShield = { sub = "netshield" },
-                )
-
-                Screen.Advanced -> AdvancedSettingsScreen(vm = vm, onBack = { goBack() })
-
-                Screen.NetShield -> NetShieldScreen(vm = vm, onBack = { goBack() })
-
-                Screen.Apps -> SplitTunnelScreen(vm = vm, onBack = { goBack() })
-
-                Screen.Regions -> RegionsScreen(
-                    vm = vm,
-                    onSelect = { r ->
-                        vm.select(r.id)
-                        goBack()
-                        // Switch servers on the fly if a tunnel is already up.
-                        // After a drop the kill switch is holding traffic; picking a server reconnects.
-                        if ((vpn.status == VpnStatus.Connected && vpn.regionId != r.id) || vpn.status == VpnStatus.Blocked) connect(r)
-                    },
-                    onMoreRegions = {
-                        Toast.makeText(context, "More regions coming soon", Toast.LENGTH_SHORT).show()
-                    },
-                    startWithAdd = openAddOnShow,
-                )
             }
+
+            // Above every screen, so a message is never hidden by a panel that is sliding in or out.
+            NovaToastHost(toaster)
         }
     }
 }

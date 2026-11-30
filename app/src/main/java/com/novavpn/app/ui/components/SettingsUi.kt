@@ -2,7 +2,6 @@ package com.novavpn.app.ui.components
 
 import com.novavpn.app.ui.theme.NovaMenu
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -17,7 +16,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.runtime.Composable
@@ -40,17 +38,13 @@ import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.DpOffset
-import androidx.compose.ui.unit.dp
 import com.novavpn.app.data.AccentChoice
 import com.novavpn.app.data.ThemeChoice
-import com.novavpn.app.ui.Motion
 import com.novavpn.app.ui.stateSpec
 import com.novavpn.app.ui.Press
 import com.novavpn.app.ui.pressable
 import com.novavpn.app.ui.theme.Nova
 import com.novavpn.app.ui.theme.NovaIconSize
-import com.novavpn.app.ui.theme.NovaLayout
 import com.novavpn.app.ui.theme.NovaShapes
 import com.novavpn.app.ui.theme.NovaSize
 import com.novavpn.app.ui.theme.NovaStroke
@@ -298,7 +292,8 @@ fun SettingsToggleRow(
     subtitle: String? = null,
     divider: Boolean = true,
 ) {
-    SettingsRowBase(glyph, title, subtitle, divider, onClick = { onCheckedChange(!checked) }) {
+    val tick = rememberTick()
+    SettingsRowBase(glyph, title, subtitle, divider, onClick = { tick(); onCheckedChange(!checked) }) {
         NovaSwitch(checked)
     }
 }
@@ -361,6 +356,7 @@ fun SettingsInfoRow(glyph: SettingsGlyph, title: String, value: String, divider:
 /** One row of colour dots; the selected one gets a ring around it. */
 @Composable
 fun AccentPicker(selected: AccentChoice, onSelect: (AccentChoice) -> Unit) {
+    val tick = rememberTick()
     Row(
         Modifier
             .fillMaxWidth()
@@ -376,7 +372,7 @@ fun AccentPicker(selected: AccentChoice, onSelect: (AccentChoice) -> Unit) {
                 Modifier
                     .weight(1f)
                     .height(NovaSize.Chip)
-                    .pressable(NovaShapes.Full, Press.Small, label = a.label, role = Role.RadioButton, onClick = { onSelect(a) }),
+                    .pressable(NovaShapes.Full, Press.Small, label = a.label, role = Role.RadioButton, onClick = { if (!sel) tick(); onSelect(a) }),
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
@@ -402,6 +398,7 @@ fun AccentPicker(selected: AccentChoice, onSelect: (AccentChoice) -> Unit) {
 /** Three phone previews (System / Light / Dark); the selected one gets a lime outline and a check. */
 @Composable
 fun AppearancePicker(selected: ThemeChoice, onSelect: (ThemeChoice) -> Unit) {
+    val tick = rememberTick()
     Row(
         Modifier
             .fillMaxWidth()
@@ -414,7 +411,7 @@ fun AppearancePicker(selected: ThemeChoice, onSelect: (ThemeChoice) -> Unit) {
             Column(
                 Modifier
                     .weight(1f)
-                    .pressable(NovaShapes.Control, Press.Small, role = Role.RadioButton, onClick = { onSelect(c) }),
+                    .pressable(NovaShapes.Control, Press.Small, role = Role.RadioButton, onClick = { if (!sel) tick(); onSelect(c) }),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 val outline by animateColorAsState(if (sel) Nova.Lime else Color.Transparent, stateSpec(), label = "themeOutline")

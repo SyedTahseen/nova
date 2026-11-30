@@ -6,27 +6,14 @@ import android.content.Intent
 import android.os.Build
 import android.provider.Settings
 import android.net.Uri
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -40,7 +27,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import com.novavpn.app.MainViewModel
 import com.novavpn.app.data.AppSettings
 import com.novavpn.app.data.AppNotifications
@@ -48,6 +34,7 @@ import com.novavpn.app.data.SplitTunnel
 import com.novavpn.app.data.Support
 import com.novavpn.app.ui.components.AccentPicker
 import com.novavpn.app.ui.components.AppearancePicker
+import com.novavpn.app.ui.components.LocalNovaToaster
 import com.novavpn.app.ui.components.SettingsChoiceRow
 import com.novavpn.app.ui.components.SettingsGlyph
 import com.novavpn.app.ui.components.SettingsGroup
@@ -82,6 +69,7 @@ fun SettingsScreen(
     onOpenNetShield: () -> Unit,
 ) {
     val context = LocalContext.current
+    val toaster = LocalNovaToaster.current
     val version = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
             .getOrNull() ?: "1.0"
@@ -209,11 +197,7 @@ fun SettingsScreen(
                 SettingsGlyph.Apps, "Widget",
                 onClick = {
                     if (!NovaWidget.requestPin(context)) {
-                        Toast.makeText(
-                            context,
-                            "Press and hold your home screen, then pick Nova VPN from Widgets",
-                            Toast.LENGTH_LONG,
-                        ).show()
+                        toaster.show("Press and hold your home screen, then pick Nova VPN from Widgets", long = true)
                     }
                 },
                 value = if (widgetCount > 0) "Added" else "Add",

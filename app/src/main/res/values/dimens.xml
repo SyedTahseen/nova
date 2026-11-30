@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shape scale for the parts of the app that cannot use Compose (the home screen widget).
+         Same numbers as NovaRadius in ui/theme/Shape.kt: change them together. -->
+    <dimen name="nova_radius_card">28dp</dimen>
+    <dimen name="nova_radius_control">16dp</dimen>
+</resources>

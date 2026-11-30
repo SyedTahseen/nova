@@ -11,6 +11,10 @@ Rules (see DESIGN_SYSTEM.md):
   - text from NovaType                  -> no "N.sp", fontSize or FontWeight in screens
   - motion from Motion / stateSpec()    -> no tween(Motion.Short|Medium) for state changes
   - taps through pressable()            -> no clickable / combinedClickable
+  - opacity from NovaAlpha              -> no "alpha = 0.7f"
+  - durations from Motion               -> no "tween(300)"
+  - messages through NovaToaster        -> no android.widget.Toast
+  - colours stay inside the palette     -> no Color.White / Color.Black / Color.Gray / Color.Red
 """
 import pathlib
 import re
@@ -35,8 +39,12 @@ RULES = [
     (re.compile(r"(?<![\w.])\(?-?\d+(\.\d+)?\)?\.dp\b"), "bare dp: add a token to theme/Dimens.kt"),
     (re.compile(r"tween\(Motion\.(Short|Medium)\b"), "state animation: use stateSpec()"),
     (re.compile(r"\.(clickable|combinedClickable)\s*[({]"), "tap handling: use Modifier.pressable()"),
+    (re.compile(r"\balpha\s*=\s*-?\d"), "raw opacity: add a value to NovaAlpha"),
+    (re.compile(r"tween\(\s*\d|durationMillis\s*=\s*\d"), "raw duration: use Motion.*"),
+    (re.compile(r"\bToast\b"), "system toast: use LocalNovaToaster.current.show(...)"),
+    (re.compile(r"\bColor\.(White|Black|Gray|Red|Green|Blue)\b"), "raw colour: use a Nova.* colour"),
 ]
-ALLOW_LINE = re.compile(r"tonalElevation\s*=\s*0\.dp|barFill|^\s*(//|\*|/\*)")
+ALLOW_LINE = re.compile(r"tonalElevation\s*=\s*0\.dp|barFill|BlendMode\.Clear|^\s*(//|\*|/\*)")
 
 problems = []
 for path in sorted(ROOT.rglob("*.kt")):

@@ -6,17 +6,12 @@ import com.novavpn.app.ui.components.NovaEmptyText
 import com.novavpn.app.ui.components.NovaSearchField
 import com.novavpn.app.ui.theme.NovaShapes
 import com.novavpn.app.ui.theme.NovaType
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,27 +21,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,22 +41,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.novavpn.app.GroupMode
 import com.novavpn.app.MainViewModel
@@ -79,6 +54,7 @@ import com.novavpn.app.core.ManualServer
 import com.novavpn.app.data.Region
 import com.novavpn.app.ui.components.EmptyStateCard
 import com.novavpn.app.ui.components.NovaChipRow
+import com.novavpn.app.ui.components.LocalNovaToaster
 import com.novavpn.app.ui.components.NovaDialog
 import com.novavpn.app.ui.components.NovaFieldLabel
 import com.novavpn.app.ui.components.NovaIconPill
@@ -86,7 +62,6 @@ import com.novavpn.app.ui.components.NovaDropdownMenu
 import com.novavpn.app.ui.components.NovaMenuBack
 import com.novavpn.app.ui.components.NovaMenuItem
 import com.novavpn.app.ui.components.NovaMenuPages
-import com.novavpn.app.ui.Motion
 import com.novavpn.app.ui.stateSpec
 import com.novavpn.app.ui.Press
 import com.novavpn.app.ui.searchTransition
@@ -96,13 +71,11 @@ import com.novavpn.app.ui.components.NovaTextField
 import com.novavpn.app.ui.components.SectionHeader
 import com.novavpn.app.ui.components.CheckIcon
 import com.novavpn.app.ui.components.ChevronIcon
-import com.novavpn.app.ui.components.CloseIcon
 import com.novavpn.app.ui.components.MoreIcon
 import com.novavpn.app.ui.components.OrbView
 import com.novavpn.app.ui.components.PlusIcon
 import com.novavpn.app.ui.components.SearchIcon
 import com.novavpn.app.ui.components.SignalIcon
-import com.novavpn.app.ui.components.chipSurface
 import com.novavpn.app.ui.QrScannerScreen
 import com.novavpn.app.ui.components.NovaHeader
 import com.novavpn.app.ui.components.NovaRowButton
@@ -133,7 +106,7 @@ fun RegionsScreen(
     onMoreRegions: () -> Unit,
     startWithAdd: Boolean = false,
 ) {
-    val context = LocalContext.current
+    val toaster = LocalNovaToaster.current
     val clipboard = LocalClipboardManager.current
 
     val regions by vm.regions.collectAsStateWithLifecycle()
@@ -158,7 +131,7 @@ fun RegionsScreen(
     // Closes the search field first; a second Back closes the screen (handled in NovaApp).
     BackHandler(enabled = searching) { searching = false; query = "" }
 
-    fun toast(msg: String) = Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+    fun toast(msg: String) = toaster.show(msg)
 
     fun handleImport(text: String) {
         val r = vm.importText(text)
@@ -459,7 +432,6 @@ private fun RegionsHeader(
     onQr: () -> Unit,
     onManual: () -> Unit,
 ) {
-    val pill = NovaShapes.Pill
     var moreOpen by remember { mutableStateOf(false) }
     // Which page of the three-dot menu is showing: "root", "sort", "group" or "delete".
     var page by remember { mutableStateOf("root") }
@@ -743,10 +715,10 @@ private fun Banner(regions: List<Region>, onClick: () -> Unit) {
                 .padding(NovaSpace.L)
                 .size(NovaSize.RowControl)
                 .clip(NovaShapes.Control)
-                .background(Nova.White),
+                .background(Nova.Inverse),
             contentAlignment = Alignment.Center,
         ) {
-            ChevronIcon(Nova.OnLime, Modifier.size(NovaIconSize.Lg))
+            ChevronIcon(Nova.OnInverse, Modifier.size(NovaIconSize.Lg))
         }
 
         Row(
@@ -767,10 +739,10 @@ private fun Banner(regions: List<Region>, onClick: () -> Unit) {
                         .offset(x = step * flags.size)
                         .size(NovaSize.FlagStack)
                         .clip(NovaShapes.Full)
-                        .background(Nova.White)
+                        .background(Nova.Inverse)
                         .border(NovaStroke.Emphasis, Nova.BannerBase, NovaShapes.Full),
                     contentAlignment = Alignment.Center,
-                ) { Text("+", color = Nova.OnLime, style = NovaType.ButtonBold) }
+                ) { Text("+", color = Nova.OnInverse, style = NovaType.ButtonBold) }
             }
             Text(
                 "Europe, USA, Canada",

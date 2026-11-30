@@ -153,6 +153,13 @@ object Nova {
     val LimeInk: Color get() = palette.limeInk
     /** Content on a lime fill. Stays dark in both themes. */
     val OnLime: Color get() = palette.onLime
+    /**
+     * The "inverse" pair: a solid control in the text colour with content in the background colour
+     * (the white chevron button on the Regions banner). Both flip with the theme, so the pair always
+     * contrasts. Never draw [OnLime] on [White]: in the light theme that is black on near-black.
+     */
+    val Inverse: Color get() = palette.text
+    val OnInverse: Color get() = palette.bg
     /** Dots on the slide-to-connect knob. */
     val KnobGlyph = Color(0xFFB4B4BA)
     /** Text and icons drawn on top of the orb: white in both themes, because the orb is always dark. */

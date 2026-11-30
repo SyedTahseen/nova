@@ -1,7 +1,6 @@
 package com.novavpn.app.ui.components
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.runtime.getValue
@@ -9,7 +8,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
-import com.novavpn.app.ui.Motion
 import com.novavpn.app.ui.stateSpec
 import com.novavpn.app.ui.theme.Nova
 import com.novavpn.app.ui.theme.NovaAlpha

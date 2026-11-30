@@ -24,6 +24,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import com.novavpn.app.ui.Press
@@ -36,6 +38,16 @@ import com.novavpn.app.ui.theme.NovaSize
 import com.novavpn.app.ui.theme.NovaSpace
 import com.novavpn.app.ui.theme.NovaStroke
 import com.novavpn.app.ui.theme.NovaType
+
+/**
+ * A light haptic tick for choosing something (a switch, a chip, a colour). One feel everywhere:
+ * `val tick = rememberTick()` then `tick()` next to the state change.
+ */
+@Composable
+fun rememberTick(): () -> Unit {
+    val haptic = LocalHapticFeedback.current
+    return { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+}
 
 /** Square tick box for multi-select lists. Purely visual: the row around it handles the tap. Fill and outline fade between states. */
 @Composable

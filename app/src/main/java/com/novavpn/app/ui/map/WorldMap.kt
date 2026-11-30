@@ -1,6 +1,7 @@
 package com.novavpn.app.ui.map
 
 import com.novavpn.app.ui.theme.NovaStroke
+import com.novavpn.app.ui.theme.NovaAlpha
 import com.novavpn.app.ui.theme.NovaMapSize
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.produceState
@@ -12,10 +13,7 @@ import com.novavpn.app.ui.Press
 import com.novavpn.app.ui.pressable
 import com.novavpn.app.ui.theme.NovaIconSize
 import com.novavpn.app.ui.theme.NovaShapes
-import com.novavpn.app.ui.theme.NovaSize
-import com.novavpn.app.ui.theme.NovaSpace
 import com.novavpn.app.ui.theme.NovaType
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloat
@@ -25,18 +23,14 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -62,9 +56,6 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -267,7 +258,7 @@ fun WorldMap(
 
             others.forEach { r ->
                 if (r.id != selected?.id) {
-                    drawCircle(Nova.Gray.copy(alpha = 0.7f), NovaMapSize.Dot.toPx(), Offset(proj.x(r.lon), proj.y(r.lat)))
+                    drawCircle(Nova.Gray.copy(alpha = NovaAlpha.MapDot), NovaMapSize.Dot.toPx(), Offset(proj.x(r.lon), proj.y(r.lat)))
                 }
             }
 
@@ -275,7 +266,7 @@ fun WorldMap(
             drawRect(
                 Brush.verticalGradient(
                     0.55f to Color.Transparent,
-                    1f to Nova.Black.copy(alpha = 0.85f),
+                    1f to Nova.Black.copy(alpha = NovaAlpha.MapFade),
                 ),
             )
         }
@@ -286,12 +277,12 @@ fun WorldMap(
             val m = Offset(proj.x(selected.lon), proj.y(selected.lat))
             val t = ring.value
             drawCircle(
-                Nova.Lime.copy(alpha = (1f - t) * 0.5f),
+                Nova.Lime.copy(alpha = (1f - t) * NovaAlpha.MapPulse),
                 radius = NovaMapSize.PulseStart.toPx() + t * NovaMapSize.PulseTravel.toPx(),
                 center = m,
                 style = Stroke(NovaMapSize.PulseStroke.toPx()),
             )
-            drawCircle(Nova.Lime.copy(alpha = 0.25f), NovaMapSize.MarkerHalo.toPx(), m)
+            drawCircle(Nova.Lime.copy(alpha = NovaAlpha.MapHalo), NovaMapSize.MarkerHalo.toPx(), m)
             drawCircle(Nova.Lime, NovaMapSize.Marker.toPx(), m)
         }
 

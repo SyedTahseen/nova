@@ -2,7 +2,6 @@ package com.novavpn.app.ui
 
 import android.Manifest
 import android.content.pm.PackageManager
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -14,10 +13,7 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Canvas
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,7 +53,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import com.google.mlkit.vision.barcode.BarcodeScanner
@@ -67,6 +62,7 @@ import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
 import com.novavpn.app.ui.components.AlbumIcon
 import com.novavpn.app.ui.components.CloseIcon
+import com.novavpn.app.ui.components.LocalNovaToaster
 import com.novavpn.app.ui.components.chipSurface
 import com.novavpn.app.ui.components.FlashIcon
 import com.novavpn.app.ui.theme.Nova
@@ -76,7 +72,6 @@ import com.novavpn.app.ui.theme.NovaRadius
 import com.novavpn.app.ui.theme.NovaShapes
 import com.novavpn.app.ui.theme.NovaSize
 import com.novavpn.app.ui.theme.NovaSpace
-import com.novavpn.app.ui.theme.NovaStroke
 import com.novavpn.app.ui.Press
 import com.novavpn.app.ui.theme.NovaType
 import java.util.concurrent.Executors
@@ -98,6 +93,7 @@ fun QrScannerScreen(onResult: (String) -> Unit, onClose: () -> Unit) {
 private fun ScannerContent(onResult: (String) -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val toaster = LocalNovaToaster.current
 
     var hasCamera by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
@@ -143,16 +139,16 @@ private fun ScannerContent(onResult: (String) -> Unit, onClose: () -> Unit) {
         if (uri == null) return@rememberLauncherForActivityResult
         val image = runCatching { InputImage.fromFilePath(context, uri) }.getOrNull()
         if (image == null) {
-            Toast.makeText(context, "Couldn't open this image", Toast.LENGTH_SHORT).show()
+            toaster.show("Couldn't open this image")
             return@rememberLauncherForActivityResult
         }
         scanner.process(image)
             .addOnSuccessListener { codes ->
                 val text = codes.firstNotNullOfOrNull { it.rawValue }
                 if (text != null) report(text)
-                else Toast.makeText(context, "No QR code found in this image", Toast.LENGTH_SHORT).show()
+                else toaster.show("No QR code found in this image")
             }
-            .addOnFailureListener { Toast.makeText(context, "Couldn't read this image", Toast.LENGTH_SHORT).show() }
+            .addOnFailureListener { toaster.show("Couldn't read this image") }
     }
 
     Box(

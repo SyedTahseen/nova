@@ -9,7 +9,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -17,9 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalDensity
 import com.novavpn.app.ui.theme.Nova
-import kotlin.math.cos
 import kotlin.math.hypot
-import kotlin.math.sin
 
 private const val LOOP_S = 60f
 private const val SLOT_S = 2.4f          // a new shooting star may start every slot (divides LOOP_S)

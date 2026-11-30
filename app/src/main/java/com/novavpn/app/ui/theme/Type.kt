@@ -14,12 +14,15 @@ private fun style(
     line: Int,
     weight: FontWeight = FontWeight.Normal,
     tracking: Float = 0f,
+    tabular: Boolean = false,
 ) = TextStyle(
     fontFamily = NovaFont,
     fontSize = size.sp,
     lineHeight = line.sp,
     fontWeight = weight,
     letterSpacing = tracking.sp,
+    // Tabular figures: every digit is the same width, so a ticking number never jitters.
+    fontFeatureSettings = if (tabular) "tnum" else null,
 )
 
 /**
@@ -33,8 +36,8 @@ private fun style(
  * 18 section headings, 16 buttons, 15 body (rows, chips, fields, menus), 13 supporting text, 12 meta, 11 labels.
  */
 object NovaType {
-    val Timer = style(44, 48, FontWeight.Bold)          // connection timer
-    val Display = style(40, 44, FontWeight.SemiBold)    // big numbers (speed)
+    val Timer = style(44, 48, FontWeight.Bold, tabular = true)       // connection timer
+    val Display = style(40, 44, FontWeight.SemiBold, tabular = true) // big numbers (speed)
     val Headline = style(28, 32, FontWeight.SemiBold)   // promo banner title
     val ScreenTitle = style(24, 30, FontWeight.SemiBold)
     val Status = style(24, 30)                          // "Connected"

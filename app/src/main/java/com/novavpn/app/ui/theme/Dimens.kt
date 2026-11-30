@@ -48,6 +48,7 @@ object NovaSize {
     val Banner = 216.dp
     val ThemePreview = 104.dp  // phone preview tile in Appearance
     val SpeedBars = 56.dp      // the five speed meters on the Connected screen
+    val Progress = 4.dp        // thin usage bar (subscription traffic)
     val ScannerFrame = 300.dp  // QR frame: at most this wide (or 70% of the screen)
     val ScannerFrameLift = 24.dp  // the QR frame sits this far above the screen's centre
     val ScannerCorner = 34.dp  // length of each lime corner bracket
@@ -103,6 +104,10 @@ object NovaAlpha {
     const val OnAccentMuted = 0.7f    // secondary text on an accent fill
     const val OnAccentBorder = 0.85f  // outline on an accent fill
     const val Scrim = 0.6f            // dimming behind the QR frame
+    const val MapDot = 0.7f           // an unselected server on the map
+    const val MapFade = 0.85f         // map edge fading into the background
+    const val MapPulse = 0.5f         // strongest point of the expanding marker ring
+    const val MapHalo = 0.25f         // soft glow behind the selected marker
 }
 
 /** Popup menu sizes (three-dot, +, per-server menus). Colours/corners: Nova.CardRaised, Nova.CardBorder, NovaShapes.Menu. */

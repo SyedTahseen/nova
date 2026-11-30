@@ -7,26 +7,13 @@ import android.net.LinkProperties
 import android.net.Network
 import android.os.Build
 import android.provider.Settings
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.novavpn.app.MainViewModel
 import com.novavpn.app.data.PrivateDns
@@ -35,12 +22,10 @@ import com.novavpn.app.ui.components.SettingsGroup
 import com.novavpn.app.ui.components.SettingsHeading
 import com.novavpn.app.ui.components.SettingsLinkRow
 import com.novavpn.app.ui.components.SettingsNote
-import com.novavpn.app.ui.components.SettingsPageHeader
 import com.novavpn.app.ui.components.SettingsToggleRow
 import com.novavpn.app.ui.components.NovaPageHeader
 import com.novavpn.app.ui.components.NovaScreen
 import com.novavpn.app.ui.components.NovaScrollColumn
-import com.novavpn.app.ui.theme.Nova
 
 /**
  * NetShield: sends DNS lookups to AdGuard DNS, which refuses to resolve ad, tracker and malware

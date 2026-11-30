@@ -3,13 +3,7 @@ package com.novavpn.app.ui.screens
 import android.text.format.DateUtils
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,9 +21,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.novavpn.app.data.Subscription
-import com.novavpn.app.ui.Motion
 import com.novavpn.app.ui.stateSpec
 import com.novavpn.app.ui.components.ChevronIcon
 import com.novavpn.app.ui.Press
@@ -41,6 +32,7 @@ import com.novavpn.app.ui.theme.Nova
 import com.novavpn.app.ui.theme.NovaIconSize
 import com.novavpn.app.ui.theme.NovaLayout
 import com.novavpn.app.ui.theme.NovaShapes
+import com.novavpn.app.ui.theme.NovaSize
 import com.novavpn.app.ui.theme.NovaSpace
 import com.novavpn.app.ui.theme.NovaType
 import java.text.SimpleDateFormat
@@ -122,11 +114,11 @@ private fun Details(
                     fraction >= 0.8f -> Nova.Orange
                     else -> Nova.Lime
                 }
-                Box(Modifier.fillMaxWidth().height(NovaSpace.Xs).clip(NovaShapes.Track).background(Nova.BarTrack)) {
-                    Box(Modifier.fillMaxWidth(fraction).height(NovaSpace.Xs).clip(NovaShapes.Track).background(barColor))
+                Box(Modifier.fillMaxWidth().height(NovaSize.Progress).clip(NovaShapes.Track).background(Nova.BarTrack)) {
+                    Box(Modifier.fillMaxWidth(fraction).height(NovaSize.Progress).clip(NovaShapes.Track).background(barColor))
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("${formatBytes(used)} of ${formatBytes(total)}", color = Nova.IconMuted, style = NovaType.Caption)
+                    Text("${formatBytes(used)} of ${formatBytes(total)}", color = Nova.TextMuted, style = NovaType.Caption)
                     Text(
                         if (depleted) "None left" else "${formatBytes(total - used)} left",
                         color = if (depleted) Nova.Red else Nova.TextMuted, style = NovaType.Caption,
@@ -136,7 +128,7 @@ private fun Details(
                 val usedText = used?.let { "${formatBytes(it)} used · " }.orEmpty()
                 Text(
                     if (total == null) usedText + "Unlimited" else "${formatBytes(total)} total",
-                    color = Nova.IconMuted, style = NovaType.Caption,
+                    color = Nova.TextMuted, style = NovaType.Caption,
                 )
             }
         }

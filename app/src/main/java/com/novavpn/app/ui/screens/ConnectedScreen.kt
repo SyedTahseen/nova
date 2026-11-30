@@ -5,14 +5,8 @@ import com.novavpn.app.ui.theme.NovaSize
 import com.novavpn.app.ui.theme.NovaShapes
 import com.novavpn.app.ui.theme.NovaType
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.runtime.mutableStateOf
 import com.novavpn.app.ui.Motion
 import com.novavpn.app.ui.Press
 import com.novavpn.app.ui.pressable
@@ -20,7 +14,6 @@ import com.novavpn.app.ui.statusTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -37,7 +30,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,15 +44,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.novavpn.app.ui.components.ChevronIcon
 import com.novavpn.app.ui.components.OrbView
 import com.novavpn.app.ui.components.PILL_OVERLAY_ALPHA
@@ -77,8 +63,6 @@ import com.novavpn.app.ui.theme.NovaLayout
 import com.novavpn.app.ui.theme.NovaRadius
 import com.novavpn.app.ui.theme.NovaSpace
 import com.novavpn.app.ui.theme.NovaStroke
-import com.novavpn.app.ui.collapseExit
-import com.novavpn.app.ui.expandEnter
 import com.novavpn.app.ui.components.NovaRowButton
 import com.novavpn.app.vpn.Speed
 import com.novavpn.app.vpn.VpnState

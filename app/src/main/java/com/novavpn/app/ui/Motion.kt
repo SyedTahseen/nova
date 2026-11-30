@@ -72,6 +72,10 @@ object Motion {
     const val MenuMinStart = 0.25f
     const val Overlap = 90
 
+    /** How long a toast stays up (short messages / messages that need reading). */
+    const val ToastShort = 2200
+    const val ToastLong = 3500
+
     /** One full cycle of a looping hint (the slide-to-confirm chevrons). */
     const val Pulse = 1500
     /** Confirming a slide: how long the knob takes to snap to the end. */
@@ -160,6 +164,16 @@ fun expandEnter(): EnterTransition =
 fun collapseExit(): ExitTransition =
     fadeOut(tween(Motion.Fast)) +
         shrinkVertically(tween(Motion.Short, easing = Motion.Standard))
+
+/** A toast rises a little from the bottom edge while it fades in. Pair with [toastExit]. */
+fun toastEnter(): EnterTransition =
+    fadeIn(tween(Motion.Short, easing = Motion.Enter)) +
+        slideInVertically(tween(Motion.Medium, easing = Motion.Smooth)) { it / 2 }
+
+/** Leaving is faster than arriving. */
+fun toastExit(): ExitTransition =
+    fadeOut(tween(Motion.Short, easing = Motion.Exit)) +
+        slideOutVertically(tween(Motion.Short, easing = Motion.Exit)) { it / 3 }
 
 // ---- transitions ---------------------------------------------------------------------------
 
