@@ -65,7 +65,7 @@ import com.novavpn.app.ui.components.PILL_OVERLAY_ALPHA
 import com.novavpn.app.ui.components.chipSurface
 import com.novavpn.app.ui.components.SlideDirection
 import com.novavpn.app.ui.components.SlideToggle
-import com.novavpn.app.ui.components.StarField
+import com.novavpn.app.ui.components.ShootingStars
 import com.novavpn.app.ui.theme.Nova
 import com.novavpn.app.vpn.Speed
 import com.novavpn.app.vpn.VpnState
@@ -106,7 +106,7 @@ fun ConnectedScreen(
             .fillMaxSize()
             .background(Nova.Black),
     ) {
-        StarField(Modifier.fillMaxSize())
+        ShootingStars(Modifier.fillMaxSize())
 
         Column(
             Modifier

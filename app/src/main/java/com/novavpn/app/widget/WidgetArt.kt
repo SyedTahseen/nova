@@ -129,7 +129,7 @@ internal object WidgetArt {
         val col = pal.base[2].toArgb()
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = RadialGradient(
-                cx, cy, reach, intArrayOf(withAlpha(col, 0.09f), withAlpha(col, 0.09f), withAlpha(col, 0.025f), 0),
+                cx, cy, reach, intArrayOf(withAlpha(col, 0.05f), withAlpha(col, 0.05f), withAlpha(col, 0.015f), 0),
                 floatArrayOf(0f, 0.58f, 0.80f, 1f), Shader.TileMode.CLAMP,
             )
         }
@@ -191,6 +191,10 @@ internal object WidgetArt {
             cx + r * 0.5f, cy + r * 0.5f, r * 1.4f, intArrayOf(0, 0, withAlpha(Color.BLACK, 0.28f)),
             floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP,
         )
+        canvas.drawCircle(cx, cy, r, p)
+        // Dim it a little so it sits quietly on the dark card
+        p.shader = null
+        p.color = withAlpha(Color.BLACK, 0.32f)
         canvas.drawCircle(cx, cy, r, p)
         canvas.restore()
     }

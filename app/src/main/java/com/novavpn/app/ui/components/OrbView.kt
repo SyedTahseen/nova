@@ -97,9 +97,9 @@ private fun DrawScope.drawGlow(palette: PlanetPalette, t: Float, c: Offset, r: F
     // A faint steady halo so the planet never sits on a bare background
     drawCircle(
         brush = Brush.radialGradient(
-            0f to palette.base[2].copy(alpha = 0.06f * breath),
-            0.58f to palette.base[2].copy(alpha = 0.06f * breath),
-            0.80f to palette.base[2].copy(alpha = 0.02f * breath),
+            0f to palette.base[2].copy(alpha = 0.04f * breath),
+            0.58f to palette.base[2].copy(alpha = 0.04f * breath),
+            0.80f to palette.base[2].copy(alpha = 0.012f * breath),
             1f to Color.Transparent,
             center = c, radius = reach,
         ),
@@ -114,7 +114,7 @@ private fun DrawScope.drawGlow(palette: PlanetPalette, t: Float, c: Offset, r: F
         if (w <= 0.01f) continue
         val col = palette.blobs[b.color]
         val centre = Offset(c.x + tmp[0] * r * 0.5f, c.y - tmp[1] * r * 0.5f)
-        val a = 0.12f * w * breath
+        val a = 0.07f * w * breath
         drawCircle(
             brush = Brush.radialGradient(
                 0f to col.copy(alpha = a),
@@ -209,6 +209,7 @@ fun OrbView(
         }
     }
 
+    val dim = if (Nova.isDark) 0.32f else 0f
     val ringColor = if (Nova.isDark) Color.White else Color(0xFF2B2B31)
 
     Canvas(modifier) {
@@ -230,7 +231,7 @@ fun OrbView(
             drawRing(ringB, RING_B_DOTS, false, t, c, r, stroke, ringColor, pts, tmp)
         }
 
-        drawSphere(palette, t, c, r, grain, layerPaint, tmp)
+        drawSphere(palette, t, c, r, grain, layerPaint, tmp, dim)
 
         if (rings) {
             drawRing(ringA, RING_A_DOTS, true, t, c, r, stroke, ringColor, pts, tmp)
@@ -242,6 +243,7 @@ fun OrbView(
 private fun DrawScope.drawSphere(
     palette: PlanetPalette, t: Float, c: Offset, r: Float, grain: ShaderBrush, layerPaint: Paint,
     tmp: FloatArray,
+    dim: Float,
 ) {
     val bounds = Rect(c.x - r, c.y - r, c.x + r, c.y + r)
     drawIntoCanvas { canvas ->
@@ -307,6 +309,8 @@ private fun DrawScope.drawSphere(
             ),
             radius = r, center = c, blendMode = BlendMode.SrcAtop,
         )
+        // Dim the whole planet a little so it sits quietly in the dark UI
+        if (dim > 0f) drawCircle(Color.Black.copy(alpha = dim), radius = r, center = c, blendMode = BlendMode.SrcAtop)
         // Grain
         drawCircle(brush = grain, radius = r, center = c, blendMode = BlendMode.SrcAtop)
 
