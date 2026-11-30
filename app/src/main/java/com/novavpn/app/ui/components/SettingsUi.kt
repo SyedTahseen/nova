@@ -195,16 +195,9 @@ fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
     )
 }
 
-/** Heading above a [SettingsGroup]. */
+/** Heading above a [SettingsGroup]; same look as the section labels elsewhere in the app. */
 @Composable
-fun SettingsHeading(text: String) {
-    Text(
-        text,
-        color = Nova.White,
-        style = NovaType.Heading,
-        modifier = Modifier.padding(start = NovaSpace.Xs, top = NovaSpace.L, bottom = 2.dp),
-    )
-}
+fun SettingsHeading(text: String) = SectionLabel(text)
 
 @Composable
 private fun SettingsRowBase(

@@ -4,11 +4,9 @@ import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -19,14 +17,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.novavpn.app.data.SplitTunnel
 import com.novavpn.app.ui.components.AppearancePicker
-import com.novavpn.app.ui.components.ChevronIcon
-import com.novavpn.app.ui.components.NovaIconPill
 import com.novavpn.app.ui.components.SettingsChoiceRow
 import com.novavpn.app.ui.components.SettingsGlyph
 import com.novavpn.app.ui.components.SettingsGroup
@@ -44,7 +39,7 @@ import com.novavpn.app.ui.theme.NovaType
  * later, one by one.
  */
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onOpenSplitTunnel: () -> Unit) {
+fun SettingsScreen(onOpenSplitTunnel: () -> Unit) {
     val context = LocalContext.current
     val version = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
@@ -62,18 +57,13 @@ fun SettingsScreen(onBack: () -> Unit, onOpenSplitTunnel: () -> Unit) {
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        // Header: back pill + title
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            NovaIconPill(onClick = onBack, label = "Back", width = 64.dp) {
-                ChevronIcon(Nova.White, Modifier.size(22.dp), left = true)
-            }
-            Text(
-                "Settings",
-                color = Nova.White,
-                style = NovaType.ScreenTitle,
-                modifier = Modifier.padding(start = 16.dp),
-            )
-        }
+        // Header: title only (Back is the system back gesture)
+        Text(
+            "Settings",
+            color = Nova.White,
+            style = NovaType.ScreenTitle,
+            modifier = Modifier.padding(start = 4.dp),
+        )
 
         SettingsHeading("Appearance")
         AppearancePicker(ThemeChoice.valueOf(theme)) { theme = it.name }

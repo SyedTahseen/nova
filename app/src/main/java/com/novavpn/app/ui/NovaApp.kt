@@ -126,7 +126,7 @@ fun NovaApp(
                     },
                 )
 
-                Screen.Settings -> SettingsScreen(onBack = { goBack() }, onOpenSplitTunnel = { sub = "apps" })
+                Screen.Settings -> SettingsScreen(onOpenSplitTunnel = { sub = "apps" })
 
                 Screen.Apps -> SplitTunnelScreen(onBack = { goBack() })
 
