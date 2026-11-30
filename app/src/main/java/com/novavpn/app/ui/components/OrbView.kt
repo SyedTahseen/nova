@@ -124,15 +124,11 @@ fun OrbView(modifier: Modifier = Modifier, speed: Float = 1f) {
         val c = center
         val r = size.minDimension / 2f * 0.76f      // sphere radius on screen
 
-        // The picture has a transparent middle, so what shows through it depends on the theme: nothing on dark
-        // (the dark background itself), a light lime body on light so the sphere does not look empty.
-        val body = if (Nova.isDark) 0f else 0.30f
-
         // Bloom around the rim
         drawCircle(
             brush = Brush.radialGradient(
-                0.0f to Nova.Lime.copy(alpha = body),       // behind the sphere
-                0.70f to Nova.Lime.copy(alpha = body),
+                0.0f to Color.Transparent,                  // nothing behind the sphere: its middle is transparent
+                0.70f to Color.Transparent,
                 0.757f to Nova.Lime.copy(alpha = 0.45f),    // brightest right at the rim (1 / 1.32), no gap
                 0.80f to Nova.Lime.copy(alpha = 0.22f),
                 0.87f to Nova.Lime.copy(alpha = 0.07f),
