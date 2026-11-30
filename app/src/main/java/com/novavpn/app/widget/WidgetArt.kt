@@ -121,24 +121,24 @@ internal object WidgetArt {
 
     private fun drawOrb(ctx: Context, canvas: Canvas, dst: RectF, on: Boolean, accent: com.novavpn.app.data.AccentChoice) {
         // The orb image is 1024 px wide; decode it no bigger than needed.
+        val orbRes = com.novavpn.app.ui.components.orbDrawable(accent)
         val target = dst.width().roundToInt().coerceAtLeast(1)
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true; inScaled = false }
-        BitmapFactory.decodeResource(ctx.resources, R.drawable.orb, bounds)
+        BitmapFactory.decodeResource(ctx.resources, orbRes, bounds)
         var sample = 1
         while (bounds.outWidth / (sample * 2) >= target) sample *= 2
         val orb = BitmapFactory.decodeResource(
-            ctx.resources, R.drawable.orb,
+            ctx.resources, orbRes,
             BitmapFactory.Options().apply { inSampleSize = sample; inScaled = false },
         ) ?: return
-        val shown = com.novavpn.app.data.OrbTint.tinted(orb, accent)   // same bitmap back for lime
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         if (!on) {
             val grey = ColorMatrix().apply { setSaturation(0f) }
             grey.postConcat(ColorMatrix(floatArrayOf(.55f, 0f, 0f, 0f, 0f, 0f, .55f, 0f, 0f, 0f, 0f, 0f, .55f, 0f, 0f, 0f, 0f, 0f, 1f, 0f)))
             paint.colorFilter = ColorMatrixColorFilter(grey)
         }
-        canvas.drawBitmap(shown, null, dst, paint)
-        if (shown !== orb) orb.recycle()   // a tinted copy is cached and kept; the original is not
+        canvas.drawBitmap(orb, null, dst, paint)
+        orb.recycle()
     }
 
     private fun withAlpha(color: Int, alpha: Float): Int =
