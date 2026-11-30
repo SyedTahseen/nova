@@ -7,11 +7,14 @@ import androidx.lifecycle.viewModelScope
 import com.novavpn.app.core.Countries
 import com.novavpn.app.core.ServerLink
 import com.novavpn.app.data.AppSettings
+import com.novavpn.app.data.DnsChoice
 import com.novavpn.app.data.Region
 import com.novavpn.app.data.RegionRepository
 import com.novavpn.app.data.Subscription
 import com.novavpn.app.data.SubscriptionClient
 import com.novavpn.app.data.ThemeChoice
+import com.novavpn.app.vpn.VpnController
+import com.novavpn.app.vpn.VpnStatus
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -65,10 +68,36 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _autoReconnect = MutableStateFlow(AppSettings.autoReconnect(app))
     val autoReconnect: StateFlow<Boolean> = _autoReconnect.asStateFlow()
 
+    private val _dns = MutableStateFlow(AppSettings.dns(app))
+    val dns: StateFlow<DnsChoice> = _dns.asStateFlow()
+
+    private val _allowLan = MutableStateFlow(AppSettings.allowLan(app))
+    val allowLan: StateFlow<Boolean> = _allowLan.asStateFlow()
+
+    private val _ipv6 = MutableStateFlow(AppSettings.ipv6(app))
+    val ipv6: StateFlow<Boolean> = _ipv6.asStateFlow()
+
+    private val _mtu = MutableStateFlow(AppSettings.mtu(app))
+    val mtu: StateFlow<Int> = _mtu.asStateFlow()
+
     fun setTheme(v: ThemeChoice) { _theme.value = v; AppSettings.setTheme(getApplication(), v) }
     fun setAutoConnect(v: Boolean) { _autoConnect.value = v; AppSettings.setAutoConnect(getApplication(), v) }
     fun setKillSwitch(v: Boolean) { _killSwitch.value = v; AppSettings.setKillSwitch(getApplication(), v) }
     fun setAutoReconnect(v: Boolean) { _autoReconnect.value = v; AppSettings.setAutoReconnect(getApplication(), v) }
+
+    // Network settings shape the tunnel interface, so a change while connected re-establishes it.
+    fun setDns(v: DnsChoice) { if (v != _dns.value) { _dns.value = v; AppSettings.setDns(getApplication(), v); reapplyNetwork() } }
+    fun setAllowLan(v: Boolean) { if (v != _allowLan.value) { _allowLan.value = v; AppSettings.setAllowLan(getApplication(), v); reapplyNetwork() } }
+    fun setIpv6(v: Boolean) { if (v != _ipv6.value) { _ipv6.value = v; AppSettings.setIpv6(getApplication(), v); reapplyNetwork() } }
+    fun setMtu(v: Int) { if (v != _mtu.value) { _mtu.value = v; AppSettings.setMtu(getApplication(), v); reapplyNetwork() } }
+
+    /** Reconnects to the current server so new network settings take effect right away. */
+    private fun reapplyNetwork() {
+        val st = VpnController.state.value
+        if (st.status != VpnStatus.Connected && st.status != VpnStatus.Connecting && st.status != VpnStatus.Blocked) return
+        val region = _regions.value.firstOrNull { it.id == st.regionId } ?: return
+        VpnController.connect(getApplication(), region)
+    }
 
     // --- servers ------------------------------------------------------------------------------
 

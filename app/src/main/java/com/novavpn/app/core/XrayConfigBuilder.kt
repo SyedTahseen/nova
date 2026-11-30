@@ -6,17 +6,26 @@ import org.json.JSONObject
 /** Builds the Xray JSON config: one TUN inbound -> proxy outbound for the selected server. */
 object XrayConfigBuilder {
 
-    fun build(server: ServerLink, logPath: String? = null): String {
+    /**
+     * [dnsServers], [mtu] and [ipv6] come from the Network settings. With IPv6 off, IPv6 packets still
+     * enter the tunnel (so they can't leave on the real network) and are dropped here.
+     */
+    fun build(
+        server: ServerLink,
+        logPath: String? = null,
+        dnsServers: List<String> = listOf("1.1.1.1", "8.8.8.8"),
+        mtu: Int = 1500,
+        ipv6: Boolean = true,
+    ): String {
         val root = JSONObject()
 
         val log = JSONObject().put("loglevel", "warning")
         logPath?.let { log.put("error", it) }
         root.put("log", log)
 
-        root.put(
-            "dns",
-            JSONObject().put("servers", JSONArray().put("1.1.1.1").put("8.8.8.8")),
-        )
+        val dns = JSONObject().put("servers", JSONArray(dnsServers))
+        if (!ipv6) dns.put("queryStrategy", "UseIPv4")
+        root.put("dns", dns)
 
         val tunInbound = JSONObject()
             .put("tag", "tun-in")
@@ -25,7 +34,7 @@ object XrayConfigBuilder {
                 "settings",
                 JSONObject()
                     .put("name", "xray0")
-                    .put("MTU", 1500)
+                    .put("MTU", mtu)
                     .put("userLevel", 0),
             )
             .put(
@@ -44,10 +53,11 @@ object XrayConfigBuilder {
                 .put(JSONObject().put("tag", "block").put("protocol", "blackhole")),
         )
 
-        root.put(
-            "routing",
-            JSONObject().put("domainStrategy", "AsIs").put("rules", JSONArray()),
-        )
+        val rules = JSONArray()
+        if (!ipv6) {
+            rules.put(JSONObject().put("type", "field").put("ip", JSONArray().put("::/0")).put("outboundTag", "block"))
+        }
+        root.put("routing", JSONObject().put("domainStrategy", "AsIs").put("rules", rules))
 
         return root.toString()
     }

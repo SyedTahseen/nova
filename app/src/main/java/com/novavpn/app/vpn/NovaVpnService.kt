@@ -156,10 +156,12 @@ class NovaVpnService : VpnService() {
 
             val logFile = XrayCore.logFile(applicationContext)
             runCatching { logFile.delete() }
-            val config = XrayConfigBuilder.build(server, logFile.absolutePath)
+            // One snapshot of the Network settings for both the interface and the Xray config.
+            val net = TunnelNetwork.load(applicationContext)
+            val config = XrayConfigBuilder.build(server, logFile.absolutePath, net.xrayDns, net.mtu, net.ipv6)
 
             // Establishing again replaces the previous interface, so a blocking one never has a gap.
-            val pfd = newBuilder(t.label).establish() ?: error("VPN permission was revoked")
+            val pfd = newBuilder(t.label, net).establish() ?: error("VPN permission was revoked")
             val previous = tun
             tun = pfd
             runCatching { previous?.close() }
@@ -224,16 +226,9 @@ class NovaVpnService : VpnService() {
         stopSelf()
     }
 
-    private fun newBuilder(label: String): Builder {
-        val builder = Builder()
-            .setSession(label)
-            .setMtu(1500)
-            .addAddress("10.10.14.1", 30)
-            .addRoute("0.0.0.0", 0)
-            .addAddress("fd00:10:14::1", 126)
-            .addRoute("::", 0)
-            .addDnsServer("1.1.1.1")
-            .addDnsServer("8.8.8.8")
+    private fun newBuilder(label: String, net: TunnelNetwork.Config = TunnelNetwork.load(applicationContext)): Builder {
+        val builder = Builder().setSession(label)
+        TunnelNetwork.apply(builder, net)
         // Split tunneling; also keeps Xray's own outbound sockets out of the tunnel.
         SplitTunnel.apply(builder, applicationContext)
         return builder

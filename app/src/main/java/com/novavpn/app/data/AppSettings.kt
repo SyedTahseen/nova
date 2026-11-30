@@ -4,6 +4,18 @@ import android.content.Context
 
 enum class ThemeChoice(val label: String) { System("System"), Light("Light"), Dark("Dark") }
 
+/** Which DNS servers apps use while the VPN is on. [System] follows the network the phone is on. */
+enum class DnsChoice(
+    val label: String,
+    val v4: List<String>,
+    val v6: List<String>,
+) {
+    System("System", emptyList(), emptyList()),
+    Cloudflare("Cloudflare", listOf("1.1.1.1", "1.0.0.1"), listOf("2606:4700:4700::1111", "2606:4700:4700::1001")),
+    Google("Google", listOf("8.8.8.8", "8.8.4.4"), listOf("2001:4860:4860::8888", "2001:4860:4860::8844")),
+    Quad9("Quad9", listOf("9.9.9.9", "149.112.112.112"), listOf("2620:fe::fe", "2620:fe::9")),
+}
+
 /**
  * User settings, saved in the app's preferences. The UI reads them through [com.novavpn.app.MainViewModel];
  * the VPN service reads the ones it needs straight from here when it connects.
@@ -13,6 +25,14 @@ object AppSettings {
     private const val KEY_AUTO_CONNECT = "auto_connect"
     private const val KEY_KILL_SWITCH = "kill_switch"
     private const val KEY_AUTO_RECONNECT = "auto_reconnect"
+    private const val KEY_DNS = "dns"
+    private const val KEY_ALLOW_LAN = "allow_lan"
+    private const val KEY_IPV6 = "ipv6"
+    private const val KEY_MTU = "mtu"
+
+    /** MTU values offered in Settings. */
+    val MTU_OPTIONS = listOf(1280, 1400, 1500)
+    const val DEFAULT_MTU = 1500
 
     private fun prefs(c: Context) = c.getSharedPreferences("nova", Context.MODE_PRIVATE)
 
@@ -32,4 +52,20 @@ object AppSettings {
     /** Re-establish the tunnel by itself when it drops or the network changes. */
     fun autoReconnect(c: Context): Boolean = prefs(c).getBoolean(KEY_AUTO_RECONNECT, true)
     fun setAutoReconnect(c: Context, v: Boolean) = prefs(c).edit().putBoolean(KEY_AUTO_RECONNECT, v).apply()
+
+    /** DNS servers used inside the tunnel. */
+    fun dns(c: Context): DnsChoice =
+        runCatching { DnsChoice.valueOf(prefs(c).getString(KEY_DNS, "") ?: "") }.getOrDefault(DnsChoice.System)
+    fun setDns(c: Context, v: DnsChoice) = prefs(c).edit().putString(KEY_DNS, v.name).apply()
+
+    /** Keep local-network traffic (router, printers, casting, 192.168.x.x ...) out of the tunnel. */
+    fun allowLan(c: Context): Boolean = prefs(c).getBoolean(KEY_ALLOW_LAN, true)
+    fun setAllowLan(c: Context, v: Boolean) = prefs(c).edit().putBoolean(KEY_ALLOW_LAN, v).apply()
+
+    /** Off: IPv6 is still captured by the tunnel (so it can't leak) but dropped, so apps use IPv4. */
+    fun ipv6(c: Context): Boolean = prefs(c).getBoolean(KEY_IPV6, false)
+    fun setIpv6(c: Context, v: Boolean) = prefs(c).edit().putBoolean(KEY_IPV6, v).apply()
+
+    fun mtu(c: Context): Int = prefs(c).getInt(KEY_MTU, DEFAULT_MTU).takeIf { it in MTU_OPTIONS } ?: DEFAULT_MTU
+    fun setMtu(c: Context, v: Int) = prefs(c).edit().putInt(KEY_MTU, v).apply()
 }

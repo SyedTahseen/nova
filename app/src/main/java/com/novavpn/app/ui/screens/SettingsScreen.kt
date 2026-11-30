@@ -2,8 +2,14 @@ package com.novavpn.app.ui.screens
 
 import android.content.Intent
 import android.provider.Settings
-import android.widget.Toast
+import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,13 +31,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.novavpn.app.MainViewModel
+import com.novavpn.app.data.AppSettings
+import com.novavpn.app.data.DnsChoice
 import com.novavpn.app.data.SplitTunnel
+import com.novavpn.app.data.Support
 import com.novavpn.app.ui.components.AppearancePicker
 import com.novavpn.app.ui.components.SettingsChoiceRow
 import com.novavpn.app.ui.components.SettingsGlyph
 import com.novavpn.app.ui.components.SettingsGroup
 import com.novavpn.app.ui.components.SettingsHeading
-import com.novavpn.app.ui.components.SettingsInfoRow
 import com.novavpn.app.ui.components.SettingsLinkRow
 import com.novavpn.app.ui.components.NovaDialog
 import com.novavpn.app.ui.components.SettingsToggleRow
@@ -39,7 +47,7 @@ import com.novavpn.app.ui.theme.Nova
 import com.novavpn.app.ui.theme.NovaType
 
 /**
- * Settings. Appearance, Connection and Split tunneling are real. The remaining sections are
+ * Settings. Appearance, Connection, Network and Split tunneling are real. The remaining sections are
  * placeholders for now: their values are remembered while the screen is open but not yet wired
  * to the VPN service. Each one gets connected later, one by one.
  */
@@ -54,7 +62,14 @@ fun SettingsScreen(vm: MainViewModel, onOpenSplitTunnel: () -> Unit) {
     val autoConnect by vm.autoConnect.collectAsStateWithLifecycle()
     val killSwitch by vm.killSwitch.collectAsStateWithLifecycle()
     val autoReconnect by vm.autoReconnect.collectAsStateWithLifecycle()
+    val dns by vm.dns.collectAsStateWithLifecycle()
+    val allowLan by vm.allowLan.collectAsStateWithLifecycle()
+    val ipv6 by vm.ipv6.collectAsStateWithLifecycle()
+    val mtu by vm.mtu.collectAsStateWithLifecycle()
     var killSwitchInfo by rememberSaveable { mutableStateOf(false) }
+    var licenses by rememberSaveable { mutableStateOf(false) }
+
+    if (licenses) LicensesDialog { licenses = false }
 
     if (killSwitchInfo) {
         NovaDialog(
@@ -120,10 +135,25 @@ fun SettingsScreen(vm: MainViewModel, onOpenSplitTunnel: () -> Unit) {
 
         SettingsHeading("Network")
         SettingsGroup {
-            Choice(SettingsGlyph.Globe, "DNS", listOf("System", "Cloudflare", "Google", "Quad9"), "System")
-            Toggle(SettingsGlyph.Server, "Allow LAN access", true)
-            Toggle(SettingsGlyph.Globe, "IPv6", false)
-            Choice(SettingsGlyph.Sliders, "MTU", listOf("1280", "1400", "1500"), "1500", divider = false)
+            SettingsChoiceRow(
+                SettingsGlyph.Globe, "DNS", DnsChoice.entries.map { it.label }, dns.label,
+                { label -> DnsChoice.entries.firstOrNull { it.label == label }?.let(vm::setDns) },
+                subtitle = if (dns == DnsChoice.System) "Uses your network's DNS servers" else null,
+            )
+            SettingsToggleRow(
+                SettingsGlyph.Server, "Allow LAN access", allowLan, { vm.setAllowLan(it) },
+                subtitle = "Reach your router, printers and cast devices without the VPN",
+            )
+            SettingsToggleRow(
+                SettingsGlyph.Globe, "IPv6", ipv6, { vm.setIpv6(it) },
+                subtitle = if (ipv6) "Apps can use IPv6 through the VPN" else "Off: apps use IPv4 only, IPv6 is blocked",
+            )
+            SettingsChoiceRow(
+                SettingsGlyph.Sliders, "MTU", AppSettings.MTU_OPTIONS.map { it.toString() }, mtu.toString(),
+                { v -> v.toIntOrNull()?.let(vm::setMtu) },
+                subtitle = "Lower it if some sites load slowly or stall",
+                divider = false,
+            )
         }
 
         SettingsHeading("Apps")
@@ -143,10 +173,37 @@ fun SettingsScreen(vm: MainViewModel, onOpenSplitTunnel: () -> Unit) {
             Choice(SettingsGlyph.Text, "Language", listOf("English", "Русский", "فارسی", "中文"), "English", divider = false)
         }
 
-        SettingsHeading("About")
+        SettingsHeading("Support")
         SettingsGroup {
-            SettingsInfoRow(SettingsGlyph.Info, "Nova VPN", "Version $version")
-            Soon(SettingsGlyph.Doc, "Privacy policy", divider = false)
+            SettingsLinkRow(
+                SettingsGlyph.Text, "Contact support",
+                onClick = { Support.contact(context) },
+                subtitle = "Questions, help with setup",
+            )
+            SettingsLinkRow(
+                SettingsGlyph.Bolt, "Report an issue",
+                onClick = { Support.reportIssue(context, vm.region(vm.selectedId.value)?.link) },
+                subtitle = "Sends your app version and connection details",
+                divider = false,
+            )
+        }
+
+        // Footer: version and licenses
+        Column(
+            Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text("App version: $version", color = Nova.TextMuted, style = NovaType.Secondary)
+            Text(
+                "Third party licenses",
+                color = LinkBlue,
+                style = NovaType.Secondary,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable { licenses = true }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+            )
         }
     }
 }
@@ -177,21 +234,42 @@ private fun Choice(
     SettingsChoiceRow(glyph, title, options, value, { value = it }, divider = divider)
 }
 
-/** A row for a feature that is not built yet; tapping it says so. */
+private val LinkBlue = Color(0xFF5B8DEF)
+
+private class License(val name: String, val license: String, val url: String)
+
+private val LICENSES = listOf(
+    License("Xray-core", "MPL-2.0", "https://github.com/XTLS/Xray-core/blob/main/LICENSE"),
+    License("AndroidLibXrayLite", "MPL-2.0", "https://github.com/2dust/AndroidLibXrayLite/blob/main/LICENSE"),
+    License("Jetpack Compose, AndroidX, CameraX", "Apache-2.0", "https://www.apache.org/licenses/LICENSE-2.0"),
+    License("Kotlin, kotlinx.coroutines", "Apache-2.0", "https://www.apache.org/licenses/LICENSE-2.0"),
+    License("ML Kit Barcode Scanning", "ML Kit Terms of Service", "https://developers.google.com/ml-kit/terms"),
+)
+
+/** Lists the open-source components the app uses; tapping one opens its license text. */
 @Composable
-private fun Soon(
-    glyph: SettingsGlyph,
-    title: String,
-    subtitle: String? = null,
-    value: String? = null,
-    divider: Boolean = true,
-) {
+private fun LicensesDialog(onClose: () -> Unit) {
     val context = LocalContext.current
-    SettingsLinkRow(
-        glyph, title,
-        onClick = { Toast.makeText(context, "$title is coming soon", Toast.LENGTH_SHORT).show() },
-        value = value,
-        subtitle = subtitle,
-        divider = divider,
+    NovaDialog(
+        title = "Third party licenses",
+        onDismissRequest = onClose,
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                LICENSES.forEach { l ->
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(l.url))) } }
+                            .padding(vertical = 8.dp, horizontal = 4.dp),
+                    ) {
+                        Text(l.name, color = Nova.White, style = NovaType.Secondary)
+                        Text(l.license, color = LinkBlue, style = NovaType.Secondary)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text("Close", color = Nova.White) } },
+        dismissButton = {},
     )
 }
