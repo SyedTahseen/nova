@@ -9,6 +9,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -19,6 +20,9 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.res.imageResource
 import com.novavpn.app.R
+import com.novavpn.app.data.OrbTint
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.novavpn.app.ui.theme.Nova
 import kotlin.math.abs
 import kotlin.math.cos
@@ -98,7 +102,16 @@ private class Current {
 @Composable
 fun OrbView(modifier: Modifier = Modifier, speed: Float = 1f) {
     val image = ImageBitmap.imageResource(R.drawable.orb)
-    val bitmap = remember(image) { image.asAndroidBitmap() }
+    val source = remember(image) { image.asAndroidBitmap() }
+    // The picture is lime; for any other accent it is recoloured once (off the main thread) and cached.
+    val accent = Nova.Accent
+    val bitmap by produceState<android.graphics.Bitmap?>(
+        initialValue = if (accent == com.novavpn.app.data.AccentChoice.Lime) source else null,
+        source, accent,
+    ) {
+        value = if (accent == com.novavpn.app.data.AccentChoice.Lime) source
+        else withContext(Dispatchers.Default) { OrbTint.tinted(source, accent) }
+    }
     val current = remember { Current() }
     val verts = remember { FloatArray((GRID + 1) * (GRID + 1) * 2) }
     // ADD blends the two copies by plain addition (premultiplied), so weights that sum to 1 give exactly the
@@ -150,11 +163,12 @@ fun OrbView(modifier: Modifier = Modifier, speed: Float = 1f) {
         // separate "still" copy or clip edge (that clip edge was the thin ring around the orb).
         val p2 = (t + 0.5f) % 1f
         val w2 = smoothstep(0f, 1f, 1f - abs(2f * p2 - 1f))
+        val bmp = bitmap ?: return@Canvas      // recolouring the picture for a new accent; the bloom shows meanwhile
         drawIntoCanvas { canvas ->
             val nc = canvas.nativeCanvas
             val save = nc.saveLayer(c.x - r * 1.05f, c.y - r * 1.05f, c.x + r * 1.05f, c.y + r * 1.05f, null)
-            drawCopy(bitmap, current, verts, paint, t, 1f - w2, c.x, c.y, r)
-            drawCopy(bitmap, current, verts, paint, p2, w2, c.x, c.y, r)
+            drawCopy(bmp, current, verts, paint, t, 1f - w2, c.x, c.y, r)
+            drawCopy(bmp, current, verts, paint, p2, w2, c.x, c.y, r)
             nc.restoreToCount(save)
         }
     }

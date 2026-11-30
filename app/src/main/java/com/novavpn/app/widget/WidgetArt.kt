@@ -48,7 +48,7 @@ internal object WidgetArt {
     )
 
     /** Returns the art for a card of [widthDp] x [heightDp], or null if it couldn't be drawn. */
-    fun render(ctx: Context, widthDp: Int, heightDp: Int, on: Boolean): Bitmap? = runCatching {
+    fun render(ctx: Context, widthDp: Int, heightDp: Int, on: Boolean, accent: com.novavpn.app.data.AccentChoice = com.novavpn.app.data.AccentChoice.Lime): Bitmap? = runCatching {
         val density = ctx.resources.displayMetrics.density
         var w = (widthDp * density).roundToInt().coerceAtLeast(1)
         var h = (heightDp * density).roundToInt().coerceAtLeast(1)
@@ -92,7 +92,7 @@ internal object WidgetArt {
         rings.forEach { arc(it, it.frontStart, dimAlpha); arc(it, it.backStart, dimAlpha) }
 
         // 2. The orb itself (greyed out while the VPN is off).
-        drawOrb(ctx, canvas, RectF(cx - r, cy - r, cx + r, cy + r), on)
+        drawOrb(ctx, canvas, RectF(cx - r, cy - r, cx + r, cy + r), on, accent)
 
         // 3. Front arcs: soft outside the orb, bright where they cross it.
         rings.forEach { arc(it, it.frontStart, outsideAlpha) }
@@ -119,7 +119,7 @@ internal object WidgetArt {
         bmp
     }.getOrNull()
 
-    private fun drawOrb(ctx: Context, canvas: Canvas, dst: RectF, on: Boolean) {
+    private fun drawOrb(ctx: Context, canvas: Canvas, dst: RectF, on: Boolean, accent: com.novavpn.app.data.AccentChoice) {
         // The orb image is 1024 px wide; decode it no bigger than needed.
         val target = dst.width().roundToInt().coerceAtLeast(1)
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true; inScaled = false }
@@ -130,14 +130,15 @@ internal object WidgetArt {
             ctx.resources, R.drawable.orb,
             BitmapFactory.Options().apply { inSampleSize = sample; inScaled = false },
         ) ?: return
+        val shown = com.novavpn.app.data.OrbTint.tinted(orb, accent)   // same bitmap back for lime
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         if (!on) {
             val grey = ColorMatrix().apply { setSaturation(0f) }
             grey.postConcat(ColorMatrix(floatArrayOf(.55f, 0f, 0f, 0f, 0f, 0f, .55f, 0f, 0f, 0f, 0f, 0f, .55f, 0f, 0f, 0f, 0f, 0f, 1f, 0f)))
             paint.colorFilter = ColorMatrixColorFilter(grey)
         }
-        canvas.drawBitmap(orb, null, dst, paint)
-        orb.recycle()
+        canvas.drawBitmap(shown, null, dst, paint)
+        if (shown !== orb) orb.recycle()   // a tinted copy is cached and kept; the original is not
     }
 
     private fun withAlpha(color: Int, alpha: Float): Int =
