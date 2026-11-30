@@ -23,8 +23,6 @@ import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.platform.LocalDensity
@@ -58,18 +56,6 @@ class PlanetPalette(
     val frost: Color = Color(0xFFE6DDF2),
 ) {
     companion object {
-        /**
-         * The design's planet with [accent] as its dominant colour: the big central patch and the warm lower part of
-         * the base are the accent (and a lighter shade of it); the violet, magenta and yellow patches stay as designed.
-         */
-        fun withAccent(accent: Color): PlanetPalette {
-            val light = lerp(accent, Color.White, 0.22f)
-            return PlanetPalette(
-                base = listOf(Design.base[0], Design.base[1], accent, light),
-                blobs = listOf(Design.blobs[0], Design.blobs[1], accent, light, Design.blobs[4]),
-            )
-        }
-
         val Design = PlanetPalette(
             base = listOf(Color(0xFF7B5AA6), Color(0xFFC23A85), Color(0xFFEC3F2C), Color(0xFFF48A10)),
             blobs = listOf(
@@ -188,7 +174,7 @@ private fun grainBrush(): ShaderBrush {
 }
 
 /**
- * The planet with its rings, coloured from the app's accent colour. The sphere is drawn at 76% of the view's size, leaving room for the rings.
+ * The planet with its rings. The sphere is drawn at 76% of the view's size, leaving room for the rings.
  * [speed] > 1 makes everything move faster (used while connecting). [rings] = false draws the sphere alone.
  */
 @Composable
@@ -196,7 +182,7 @@ fun OrbView(
     modifier: Modifier = Modifier,
     speed: Float = 1f,
     rings: Boolean = true,
-    palette: PlanetPalette = remember(Nova.Lime) { PlanetPalette.withAccent(Nova.Lime) },
+    palette: PlanetPalette = PlanetPalette.Design,
 ) {
     val grain = remember { grainBrush() }
     val layerPaint = remember { Paint() }

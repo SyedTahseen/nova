@@ -49,7 +49,7 @@ internal object WidgetArt {
     )
 
     /** Returns the art for a card of [widthDp] x [heightDp], or null if it couldn't be drawn. */
-    fun render(ctx: Context, widthDp: Int, heightDp: Int, on: Boolean, accent: com.novavpn.app.data.AccentChoice = com.novavpn.app.data.AccentChoice.Lime): Bitmap? = runCatching {
+    fun render(ctx: Context, widthDp: Int, heightDp: Int, on: Boolean): Bitmap? = runCatching {
         val density = ctx.resources.displayMetrics.density
         var w = (widthDp * density).roundToInt().coerceAtLeast(1)
         var h = (heightDp * density).roundToInt().coerceAtLeast(1)
@@ -90,7 +90,7 @@ internal object WidgetArt {
         }
 
         // 0. Glow around the planet (only while the VPN is on).
-        val pal = PlanetPalette.withAccent(androidx.compose.ui.graphics.Color(accent.fillDark))
+        val pal = PlanetPalette.Design
         if (on) drawGlow(canvas, cx, cy, r, pal)
 
         // 1. Rings behind the orb.

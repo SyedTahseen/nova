@@ -65,6 +65,7 @@ import com.novavpn.app.ui.components.PILL_OVERLAY_ALPHA
 import com.novavpn.app.ui.components.chipSurface
 import com.novavpn.app.ui.components.SlideDirection
 import com.novavpn.app.ui.components.SlideToggle
+import com.novavpn.app.ui.components.StarField
 import com.novavpn.app.ui.theme.Nova
 import com.novavpn.app.vpn.Speed
 import com.novavpn.app.vpn.VpnState
@@ -105,6 +106,8 @@ fun ConnectedScreen(
             .fillMaxSize()
             .background(Nova.Black),
     ) {
+        StarField(Modifier.fillMaxSize())
+
         Column(
             Modifier
                 .fillMaxSize()
@@ -126,9 +129,8 @@ fun ConnectedScreen(
                 ) {
                     OrbView(Modifier.fillMaxSize(), speed = if (live) 1f else 2.5f)
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        val onPlanet = Nova.OnLime   // readable on the accent-coloured planet (dark or white, by brightness)
                         val statusColor by animateColorAsState(
-                            if (live) onPlanet else onPlanet.copy(alpha = 0.85f),   // text sits on the planet: dark on bright accents
+                            if (live) Color.White else Color.White.copy(alpha = 0.85f),   // text sits on the planet, so always white
                             tween(Motion.Long, easing = Motion.Standard), label = "statusColor",
                         )
                         AnimatedContent(
@@ -141,7 +143,7 @@ fun ConnectedScreen(
                         Spacer(Modifier.height(8.dp))
                         Text(
                             formatElapsed(elapsedSec),
-                            color = Nova.OnLime,
+                            color = Color.White,
                             style = NovaType.Timer,
                             textAlign = TextAlign.Center,
                         )
