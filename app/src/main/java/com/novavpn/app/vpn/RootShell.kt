@@ -19,6 +19,13 @@ object RootShell {
                 .filter { it.startsWith("FAIL:") }
                 .map { it.removePrefix("FAIL:").trim() }
                 .toList()
+
+        /** Lines the script printed as `WARN: <command>`: something that failed but doesn't stop the connection. */
+        val warnings: List<String>
+            get() = output.lineSequence()
+                .filter { it.startsWith("WARN:") }
+                .map { it.removePrefix("WARN:").trim() }
+                .toList()
     }
 
     /** Sends [script] to a root shell and waits for it to finish. */

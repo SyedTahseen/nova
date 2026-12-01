@@ -178,6 +178,11 @@ class NovaVpnService : VpnService() {
 
                 delay(600)
                 check(XrayCore.isRunning) { "Xray core failed to start" }
+                // The core can report "running" without having opened the inbound. Redirecting traffic to a
+                // port nobody listens on would cut the internet, so make sure it is really there first.
+                check(RootProxy.waitListening(ports.tcp)) {
+                    "Xray started but isn't listening on 127.0.0.1:${ports.tcp}. This libv2ray build may not support running without a TUN."
+                }
 
                 // The rules go in last: until then nothing points at the proxy.
                 RootProxy.apply(applicationContext, ports, net)?.let { error(it) }
@@ -203,7 +208,10 @@ class NovaVpnService : VpnService() {
             }
 
             VpnController.update {
-                VpnState(VpnStatus.Connected, t.id, t.label, connectedAtMs = System.currentTimeMillis())
+                VpnState(
+                    VpnStatus.Connected, t.id, t.label, connectedAtMs = System.currentTimeMillis(),
+                    warning = if (AppSettings.rootMode(applicationContext)) RootProxy.lastWarning else null,
+                )
             }
             notifyUpdate(notification("Connected", t.label))
             startSpeedMonitor()

@@ -10,10 +10,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.DatagramSocket
 import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.Socket
 import java.net.ServerSocket
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
@@ -60,6 +63,11 @@ object RootProxy {
     @Volatile private var verified = false
     private val applying = AtomicInteger(0)
 
+    /** Set by [apply] when it worked but something non-fatal didn't (for example IPv6 couldn't be blocked); shown on the Connected screen. */
+    @Volatile
+    var lastWarning: String? = null
+        private set
+
     /** True while redirect rules are installed. */
     @Volatile
     var isActive = false
@@ -89,6 +97,17 @@ object RootProxy {
     private fun loopback(): InetAddress = InetAddress.getByName("127.0.0.1")
     private fun freeTcpPort(): Int = ServerSocket(0, 1, loopback()).use { it.localPort }
     private fun freeUdpPort(): Int = DatagramSocket(0, loopback()).use { it.localPort }
+
+    /** True once something accepts connections on 127.0.0.1:[port]; waits up to [timeoutMs] for Xray to bind it. */
+    suspend fun waitListening(port: Int, timeoutMs: Long = 6000): Boolean = withContext(Dispatchers.IO) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        var up = false
+        while (!up && System.currentTimeMillis() < deadline) {
+            up = runCatching { Socket().use { it.connect(InetSocketAddress(loopback(), port), 300) } }.isSuccess
+            if (!up) delay(200)
+        }
+        up
+    }
 
     // --- apply / clear ---------------------------------------------------------------------
 
@@ -138,18 +157,28 @@ object RootProxy {
             plan.excludeIps, plan.includeIps,
             listOf("-p udp -j REJECT --reject-with icmp-port-unreachable"),
         )
-        // IPv6: rejected so apps fall back to IPv4. Best effort: not every kernel has ip6tables.
+        // IPv6: rejected so apps fall back to IPv4. A failure here is only a warning, but it matters:
+        // IPv6 that isn't rejected would leave the phone on the real network.
         if (plan.includeIps.isEmpty()) {
+            s += "if command -v ip6tables >/dev/null 2>&1; then"
             s += pipeline(
-                "q", "\$IP6", "filter", "NOVA_6_$next", plan, if (plan.allowLan) LAN_V6 else emptyList(), "::1/128",
+                "w", "\$IP6", "filter", "NOVA_6_$next", plan, if (plan.allowLan) LAN_V6 else emptyList(), "::1/128",
                 emptyList(), emptyList(),
                 listOf(
                     "-p tcp -j REJECT --reject-with tcp-reset",
                     "-p udp -j REJECT --reject-with icmp6-port-unreachable",
                 ),
             )
+            s += "fi"
         }
         s += dropGeneration(previous) // the new rules are live; retire the old ones
+        // Rules only catch new connections. Drop the ones apps already had (and cached DNS answers) so
+        // they reconnect through the proxy instead of carrying on directly.
+        s += listOf(
+            "q conntrack -F",
+            "q ss -t -K state established",
+            "q ndc resolver flushdefaultif",
+        )
         s += writeCleanupScript()
         s += watchdog(Process.myPid())
         s += "echo $OK"
@@ -168,6 +197,9 @@ object RootProxy {
                 else -> "Root command failed. Check that Nova is allowed in your root manager." +
                     result.output.trim().takeIf { it.isNotEmpty() }?.let { "\n${it.take(160)}" }.orEmpty()
             }
+        }
+        lastWarning = result.warnings.takeIf { it.isNotEmpty() }?.let {
+            "IPv6 couldn't be blocked, so some traffic may bypass the proxy (${it.first().take(80)})"
         }
         gen = next
         ports = p
@@ -191,6 +223,7 @@ object RootProxy {
         }
         isActive = false
         ports = null
+        lastWarning = null
     }
 
     // --- what to proxy -----------------------------------------------------------------------
@@ -228,12 +261,13 @@ object RootProxy {
 
     // --- script building -----------------------------------------------------------------------
 
-    /** `q` runs a command quietly, `r` prints "FAIL: <command>" when it fails. */
+    /** `q` runs a command quietly, `r` prints "FAIL: <command>" when it fails, `w` prints "WARN: <command>". */
     private val HEADER = listOf(
         "IPT=\"iptables -w\"",
         "IP6=\"ip6tables -w\"",
         "q() { \"\$@\" >/dev/null 2>&1; }",
         "r() { \"\$@\" || echo \"FAIL: \$*\"; }",
+        "w() { \"\$@\" || echo \"WARN: \$*\"; }",
     )
 
     private fun chains(main: String) = listOf(main, "${main}_A", "${main}_I", "${main}_G")
