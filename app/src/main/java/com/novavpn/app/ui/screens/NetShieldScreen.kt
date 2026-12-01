@@ -19,9 +19,9 @@ import com.novavpn.app.MainViewModel
 import com.novavpn.app.data.PrivateDns
 import com.novavpn.app.ui.components.SettingsGlyph
 import com.novavpn.app.ui.components.SettingsGroup
-import com.novavpn.app.ui.components.SettingsHeading
+import com.novavpn.app.ui.components.SectionLabel
 import com.novavpn.app.ui.components.SettingsLinkRow
-import com.novavpn.app.ui.components.SettingsNote
+import com.novavpn.app.ui.components.NovaNote
 import com.novavpn.app.ui.components.SettingsToggleRow
 import com.novavpn.app.ui.components.NovaPageHeader
 import com.novavpn.app.ui.components.NovaScreen
@@ -43,14 +43,14 @@ fun NetShieldScreen(vm: MainViewModel, onBack: () -> Unit) {
         NovaPageHeader("NetShield", onBack)
         NovaScrollColumn {
 
-        SettingsNote(
+        NovaNote(
             "Blocks ads, trackers and malicious websites while you are connected, by sending DNS lookups " +
                 "to a filtering resolver (AdGuard DNS). Applies right away if you are connected.",
         )
 
         if (privateDns) {
-            SettingsHeading("NetShield is unavailable")
-            SettingsNote(
+            SectionLabel("NetShield is unavailable")
+            NovaNote(
                 "Your device is using a private DNS provider, which overrides the DNS this VPN sets. " +
                     "Turn Private DNS off, or set it to Automatic, to use NetShield.",
             )
@@ -83,7 +83,7 @@ fun NetShieldScreen(vm: MainViewModel, onBack: () -> Unit) {
         }
 
         if (on) {
-            SettingsNote(
+            NovaNote(
                 "NetShield works on domain names, so it can't block ads served from the same domain as the content, " +
                     "and apps that use their own encrypted DNS bypass it. While it is on it replaces the DNS server set in Advanced settings.",
             )

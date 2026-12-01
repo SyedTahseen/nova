@@ -8,6 +8,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import com.novavpn.app.ui.Motion
+import com.novavpn.app.ui.stateSpec
 import com.novavpn.app.ui.Press
 import com.novavpn.app.ui.pressable
 import com.novavpn.app.ui.statusTransition
@@ -130,7 +131,7 @@ fun ConnectedScreen(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         val statusColor by animateColorAsState(
                             if (live) Nova.OnOrb else Nova.OnOrb.copy(alpha = NovaAlpha.Overlay),   // text sits on the planet, so always white
-                            tween(Motion.Long, easing = Motion.Standard), label = "statusColor",
+                            stateSpec(), label = "statusColor",
                         )
                         AnimatedContent(
                             targetState = statusText,
@@ -284,7 +285,7 @@ private fun SpeedBars(samples: List<Float>, refMbps: Float) {
                                 Offset(x + size.height, 0f),
                                 strokeWidth = NovaStroke.Hairline.toPx(),
                             )
-                            x += (NovaSpace.Xs + NovaSpace.Xxs).toPx()
+                            x += NovaSize.SpeedBarHatch.toPx()
                         }
                     }
                 }

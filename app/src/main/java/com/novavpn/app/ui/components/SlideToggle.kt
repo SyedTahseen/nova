@@ -108,7 +108,7 @@ fun SlideToggle(
         Text(
             text = label,
             color = labelColor,
-            style = NovaType.Slider,
+            style = NovaType.Lead,
             modifier = Modifier
                 .align(Alignment.Center)
                 .alpha((1f - p * 1.4f).coerceIn(0f, 1f)),

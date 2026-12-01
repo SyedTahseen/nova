@@ -252,14 +252,6 @@ fun NovaBackButton(onClick: () -> Unit) {
     }
 }
 
-/** Title bar of a settings sub page: a Back arrow and the page title. */
-@Composable
-fun SettingsPageHeader(title: String, onBack: () -> Unit) = NovaPageHeader(title, onBack)
-
-/** Small explanatory text under a heading or group. */
-@Composable
-fun SettingsNote(text: String) = NovaNote(text)
-
 /** Card that holds a group of settings rows. */
 @Composable
 fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
@@ -270,10 +262,6 @@ fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
         content = content,
     )
 }
-
-/** Heading above a [SettingsGroup]; same look as the section labels elsewhere in the app. */
-@Composable
-fun SettingsHeading(text: String) = SectionLabel(text)
 
 @Composable
 private fun SettingsRowBase(
@@ -334,6 +322,7 @@ fun SettingsChoiceRow(
     divider: Boolean = true,
 ) {
     var open by remember { mutableStateOf(false) }
+    val tick = rememberTick()
     Box {
         SettingsRowBase(glyph, title, subtitle, divider, onClick = { open = true }) {
             Text(selected, color = Nova.TextMuted, style = NovaType.Body)
@@ -345,7 +334,7 @@ fun SettingsChoiceRow(
             offset = NovaMenu.OverRow,
         ) {
             options.forEach { o ->
-                NovaMenuItem(o, checked = o == selected) { onSelect(o); open = false }
+                NovaMenuItem(o, checked = o == selected) { if (o != selected) tick(); onSelect(o); open = false }
             }
         }
     }

@@ -45,6 +45,7 @@ import com.novavpn.app.data.Region
 import com.novavpn.app.ui.components.HamburgerIcon
 import com.novavpn.app.ui.components.EmptyStateCard
 import com.novavpn.app.ui.components.chipSurface
+import com.novavpn.app.ui.components.rememberTick
 import com.novavpn.app.ui.components.SlideDirection
 import com.novavpn.app.ui.components.SlideToggle
 import com.novavpn.app.ui.map.WorldMap
@@ -183,10 +184,11 @@ fun HomeScreen(
 @Composable
 private fun RegionChip(region: Region, selected: Boolean, onClick: () -> Unit) {
     val shape = NovaShapes.Pill
+    val tick = rememberTick()
     Row(
         Modifier
             .height(NovaSize.Control)
-            .pressable(shape, Press.Pill, onClick = onClick)
+            .pressable(shape, Press.Pill, onClick = { if (!selected) tick(); onClick() })
             .chipSurface(shape, selected)
             .padding(start = NovaSpace.S, end = NovaSpace.L),
         verticalAlignment = Alignment.CenterVertically,

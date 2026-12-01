@@ -16,7 +16,7 @@ import com.novavpn.app.ui.theme.NovaStroke
 /**
  * Shared pill surface: Nova.Pill fill + Nova.PillBorder outline.
  * Pass [fillAlpha] < 1 for pills that float over the map (menu pill, map label) to make them slightly translucent.
- * Changing [selected] cross-fades the fill and the outline instead of snapping.
+ * Changing [selected] or [focused] cross-fades the fill and the outline instead of snapping.
  */
 fun Modifier.chipSurface(
     shape: Shape,
@@ -24,13 +24,15 @@ fun Modifier.chipSurface(
     fillAlpha: Float = 1f,
     /** Selected fill without transparency, for pills that sit over something that must not show through (the camera). */
     opaque: Boolean = false,
+    /** Text-input focus: only the outline turns accent (the fill stays), exactly like [NovaTextField]. */
+    focused: Boolean = false,
 ): Modifier = composed {
     val fill by animateColorAsState(
         if (selected) (if (opaque) Nova.SelectedFillSolid else Nova.SelectedFill) else Nova.Pill.copy(alpha = fillAlpha),
         stateSpec(), label = "chipFill",
     )
     val outline by animateColorAsState(
-        if (selected) Nova.SelectedBorder else Nova.PillBorder,
+        if (selected || focused) Nova.SelectedBorder else Nova.PillBorder,
         stateSpec(), label = "chipBorder",
     )
     this

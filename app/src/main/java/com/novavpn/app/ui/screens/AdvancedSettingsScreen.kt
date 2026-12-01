@@ -9,9 +9,9 @@ import com.novavpn.app.data.DnsChoice
 import com.novavpn.app.ui.components.SettingsChoiceRow
 import com.novavpn.app.ui.components.SettingsGlyph
 import com.novavpn.app.ui.components.SettingsGroup
-import com.novavpn.app.ui.components.SettingsHeading
+import com.novavpn.app.ui.components.SectionLabel
 import com.novavpn.app.ui.components.SettingsInfoRow
-import com.novavpn.app.ui.components.SettingsNote
+import com.novavpn.app.ui.components.NovaNote
 import com.novavpn.app.ui.components.SettingsToggleRow
 import com.novavpn.app.ui.components.NovaPageHeader
 import com.novavpn.app.ui.components.NovaScreen
@@ -30,7 +30,7 @@ fun AdvancedSettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
         NovaPageHeader("Advanced settings", onBack)
         NovaScrollColumn {
 
-        SettingsHeading("Network")
+        SectionLabel("Network")
         SettingsGroup {
             if (netShield) {
                 SettingsInfoRow(SettingsGlyph.Globe, "DNS", "NetShield")
@@ -56,7 +56,7 @@ fun AdvancedSettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                 divider = false,
             )
         }
-        SettingsNote(
+        NovaNote(
             (if (netShield) "DNS is set by NetShield while it is on. " else "") +
                 "Changes apply right away if you are connected.",
         )

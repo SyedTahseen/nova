@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
@@ -53,8 +54,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -76,6 +75,7 @@ import com.novavpn.app.ui.menuPageTransition
 import com.novavpn.app.ui.pressable
 import com.novavpn.app.ui.theme.Nova
 import com.novavpn.app.ui.theme.NovaAlpha
+import com.novavpn.app.ui.theme.NovaElevation
 import com.novavpn.app.ui.theme.NovaIconSize
 import com.novavpn.app.ui.theme.NovaLayout
 import com.novavpn.app.ui.theme.NovaMenu
@@ -491,7 +491,7 @@ fun NovaDropdownMenu(
                     },
                 shape = NovaShapes.Menu,
                 color = Nova.CardRaised,
-                tonalElevation = 0.dp,
+                tonalElevation = NovaElevation.None,
                 shadowElevation = NovaMenu.Shadow,
                 border = BorderStroke(NovaStroke.Hairline, Nova.CardBorder),
             ) {
@@ -527,13 +527,36 @@ fun <T> NovaMenuPages(page: T, order: (T) -> Int, content: @Composable (T) -> Un
 
 private val MenuItemPadding = PaddingValues(horizontal = NovaSpace.Xl, vertical = NovaSpace.M)
 
+/**
+ * The one row every popup-menu item is built from: the app's own press feedback (spring + ripple, like every
+ * other tappable) instead of Material's ripple-only DropdownMenuItem. Optional [leading] / [trailing] icons.
+ */
 @Composable
-private fun menuItemColors(color: Color) = MenuDefaults.itemColors(
-    textColor = color,
-    leadingIconColor = Nova.TextMuted,
-    trailingIconColor = Nova.TextMuted,
-    disabledTextColor = Nova.Gray,
-)
+private fun NovaMenuRow(
+    onClick: () -> Unit,
+    leading: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+    text: @Composable () -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .pressable(NovaShapes.Control, Press.Card, onClick = onClick)
+            .heightIn(min = NovaSize.Control)
+            .padding(MenuItemPadding),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (leading != null) {
+            leading()
+            Spacer(Modifier.width(NovaSpace.M))
+        }
+        Box(Modifier.weight(1f)) { text() }
+        if (trailing != null) {
+            Spacer(Modifier.width(NovaSpace.M))
+            trailing()
+        }
+    }
+}
 
 /** Thin divider between groups of menu rows. */
 @Composable
@@ -544,45 +567,36 @@ fun NovaMenuDivider() {
 /** Menu row; shows a lime check mark when [checked]. */
 @Composable
 fun NovaMenuItem(text: String, checked: Boolean = false, color: Color = Nova.White, onClick: () -> Unit) {
-    DropdownMenuItem(
-        text = {
-            Text(
-                text,
-                color = if (checked) Nova.LimeInk else color,
-                style = if (checked) NovaType.BodyStrong else NovaType.Body,
-            )
-        },
-        trailingIcon = if (checked) {
+    NovaMenuRow(
+        onClick = onClick,
+        trailing = if (checked) {
             { CheckIcon(Nova.LimeInk, Modifier.size(NovaIconSize.Md)) }
         } else null,
-        colors = menuItemColors(color),
-        contentPadding = MenuItemPadding,
-        onClick = onClick,
-    )
+    ) {
+        Text(
+            text,
+            color = if (checked) Nova.LimeInk else color,
+            style = if (checked) NovaType.BodyStrong else NovaType.Body,
+        )
+    }
 }
 
 /** Menu row that opens a sub page; shows a chevron on the right. */
 @Composable
 fun NovaSubMenuItem(text: String, color: Color = Nova.White, onClick: () -> Unit) {
-    DropdownMenuItem(
-        text = { Text(text, color = color, style = NovaType.Body) },
-        trailingIcon = { ChevronIcon(Nova.TextMuted, Modifier.size(NovaIconSize.Md)) },
-        colors = menuItemColors(color),
-        contentPadding = MenuItemPadding,
+    NovaMenuRow(
         onClick = onClick,
-    )
+        trailing = { ChevronIcon(Nova.TextMuted, Modifier.size(NovaIconSize.Md)) },
+    ) { Text(text, color = color, style = NovaType.Body) }
 }
 
 /** First row of a sub page: tap to go back to the main menu. */
 @Composable
 fun NovaMenuBack(title: String, onClick: () -> Unit) {
-    DropdownMenuItem(
-        text = { Text(title, color = Nova.TextMuted, style = NovaType.BodyStrong) },
-        leadingIcon = { ChevronIcon(Nova.TextMuted, Modifier.size(NovaIconSize.Md), left = true) },
-        colors = menuItemColors(Nova.TextMuted),
-        contentPadding = MenuItemPadding,
+    NovaMenuRow(
         onClick = onClick,
-    )
+        leading = { ChevronIcon(Nova.TextMuted, Modifier.size(NovaIconSize.Md), left = true) },
+    ) { Text(title, color = Nova.TextMuted, style = NovaType.BodyStrong) }
     NovaMenuDivider()
 }
 
@@ -694,7 +708,7 @@ fun NovaDialog(
         modifier = Modifier.border(NovaStroke.Hairline, Nova.CardBorder, NovaShapes.Card),
         shape = NovaShapes.Card,
         containerColor = Nova.CardRaised,
-        tonalElevation = 0.dp,
+        tonalElevation = NovaElevation.None,
         titleContentColor = Nova.White,
         textContentColor = Nova.TextMuted,
         title = { Text(title, color = Nova.White, style = NovaType.Title) },

@@ -197,15 +197,9 @@ object Nova {
 }
 
 @Composable
-fun NovaTheme(
-    dark: Boolean = true,
-    accent: AccentChoice = AccentChoice.Lime,
-    font: String = NovaFonts.SYSTEM,
-    content: @Composable () -> Unit,
-) {
-    // Set before anything below composes, so the first frame already has the right colours and font.
+fun NovaTheme(dark: Boolean = true, accent: AccentChoice = AccentChoice.Lime, content: @Composable () -> Unit) {
+    // Set before anything below composes, so the first frame already has the right colours.
     Nova.use(dark, accent)
-    NovaFonts.use(font)
     MaterialTheme(
         colorScheme = if (dark) {
             darkColorScheme(

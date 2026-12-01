@@ -48,6 +48,7 @@ object NovaSize {
     val Banner = 216.dp
     val ThemePreview = 104.dp  // phone preview tile in Appearance
     val SpeedBars = 56.dp      // the five speed meters on the Connected screen
+    val SpeedBarHatch = 6.dp   // distance between the diagonal hatch lines behind a speed bar
     val Progress = 4.dp        // thin usage bar (subscription traffic)
     val HintChevronWidth = 14.dp   // the three "swipe this way" chevrons on a slide control
     val HintChevronHeight = 20.dp
@@ -97,6 +98,7 @@ object NovaStroke {
 
 /** Shadow / glow sizes. Flat surfaces stay flat; only things that float get a shadow. */
 object NovaElevation {
+    val None = 0.dp       // Material surfaces that must not get a tonal tint
     val Menu = 12.dp
     val Knob = 6.dp
     val Glow = 14.dp

@@ -24,7 +24,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent / "app/src/main/java/com/n
 
 # Files that legitimately hold raw values: the token definitions themselves, icon glyph geometry, artwork.
 EXEMPT = {
-    "theme/Theme.kt", "theme/Dimens.kt", "theme/Shape.kt", "theme/Type.kt", "theme/Fonts.kt",
+    "theme/Theme.kt", "theme/Dimens.kt", "theme/Shape.kt", "theme/Type.kt",
     "Motion.kt",
     "components/Icons.kt",        # glyph geometry
     "components/OrbView.kt",      # artwork colours

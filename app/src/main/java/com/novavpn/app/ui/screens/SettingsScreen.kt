@@ -41,7 +41,7 @@ import com.novavpn.app.ui.components.LocalNovaToaster
 import com.novavpn.app.ui.components.SettingsChoiceRow
 import com.novavpn.app.ui.components.SettingsGlyph
 import com.novavpn.app.ui.components.SettingsGroup
-import com.novavpn.app.ui.components.SettingsHeading
+import com.novavpn.app.ui.components.SectionLabel
 import com.novavpn.app.ui.components.SettingsLinkRow
 import com.novavpn.app.ui.components.NovaDialog
 import com.novavpn.app.ui.components.SettingsToggleRow
@@ -54,7 +54,6 @@ import com.novavpn.app.ui.components.NovaScrollColumn
 import com.novavpn.app.ui.components.NovaTextButton
 import com.novavpn.app.ui.components.NovaTone
 import com.novavpn.app.ui.theme.Nova
-import com.novavpn.app.ui.theme.NovaFonts
 import com.novavpn.app.ui.theme.NovaShapes
 import com.novavpn.app.ui.theme.NovaSpace
 import com.novavpn.app.ui.theme.NovaType
@@ -80,7 +79,6 @@ fun SettingsScreen(
     }
     val theme by vm.theme.collectAsStateWithLifecycle()
     val accent by vm.accent.collectAsStateWithLifecycle()
-    val font by vm.font.collectAsStateWithLifecycle()
     val autoConnect by vm.autoConnect.collectAsStateWithLifecycle()
     val killSwitch by vm.killSwitch.collectAsStateWithLifecycle()
     val autoReconnect by vm.autoReconnect.collectAsStateWithLifecycle()
@@ -134,13 +132,13 @@ fun SettingsScreen(
 
         NovaScrollColumn {
 
-        SettingsHeading("Appearance")
+        SectionLabel("Appearance")
         AppearancePicker(theme) { vm.setTheme(it) }
 
-        SettingsHeading("Accent color")
+        SectionLabel("Accent color")
         AccentPicker(accent) { vm.setAccent(it) }
 
-        SettingsHeading("Features")
+        SectionLabel("Features")
         SettingsGroup {
             SettingsLinkRow(
                 SettingsGlyph.Shield, "NetShield",
@@ -156,7 +154,7 @@ fun SettingsScreen(
             )
         }
 
-        SettingsHeading("Connection")
+        SectionLabel("Connection")
         SettingsGroup {
             SettingsToggleRow(
                 SettingsGlyph.Bolt, "Auto-connect", autoConnect, { vm.setAutoConnect(it) },
@@ -179,7 +177,7 @@ fun SettingsScreen(
             )
         }
 
-        SettingsHeading("App settings")
+        SectionLabel("App settings")
         SettingsGroup {
             SettingsLinkRow(
                 SettingsGlyph.Bell, "Notifications",
@@ -208,18 +206,10 @@ fun SettingsScreen(
                 value = if (widgetCount > 0) "Added" else "Add",
                 subtitle = "Connect from your home screen",
             )
-            // Temporary: compare typefaces on the real screens. Remove once one is chosen.
-            val fontOptions = NovaFonts.options
-            SettingsChoiceRow(
-                SettingsGlyph.Text, "Font",
-                fontOptions.map { it.label }, NovaFonts.label(font),
-                { label -> fontOptions.firstOrNull { it.label == label }?.let { vm.setFont(it.key) } },
-                subtitle = "For testing: changes the typeface of the whole app",
-            )
-            Choice(SettingsGlyph.Globe, "Language", listOf("English", "Русский", "فارسی", "中文"), "English", divider = false)
+            Choice(SettingsGlyph.Text, "Language", listOf("English", "Русский", "فارسی", "中文"), "English", divider = false)
         }
 
-        SettingsHeading("Support")
+        SectionLabel("Support")
         SettingsGroup {
             SettingsLinkRow(
                 SettingsGlyph.Chat, "Contact support",

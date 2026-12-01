@@ -76,7 +76,6 @@ class MainActivity : ComponentActivity() {
         setContent {
             val choice by vm.theme.collectAsStateWithLifecycle()
             val accent by vm.accent.collectAsStateWithLifecycle()
-            val font by vm.font.collectAsStateWithLifecycle()
             val dark = when (choice) {
                 ThemeChoice.System -> isSystemInDarkTheme()
                 ThemeChoice.Light -> false
@@ -86,7 +85,7 @@ class MainActivity : ComponentActivity() {
                 applySystemBars(dark)
                 onDispose { }
             }
-            NovaTheme(dark = dark, accent = accent, font = font) {
+            NovaTheme(dark = dark, accent = accent) {
                 NovaApp(
                     vm = vm,
                     onConnect = ::connect,

@@ -52,10 +52,11 @@ import com.novavpn.app.ui.components.PlusIcon
 import com.novavpn.app.ui.components.SectionHeader
 import com.novavpn.app.ui.components.SettingsGlyph
 import com.novavpn.app.ui.components.SettingsGroup
-import com.novavpn.app.ui.components.SettingsHeading
+import com.novavpn.app.ui.components.SectionLabel
 import com.novavpn.app.ui.components.SettingsLinkRow
 import com.novavpn.app.ui.components.SettingsToggleRow
 import com.novavpn.app.ui.components.chipSurface
+import com.novavpn.app.ui.components.rememberTick
 import com.novavpn.app.ui.pressable
 import androidx.compose.foundation.layout.PaddingValues
 import com.novavpn.app.ui.components.NovaPageHeader
@@ -179,7 +180,7 @@ private fun MainPage(
         }
 
         if (enabled) {
-            SettingsHeading("Mode")
+            SectionLabel("Mode")
             NovaChipRow(listOf("Exclude", "Include"), if (including) "Include" else "Exclude") { onMode(it == "Include") }
             NovaNote(
                 if (including) "Only the selected apps and IP addresses use the VPN. With nothing selected, everything does."
@@ -308,6 +309,7 @@ private fun ColumnScope.AppsPage(selected: Set<String>, note: String, title: Str
 @Composable
 private fun AppRow(app: AppEntry, checked: Boolean, onToggle: () -> Unit) {
     val context = LocalContext.current
+    val tick = rememberTick()
     val icon by produceState<ImageBitmap?>(null, app.pkg) {
         value = withContext(Dispatchers.IO) {
             runCatching { context.packageManager.getApplicationIcon(app.pkg).toBitmap(96, 96).asImageBitmap() }.getOrNull()
@@ -316,7 +318,7 @@ private fun AppRow(app: AppEntry, checked: Boolean, onToggle: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .pressable(NovaShapes.Pill, Press.Card, onClick = onToggle)
+            .pressable(NovaShapes.Pill, Press.Card, onClick = { tick(); onToggle() })
             .chipSurface(NovaShapes.Pill, selected = checked)
             .heightIn(min = NovaSize.Row)
             .padding(horizontal = NovaSpace.L, vertical = NovaSpace.S),
