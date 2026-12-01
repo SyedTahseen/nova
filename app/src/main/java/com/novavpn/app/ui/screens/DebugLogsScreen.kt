@@ -26,8 +26,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.novavpn.app.core.XrayCore
 import com.novavpn.app.data.AppSettings
@@ -81,10 +79,7 @@ fun DebugLogsScreen(onBack: () -> Unit) {
                     Text(
                         text = log.ifEmpty { "No log yet. Connect, then come back here." },
                         color = if (log.isEmpty()) Nova.TextMuted else Nova.White,
-                        style = NovaType.Small,
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 11.sp,
-                        lineHeight = 15.sp,
+                        style = NovaType.Mono,
                     )
                 }
             }

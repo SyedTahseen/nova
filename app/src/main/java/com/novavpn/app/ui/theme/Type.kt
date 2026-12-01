@@ -15,8 +15,9 @@ private fun style(
     weight: FontWeight = FontWeight.Normal,
     tracking: Float = 0f,
     tabular: Boolean = false,
+    family: FontFamily = NovaFont,
 ) = TextStyle(
-    fontFamily = NovaFont,
+    fontFamily = family,
     fontSize = size.sp,
     lineHeight = line.sp,
     fontWeight = weight,
@@ -51,6 +52,7 @@ object NovaType {
     val MapLabel = style(14, 20)                        // country name on the map pill
     val Caption = style(13, 18)                         // subtitles, notes, hints, messages
     val Small = style(12, 16)                           // meta: ping, package name, field labels
+    val Mono = style(11, 15, family = FontFamily.Monospace) // debug log output
     val Label = style(11, 14, FontWeight.SemiBold, 0.6f) // upper-case menu labels
 }
 
