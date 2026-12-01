@@ -55,9 +55,6 @@ object AppSettings {
     private const val KEY_BLOCK_ADULT = "block_adult"
     private const val KEY_AUTO_UPDATE_SUBS = "auto_update_subs"
     private const val KEY_NOTIF_ASKED = "notif_asked"
-    private const val KEY_ROOT_MODE = "root_mode"
-    private const val KEY_ROOT_GRANTED = "root_granted"
-    private const val KEY_ROOT_DIRTY = "root_dirty"
 
     /** MTU values offered in Settings. */
     val MTU_OPTIONS = listOf(1280, 1400, 1500)
@@ -125,16 +122,4 @@ object AppSettings {
     /** True once the notification permission prompt has been shown (Android won't show it again after a refusal). */
     fun notifAsked(c: Context): Boolean = prefs(c).getBoolean(KEY_NOTIF_ASKED, false)
     fun setNotifAsked(c: Context) = prefs(c).edit().putBoolean(KEY_NOTIF_ASKED, true).apply()
-
-    /** Root mode: route traffic with root (iptables) instead of Android's VpnService. */
-    fun rootMode(c: Context): Boolean = prefs(c).getBoolean(KEY_ROOT_MODE, false)
-    fun setRootMode(c: Context, v: Boolean) = prefs(c).edit().putBoolean(KEY_ROOT_MODE, v).apply()
-
-    /** True once a root check succeeded, so opening the app or the widget never has to trigger the root prompt first. */
-    fun rootGranted(c: Context): Boolean = prefs(c).getBoolean(KEY_ROOT_GRANTED, false)
-    fun setRootGranted(c: Context, v: Boolean) = prefs(c).edit().putBoolean(KEY_ROOT_GRANTED, v).apply()
-
-    /** True while root mode may have left iptables rules behind (cleared again on disconnect or the next app start). */
-    fun rootDirty(c: Context): Boolean = prefs(c).getBoolean(KEY_ROOT_DIRTY, false)
-    fun setRootDirty(c: Context, v: Boolean) = prefs(c).edit().putBoolean(KEY_ROOT_DIRTY, v).commit()
 }

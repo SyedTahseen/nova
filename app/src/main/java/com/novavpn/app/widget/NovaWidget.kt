@@ -134,7 +134,7 @@ class NovaWidget : AppWidgetProvider() {
 
             views.setOnClickPendingIntent(R.id.widget_root, openApp(ctx, 0))
             // Connecting for the first time needs the system VPN dialog, which only an activity can show.
-            val needsApp = status == VpnStatus.Disconnected && (region == null || needsVpnConsent(ctx))
+            val needsApp = status == VpnStatus.Disconnected && (region == null || VpnService.prepare(ctx) != null)
             views.setOnClickPendingIntent(
                 R.id.widget_power,
                 if (needsApp) openApp(ctx, 1) else PendingIntent.getBroadcast(
@@ -145,9 +145,6 @@ class NovaWidget : AppWidgetProvider() {
             )
             return views
         }
-
-        /** Android's VPN consent is only needed outside root mode. */
-        private fun needsVpnConsent(ctx: Context) = !AppSettings.rootMode(ctx) && VpnService.prepare(ctx) != null
 
         private fun openApp(ctx: Context, req: Int) = PendingIntent.getActivity(
             ctx, req,
@@ -161,7 +158,7 @@ class NovaWidget : AppWidgetProvider() {
                     VpnController.disconnect(ctx)
                 } else {
                     val region = selectedRegion(ctx)
-                    if (region == null || needsVpnConsent(ctx)) {
+                    if (region == null || VpnService.prepare(ctx) != null) {
                         ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     } else {
                         VpnController.connect(ctx, region)

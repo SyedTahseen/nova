@@ -34,28 +34,6 @@ Three screens from the design: **Home** (map + region chips + slide-to-connect),
 - "Premium regions" is only a grouping; there is no billing or locking. The banner's arrow currently shows a toast.
 - Banner text reads "Europe, USA, Canada" (the mockup says "Europa").
 
-## Root mode (Settings → Connection → Root mode)
-
-Instead of Android's VPN service (no VPN permission dialog, no key icon, apps that refuse to run behind a VPN work), the app runs Xray as a local proxy and uses **root iptables rules** to push other apps' traffic into it. It needs a rooted phone (Magisk, KernelSU or APatch) and a kernel with iptables `owner` match and `REDIRECT`; the first time, the root manager asks to allow Nova.
-
-| Piece | File |
-|---|---|
-| `su` shell | `vpn/RootShell.kt` |
-| iptables rules, watchdog, port choice | `vpn/RootProxy.kt` |
-| TCP redirect target (reads `SO_ORIGINAL_DST`, forwards to Xray's SOCKS inbound) | `vpn/RedirectRelay.kt` |
-| Root inbounds (SOCKS for the relay + DNS) | `core/XrayConfigBuilder.kt` (`rootPorts`) |
-| Connect / reconnect / kill switch | `vpn/NovaVpnService.kt` (`connectOnce`) |
-
-- TCP of every normal app (uid ≥ 10000) is redirected to `RedirectRelay`, which reads the original destination with `SO_ORIGINAL_DST` and forwards the connection to Xray's local SOCKS inbound (password protected, random per connect). It is **not** a `dokodemo-door` + `followRedirect` inbound: that makes Xray call `setsockopt(IP_TRANSPARENT)`, which needs `CAP_NET_ADMIN`, so inside an app it fails with "operation not permitted" and Xray never opens the inbound. Reading `SO_ORIGINAL_DST` needs no privileges (done through `Os.getsockoptTimeval`, so it needs a 64-bit build: arm64-v8a).
-- DNS (UDP 53) is redirected to Xray's DNS inbound for **every** uid except Nova's own, because Android's resolver (netd) sends apps' queries under a system uid below 10000. It is answered through the proxy.
-- On disconnect the rules are removed before Xray stops, so traffic is never pointed at a closed port.
-- Other UDP (QUIC, calls, games) is rejected rather than leaked, and IPv6 is rejected so apps use IPv4. Real UDP and IPv6 need Xray to run as root (TPROXY / TUN), which the in-app libv2ray can't do.
-- The app itself and system / root processes (uid < 10000) are never redirected, so Xray's own connection to the server can't loop.
-- Split tunneling, Allow LAN, NetShield and DNS settings all apply. MTU and IPv6 don't (no tunnel interface).
-- Kill switch: when the core drops, the rules stay and point at a closed port, so nothing gets out. Disconnecting removes them.
-- Safety net: a root watchdog removes the rules if the app process dies, and the app also cleans up on its next start. If the internet ever looks stuck, run `su -c sh /data/local/tmp/nova_root_clear.sh`.
-- Rules live in chains named `NOVA_N_*`, `NOVA_F_*`, `NOVA_6_*` and are swapped generation by generation, so changing settings while connected has no gap.
-
 ## Supported protocols (share links)
 
 `vless://`, `vmess://` (base64-JSON and URI style), `trojan://`, `ss://` (SIP002 + legacy), `socks5://`, `wireguard://`.
@@ -97,7 +75,3 @@ Everything visual comes from `ui/theme/` and `ui/components/`. Don't type colour
 
 Rule of thumb: if a screen needs something that isn't in this table, add it here first, then use it.
 The app is dark-only; adding a light theme later means giving `Nova` light values and switching in `NovaTheme`.
-
-## Debug logs (Settings → Support → Debug logs)
-
-Shows what the connect / root code did (steps, errors, `iptables` output, drops and reconnects), kept across app restarts. **Snapshot** adds the Xray core log and, in root mode, the rules as root sees them (also `/data/local/tmp/nova_root_watch.log`). **Copy** / **Share** send it to support. Server addresses and keys are never logged.

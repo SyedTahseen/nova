@@ -70,7 +70,6 @@ fun SettingsScreen(
     onOpenSplitTunnel: () -> Unit,
     onOpenAdvanced: () -> Unit,
     onOpenNetShield: () -> Unit,
-    onOpenLogs: () -> Unit,
 ) {
     val context = LocalContext.current
     val toaster = LocalNovaToaster.current
@@ -82,7 +81,6 @@ fun SettingsScreen(
     val accent by vm.accent.collectAsStateWithLifecycle()
     val autoConnect by vm.autoConnect.collectAsStateWithLifecycle()
     val killSwitch by vm.killSwitch.collectAsStateWithLifecycle()
-    val rootMode by vm.rootMode.collectAsStateWithLifecycle()
     val autoReconnect by vm.autoReconnect.collectAsStateWithLifecycle()
     val netShield by vm.netShield.collectAsStateWithLifecycle()
     val blockAdult by vm.blockAdult.collectAsStateWithLifecycle()
@@ -159,17 +157,12 @@ fun SettingsScreen(
         SectionLabel("Connection")
         SettingsGroup {
             SettingsToggleRow(
-                SettingsGlyph.Terminal, "Root mode", rootMode,
-                { on -> vm.setRootMode(on) { error -> if (error != null) toaster.show(error, long = true) } },
-                subtitle = if (rootMode) "Traffic is routed with root, no VPN icon" else "Use root instead of Android's VPN service",
-            )
-            SettingsToggleRow(
                 SettingsGlyph.Bolt, "Auto-connect", autoConnect, { vm.setAutoConnect(it) },
                 subtitle = "Connect when the app opens",
             )
             SettingsToggleRow(
                 SettingsGlyph.Lock, "Kill switch", killSwitch,
-                { on -> vm.setKillSwitch(on); if (on && !rootMode) killSwitchInfo = true },
+                { on -> vm.setKillSwitch(on); if (on) killSwitchInfo = true },
                 subtitle = "Block traffic if the VPN drops",
             )
             SettingsToggleRow(
@@ -225,11 +218,6 @@ fun SettingsScreen(
             SettingsLinkRow(
                 SettingsGlyph.Alert, "Report an issue",
                 onClick = { Support.reportIssue(context, vm.region(vm.selectedId.value)?.link) },
-            )
-            SettingsLinkRow(
-                SettingsGlyph.Terminal, "Debug logs",
-                onClick = onOpenLogs,
-                subtitle = "Connection and root mode details",
                 divider = false,
             )
         }

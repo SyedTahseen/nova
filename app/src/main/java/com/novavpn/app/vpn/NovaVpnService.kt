@@ -22,7 +22,6 @@ import com.novavpn.app.core.ServerLink
 import com.novavpn.app.core.XrayConfigBuilder
 import com.novavpn.app.core.XrayCore
 import com.novavpn.app.data.AppSettings
-import com.novavpn.app.data.DebugLog
 import com.novavpn.app.data.SplitTunnel
 import com.novavpn.app.widget.NovaWidget
 import kotlinx.coroutines.CancellationException
@@ -61,7 +60,6 @@ class NovaVpnService : VpnService() {
 
     override fun onCreate() {
         super.onCreate()
-        DebugLog.attach(applicationContext)
         // Keep the home screen widget in step with the tunnel.
         scope.launch { VpnController.state.collect { NovaWidget.refresh(applicationContext) } }
     }
@@ -76,7 +74,6 @@ class NovaVpnService : VpnService() {
                     stopSelf()
                     return START_NOT_STICKY
                 }
-                DebugLog.i(LOG, "start requested: $label, mode=${if (AppSettings.rootMode(this)) "root" else "vpn"}")
                 enterForeground(notification("Connecting…", label))
                 watchNetwork()
                 val target = Target(id, label, link)
@@ -105,7 +102,6 @@ class NovaVpnService : VpnService() {
         while (true) {
             var reason = watchTunnel()
             val killSwitch = AppSettings.killSwitch(this)
-            DebugLog.w(LOG, "tunnel dropped: $reason (killSwitch=$killSwitch, autoReconnect=${AppSettings.autoReconnect(this)})")
 
             if (!AppSettings.autoReconnect(this)) {
                 if (!killSwitch) { failSession(reason); return }
@@ -127,7 +123,6 @@ class NovaVpnService : VpnService() {
                 notifyUpdate(notification("Reconnecting…", t.label))
                 val pause = RECONNECT_DELAYS_MS[minOf(attempt, RECONNECT_DELAYS_MS.lastIndex)]
                 withTimeoutOrNull(pause) { netSignal.receive() } // a network change cuts the wait short
-                DebugLog.i(LOG, "reconnect attempt ${attempt + 1}")
                 val error = connectOnce(t, reconnecting = true)
                 if (error == null) break
                 reason = error.lineSequence().first()
@@ -161,74 +156,30 @@ class NovaVpnService : VpnService() {
             XrayCore.stop()
 
             val server = ServerLink.parse(t.link)
-            DebugLog.i(LOG, "connecting: ${server.protocol}/${server.network}/${server.security}, mode=${if (AppSettings.rootMode(applicationContext)) "root" else "vpn"}, reconnecting=$reconnecting")
             if (server.host.endsWith("example.com") || "REPLACE" in t.link) {
                 error("This is a placeholder server. Add your real server with the + button in Regions.")
             }
             preflight(server)
-            DebugLog.i(LOG, "server reachable")
 
             val logFile = XrayCore.logFile(applicationContext)
             runCatching { logFile.delete() }
             // One snapshot of the Network settings for both the interface and the Xray config.
             val net = TunnelNetwork.load(applicationContext)
+            val config = XrayConfigBuilder.build(server, logFile.absolutePath, net.xrayDns, net.mtu, net.ipv6)
 
-            if (AppSettings.rootMode(applicationContext)) {
-                // Root mode: Xray listens locally and root iptables rules send the apps' traffic to it
-                // (TCP through RedirectRelay, DNS straight to Xray).
-                RootProxy.ensureRoot(applicationContext)?.let { error(it) }
-                DebugLog.i(LOG, "root access ok")
-                if (!reconnecting) RootProxy.logEnvironment()
-                // Before touching anything: can this device read where redirected connections were going?
-                OriginalDst.selfTest()?.let { error(it) }
-                val ports = RootProxy.ports()
-                // IPv6 is rejected by the rules in this mode, so Xray should not hand out IPv6 answers.
-                val config = XrayConfigBuilder.build(
-                    server, logFile.absolutePath, net.xrayDns, net.mtu, ipv6 = false, rootPorts = ports,
-                )
-                XrayCore.start(applicationContext, config, 0)
+            // Establishing again replaces the previous interface, so a blocking one never has a gap.
+            val pfd = newBuilder(t.label, net).establish() ?: error("VPN permission was revoked")
+            val previous = tun
+            tun = pfd
+            runCatching { previous?.close() }
 
-                delay(600)
-                check(XrayCore.isRunning) { "Xray core failed to start" }
-                // The core can report "running" without having opened the inbound. Redirecting traffic to a
-                // port nobody serves would cut the internet, so make sure everything is really there first.
-                DebugLog.i(LOG, "core running=${XrayCore.isRunning}, waiting for its SOCKS port 127.0.0.1:${ports.socks}")
-                check(RootProxy.waitListening(ports.socks)) {
-                    "Xray started but isn't listening on its local port ${ports.socks}. See the core log in Debug logs."
-                }
-                RedirectRelay.start(ports)?.let { error(it) }
-                check(RedirectRelay.isRunning) { "The redirect relay isn't running" }
+            XrayCore.start(applicationContext, config, pfd.fd)
 
-                // The rules go in last: until then nothing points at the proxy.
-                RootProxy.apply(applicationContext, ports, net)?.let { error(it) }
-                DebugLog.i(LOG, "root rules installed")
-                // Switched from VPN mode while connected: the rules are live, so the old interface can go.
-                val previous = tun
-                tun = null
-                runCatching { previous?.close() }
-            } else {
-                // Switched from root mode while connected: take its rules out.
-                RootProxy.clearAsync(applicationContext)
-                val config = XrayConfigBuilder.build(server, logFile.absolutePath, net.xrayDns, net.mtu, net.ipv6)
+            delay(600)
+            check(XrayCore.isRunning) { "Xray core failed to start" }
 
-                // Establishing again replaces the previous interface, so a blocking one never has a gap.
-                val pfd = newBuilder(t.label, net).establish() ?: error("VPN permission was revoked")
-                val previous = tun
-                tun = pfd
-                runCatching { previous?.close() }
-
-                XrayCore.start(applicationContext, config, pfd.fd)
-
-                delay(600)
-                check(XrayCore.isRunning) { "Xray core failed to start" }
-            }
-
-            DebugLog.i(LOG, "connected")
             VpnController.update {
-                VpnState(
-                    VpnStatus.Connected, t.id, t.label, connectedAtMs = System.currentTimeMillis(),
-                    warning = if (AppSettings.rootMode(applicationContext)) RootProxy.lastWarning else null,
-                )
+                VpnState(VpnStatus.Connected, t.id, t.label, connectedAtMs = System.currentTimeMillis())
             }
             notifyUpdate(notification("Connected", t.label))
             startSpeedMonitor()
@@ -239,7 +190,6 @@ class NovaVpnService : VpnService() {
         } catch (e: Throwable) {
             val reason = e.message ?: "Connection failed"
             val detail = XrayCore.logTail(applicationContext)
-            DebugLog.e(LOG, "connect failed: $reason" + (detail?.let { "\ncore log: $it" } ?: ""))
             XrayCore.stop()
             return if (detail != null && detail !in reason) "$reason\n$detail" else reason
         }
@@ -273,11 +223,9 @@ class NovaVpnService : VpnService() {
     }
 
     /** Ends the session with an error the UI shows on the home screen. */
-    private suspend fun failSession(reason: String) {
-        DebugLog.e(LOG, "session ended: ${reason.lineSequence().first()}")
+    private fun failSession(reason: String) {
         speedJob?.cancel()
-        RootProxy.clear(applicationContext) // rules first, then the core: never redirect to a dead port
-        teardownCore(clearRules = false)
+        teardownCore()
         VpnController.update { VpnState(error = reason) }
         VpnController.setSpeed(Speed())
         stopWatchingNetwork()
@@ -294,13 +242,11 @@ class NovaVpnService : VpnService() {
     }
 
     /**
-     * Kill switch: stops the core but keeps a tunnel interface nothing reads from (in root mode, the redirect rules). Apps still send
+     * Kill switch: stops the core but keeps a tunnel interface nothing reads from. Apps still send
      * into it and the packets go nowhere, so nothing reaches the network outside the VPN.
      */
     private fun blockTraffic(label: String) {
         XrayCore.stop()
-        // Root mode: the redirect rules stay and point at a closed port, so nothing gets out.
-        if (RootProxy.isActive) return
         val previous = tun
         tun = runCatching { newBuilder(label).establish() }.getOrNull()
         runCatching { previous?.close() }
@@ -340,12 +286,6 @@ class NovaVpnService : VpnService() {
     /** Fails fast, with a readable reason, when the server can't even be resolved or reached. */
     private fun preflight(s: ServerLink) {
         if (s.isUdpOnly) return
-        // Root mode, reconnecting: the rules are still installed and the core is stopped, so a DNS lookup now
-        // would be redirected to a port nobody answers on. Xray resolves the server itself once it is up.
-        if (RootProxy.isActive && !isIpLiteral(s.host)) {
-            DebugLog.i(LOG, "skipping the server lookup: DNS is redirected to the stopped core")
-            return
-        }
         val addr = try {
             InetAddress.getByName(s.host)
         } catch (e: UnknownHostException) {
@@ -358,32 +298,16 @@ class NovaVpnService : VpnService() {
         }
     }
 
-    private fun isIpLiteral(host: String) = ':' in host || host.all { it.isDigit() || it == '.' }
-
     /**
      * The tunnel being up doesn't mean the server works (wrong UUID, Reality keys, SNI ...).
      * Push one real request through it and warn on the Connected screen if it fails.
      */
     private fun verifyTunnel(id: String?) {
         scope.launch {
-            if (AppSettings.rootMode(applicationContext)) {
-                delay(3000)
-                if (!RootProxy.installed()) {
-                    DebugLog.e(LOG, "root rules are NOT in the kernel 3 s after install")
-                    VpnController.update {
-                        if (it.status == VpnStatus.Connected && it.regionId == id) {
-                            it.copy(warning = "Root rules are not in the kernel: something removed them after install. See /data/local/tmp/nova_root_watch.log")
-                        } else it
-                    }
-                    return@launch
-                }
-                DebugLog.i(LOG, "relay: ${RedirectRelay.stats()}")
-            }
             delay(800)
             val ms = XrayCore.measureDelay(PROBE_URL) ?: return@launch
             if (ms < 0) {
                 val detail = XrayCore.logTail(applicationContext)
-                DebugLog.w(LOG, "probe through the tunnel failed" + (detail?.let { "\ncore log: $it" } ?: ""))
                 VpnController.update {
                     if (it.status == VpnStatus.Connected && it.regionId == id) {
                         it.copy(warning = "Server isn't responding – check the link settings." + (detail?.let { d -> "\n$d" } ?: ""))
@@ -394,14 +318,12 @@ class NovaVpnService : VpnService() {
     }
 
     private fun disconnect() {
-        DebugLog.i(LOG, "disconnect requested")
         VpnController.update { it.copy(status = VpnStatus.Disconnecting, warning = null) }
         connectJob?.cancel()
         speedJob?.cancel()
         stopWatchingNetwork()
         scope.launch {
-            RootProxy.clear(applicationContext) // rules first, then the core: never redirect to a dead port
-            teardownCore(clearRules = false)
+            teardownCore()
             VpnController.update { VpnState() }
             VpnController.setSpeed(Speed())
             stopForeground(STOP_FOREGROUND_REMOVE)
@@ -409,11 +331,10 @@ class NovaVpnService : VpnService() {
         }
     }
 
-    private fun teardownCore(clearRules: Boolean = true) {
+    private fun teardownCore() {
         XrayCore.stop()
         runCatching { tun?.close() }
         tun = null
-        if (clearRules) RootProxy.clearAsync(applicationContext) // no-op unless root mode was used
     }
 
     /** Samples this app's own socket counters: Xray's outbound traffic is our uid's traffic. */
@@ -507,7 +428,6 @@ class NovaVpnService : VpnService() {
     }
 
     private companion object {
-        const val LOG = "NovaService"
         const val CHANNEL_ID = "vpn_status"
         const val NOTIF_ID = 1
         const val PROBE_URL = "https://www.gstatic.com/generate_204"

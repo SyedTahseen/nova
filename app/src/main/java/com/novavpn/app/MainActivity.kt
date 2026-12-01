@@ -20,7 +20,6 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.core.content.ContextCompat
 import com.novavpn.app.data.AppSettings
-import com.novavpn.app.data.DebugLog
 import com.novavpn.app.data.Region
 import com.novavpn.app.data.ThemeChoice
 import com.novavpn.app.ui.NovaApp
@@ -55,13 +54,6 @@ class MainActivity : ComponentActivity() {
             ThemeChoice.Dark -> true
         })
         super.onCreate(savedInstanceState)
-        DebugLog.attach(this)
-        if (savedInstanceState == null) {
-            DebugLog.i(
-                "App", "opened: Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), " +
-                    "${Build.MANUFACTURER} ${Build.MODEL}, rootMode=${AppSettings.rootMode(this)}",
-            )
-        }
 
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
@@ -76,8 +68,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null &&
             vm.autoConnect.value &&
             VpnController.state.value.status == VpnStatus.Disconnected &&
-            // Root mode needs no VPN consent, but only auto-connects once root was granted, so no prompt appears at launch.
-            (if (AppSettings.rootMode(this)) AppSettings.rootGranted(this) else VpnService.prepare(this) == null)
+            VpnService.prepare(this) == null
         ) {
             vm.region(vm.selectedId.value)?.let { vm.markRecent(it.id); connect(it) }
         }
@@ -112,8 +103,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun connect(region: Region) {
-        // Root mode doesn't use the VPN service, so there is no system consent dialog.
-        val consent = if (AppSettings.rootMode(this)) null else VpnService.prepare(this)
+        val consent = VpnService.prepare(this)
         if (consent != null) {
             pendingRegion = region
             vpnConsent.launch(consent)
