@@ -74,6 +74,8 @@ import java.util.Locale
 fun ConnectedScreen(
     vpn: VpnState,
     speed: Speed,
+    /** Country code of the server in use, for its flag. */
+    regionCode: String?,
     onOpenRegions: () -> Unit,
     onDisconnect: () -> Unit,
 ) {
@@ -157,9 +159,10 @@ fun ConnectedScreen(
                     .fillMaxWidth()
                     .pressable(cardShape, Press.Card, onClick = onOpenRegions)
                     .chipSurface(cardShape, fillAlpha = PILL_OVERLAY_ALPHA)
-                    .padding(start = NovaSpace.Xxl, end = NovaSpace.S, top = NovaSpace.S, bottom = NovaSpace.S),
+                    .padding(start = NovaSpace.L, end = NovaSpace.S, top = NovaSpace.S, bottom = NovaSpace.S),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                if (regionCode != null) FlagBadge(regionCode, modifier = Modifier.padding(end = NovaSpace.M))
                 Text(
                     vpn.regionLabel ?: "",
                     color = Nova.White,

@@ -115,6 +115,7 @@ fun NovaApp(
                     Screen.Connected -> ConnectedScreen(
                         vpn = vpn,
                         speed = speed,
+                        regionCode = vm.region(vpn.regionId)?.code,
                         onOpenRegions = { openRegions("main") },
                         onDisconnect = onDisconnect,
                     )
