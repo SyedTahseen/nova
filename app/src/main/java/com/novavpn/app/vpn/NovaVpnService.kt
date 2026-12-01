@@ -255,9 +255,10 @@ class NovaVpnService : VpnService() {
     }
 
     /** Ends the session with an error the UI shows on the home screen. */
-    private fun failSession(reason: String) {
+    private suspend fun failSession(reason: String) {
         speedJob?.cancel()
-        teardownCore()
+        RootProxy.clear(applicationContext) // rules first, then the core: never redirect to a dead port
+        teardownCore(clearRules = false)
         VpnController.update { VpnState(error = reason) }
         VpnController.setSpeed(Speed())
         stopWatchingNetwork()
@@ -357,7 +358,8 @@ class NovaVpnService : VpnService() {
         speedJob?.cancel()
         stopWatchingNetwork()
         scope.launch {
-            teardownCore()
+            RootProxy.clear(applicationContext) // rules first, then the core: never redirect to a dead port
+            teardownCore(clearRules = false)
             VpnController.update { VpnState() }
             VpnController.setSpeed(Speed())
             stopForeground(STOP_FOREGROUND_REMOVE)
@@ -365,11 +367,11 @@ class NovaVpnService : VpnService() {
         }
     }
 
-    private fun teardownCore() {
+    private fun teardownCore(clearRules: Boolean = true) {
         XrayCore.stop()
         runCatching { tun?.close() }
         tun = null
-        RootProxy.clearAsync(applicationContext) // no-op unless root mode was used
+        if (clearRules) RootProxy.clearAsync(applicationContext) // no-op unless root mode was used
     }
 
     /** Samples this app's own socket counters: Xray's outbound traffic is our uid's traffic. */

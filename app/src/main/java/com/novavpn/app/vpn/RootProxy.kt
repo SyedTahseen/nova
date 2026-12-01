@@ -125,12 +125,24 @@ object RootProxy {
         }
     }
 
+    private fun clearNeeded(app: Context) =
+        isActive || applying.get() > 0 || AppSettings.rootMode(app) || AppSettings.rootDirty(app)
+
     /** Removes every rule (and the watchdog) in the background. Does nothing if root mode was never used. */
     fun clearAsync(c: Context) {
         val app = c.applicationContext
-        val needed = isActive || applying.get() > 0 || AppSettings.rootMode(app) || AppSettings.rootDirty(app)
-        if (!needed) return
+        if (!clearNeeded(app)) return
         scope.launch { clearNow(app) }
+    }
+
+    /**
+     * Like [clearAsync], but returns only once the rules are gone. Call it BEFORE stopping Xray, so that
+     * traffic is never redirected to a port nobody listens on. Queued behind any apply in progress.
+     */
+    suspend fun clear(c: Context) {
+        val app = c.applicationContext
+        if (!clearNeeded(app)) return
+        withContext(dispatcher) { clearNow(app) }
     }
 
     private fun applyNow(app: Context, p: RootPorts, net: TunnelNetwork.Config): String? {
@@ -157,6 +169,12 @@ object RootProxy {
             plan.excludeIps, plan.includeIps,
             listOf("-p udp -j REJECT --reject-with icmp-port-unreachable"),
         )
+        // DNS. An app doesn't send its own DNS queries: Android's resolver (netd) does, under a system uid
+        // below 10000 that the app rules above never match. Without this, DNS bypasses the proxy and can be
+        // poisoned by the local network. So DNS is redirected for every uid except this app (Xray's own
+        // lookups). It must come before the LAN return rules, or a query to the router's resolver is skipped.
+        // Not with "only these addresses" split tunneling: there DNS is meant to stay direct.
+        if (plan.includeIps.isEmpty()) s += dnsRedirect(next, plan.selfUid, p.dns)
         // IPv6: rejected so apps fall back to IPv4. A failure here is only a warning, but it matters:
         // IPv6 that isn't rejected would leave the phone on the real network.
         if (plan.includeIps.isEmpty()) {
@@ -314,9 +332,25 @@ object RootProxy {
         return out
     }
 
+    /** nat chain that sends every uid's DNS (UDP 53) to Xray's DNS inbound, except this app's own. */
+    private fun dnsRedirect(gen: Char, selfUid: Int, dnsPort: Int): List<String> {
+        val chain = "NOVA_D_$gen"
+        return listOf(
+            "r \$IPT -t nat -N $chain",
+            "r \$IPT -t nat -A $chain -m owner --uid-owner $selfUid -j RETURN",
+            "r \$IPT -t nat -A $chain -d 127.0.0.0/8 -j RETURN",
+            "r \$IPT -t nat -A $chain -p udp --dport 53 -j REDIRECT --to-ports $dnsPort",
+            "r \$IPT -t nat -I OUTPUT 1 -j $chain",
+        )
+    }
+
     /** Unhooks and deletes one generation's chains. Quiet, so it is safe when they don't exist. */
     private fun dropGeneration(g: Char): List<String> {
         val out = ArrayList<String>()
+        val dns = "NOVA_D_$g"
+        out += "q \$IPT -t nat -D OUTPUT -j $dns"
+        out += "q \$IPT -t nat -F $dns"
+        out += "q \$IPT -t nat -X $dns"
         for ((tool, table, tag) in listOf(
             Triple("\$IPT", "nat", "N"),
             Triple("\$IPT", "filter", "F"),

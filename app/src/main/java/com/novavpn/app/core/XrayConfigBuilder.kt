@@ -55,7 +55,9 @@ object XrayConfigBuilder {
                     ),
             )
         } else {
-            // TCP that iptables REDIRECTed here: followRedirect recovers the address the app really asked for.
+            // TCP that iptables REDIRECTed here. followRedirect alone does nothing: Xray only reads the
+            // original destination (SO_ORIGINAL_DST) when the inbound's socket option tproxy is "redirect".
+            // Without it the inbound has no target and every redirected connection fails.
             inbounds.put(
                 JSONObject()
                     .put("tag", "redir-in")
@@ -63,6 +65,7 @@ object XrayConfigBuilder {
                     .put("port", rootPorts.tcp)
                     .put("protocol", "dokodemo-door")
                     .put("settings", JSONObject().put("network", "tcp").put("followRedirect", true))
+                    .put("streamSettings", JSONObject().put("sockopt", JSONObject().put("tproxy", "redirect")))
                     .put(
                         "sniffing",
                         JSONObject()

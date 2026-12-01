@@ -45,7 +45,9 @@ Instead of Android's VPN service (no VPN permission dialog, no key icon, apps th
 | Root inbounds (`dokodemo-door` TCP + DNS) | `core/XrayConfigBuilder.kt` (`rootPorts`) |
 | Connect / reconnect / kill switch | `vpn/NovaVpnService.kt` (`connectOnce`) |
 
-- TCP of every normal app (uid ≥ 10000) is redirected to Xray; DNS is redirected to Xray's DNS inbound and answered through the proxy.
+- TCP of every normal app (uid ≥ 10000) is redirected to Xray. The TCP inbound is a `dokodemo-door` with `followRedirect` **and** `sockopt.tproxy = "redirect"`; without the latter Xray can't read the original destination and every connection fails.
+- DNS (UDP 53) is redirected to Xray's DNS inbound for **every** uid except Nova's own, because Android's resolver (netd) sends apps' queries under a system uid below 10000. It is answered through the proxy.
+- On disconnect the rules are removed before Xray stops, so traffic is never pointed at a closed port.
 - Other UDP (QUIC, calls, games) is rejected rather than leaked, and IPv6 is rejected so apps use IPv4. Real UDP and IPv6 need Xray to run as root (TPROXY / TUN), which the in-app libv2ray can't do.
 - The app itself and system / root processes (uid < 10000) are never redirected, so Xray's own connection to the server can't loop.
 - Split tunneling, Allow LAN, NetShield and DNS settings all apply. MTU and IPv6 don't (no tunnel interface).
