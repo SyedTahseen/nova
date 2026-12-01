@@ -162,7 +162,7 @@ fun SettingsScreen(
             )
             SettingsToggleRow(
                 SettingsGlyph.Lock, "Kill switch", killSwitch,
-                { on -> vm.setKillSwitch(on); if (on) killSwitchInfo = true },
+                { on -> vm.setKillSwitch(on); if (on && !vm.rootMode.value) killSwitchInfo = true },
                 subtitle = "Block traffic if the VPN drops",
             )
             SettingsToggleRow(

@@ -6,6 +6,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.novavpn.app.MainViewModel
 import com.novavpn.app.data.AppSettings
 import com.novavpn.app.data.DnsChoice
+import com.novavpn.app.ui.components.LocalNovaToaster
 import com.novavpn.app.ui.components.SettingsChoiceRow
 import com.novavpn.app.ui.components.SettingsGlyph
 import com.novavpn.app.ui.components.SettingsGroup
@@ -25,10 +26,22 @@ fun AdvancedSettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
     val ipv6 by vm.ipv6.collectAsStateWithLifecycle()
     val mtu by vm.mtu.collectAsStateWithLifecycle()
     val netShield by vm.netShield.collectAsStateWithLifecycle()
+    val rootMode by vm.rootMode.collectAsStateWithLifecycle()
+    val toaster = LocalNovaToaster.current
 
     NovaScreen {
         NovaPageHeader("Advanced settings", onBack)
         NovaScrollColumn {
+
+        SectionLabel("Connection")
+        SettingsGroup {
+            SettingsToggleRow(
+                SettingsGlyph.Lock, "Root mode", rootMode,
+                { on -> vm.setRootMode(on) { error -> if (error != null) toaster.show(error, long = true) } },
+                subtitle = if (rootMode) "Traffic is routed with root, no VPN icon" else "Use root instead of Android's VPN service",
+                divider = false,
+            )
+        }
 
         SectionLabel("Network")
         SettingsGroup {
@@ -43,21 +56,27 @@ fun AdvancedSettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
             }
             SettingsToggleRow(
                 SettingsGlyph.Router, "Allow LAN access", allowLan, { vm.setAllowLan(it) },
-                subtitle = "Reach your router, printers and cast devices without the VPN",
+                subtitle = "Reach your router, printers and cast devices " + if (rootMode) "directly" else "without the VPN",
             )
-            SettingsToggleRow(
-                SettingsGlyph.Network, "IPv6", ipv6, { vm.setIpv6(it) },
-                subtitle = if (ipv6) "Apps can use IPv6 through the VPN" else "Off: apps use IPv4 only, IPv6 is blocked",
-            )
-            SettingsChoiceRow(
-                SettingsGlyph.Sliders, "MTU", AppSettings.MTU_OPTIONS.map { it.toString() }, mtu.toString(),
-                { v -> v.toIntOrNull()?.let(vm::setMtu) },
-                subtitle = "Lower it if some sites load slowly or stall",
-                divider = false,
-            )
+            if (rootMode) {
+                // Root mode has no tunnel interface, and IPv6 is rejected so apps fall back to IPv4.
+                SettingsInfoRow(SettingsGlyph.Network, "IPv6", "Blocked", divider = false)
+            } else {
+                SettingsToggleRow(
+                    SettingsGlyph.Network, "IPv6", ipv6, { vm.setIpv6(it) },
+                    subtitle = if (ipv6) "Apps can use IPv6 through the VPN" else "Off: apps use IPv4 only, IPv6 is blocked",
+                )
+                SettingsChoiceRow(
+                    SettingsGlyph.Sliders, "MTU", AppSettings.MTU_OPTIONS.map { it.toString() }, mtu.toString(),
+                    { v -> v.toIntOrNull()?.let(vm::setMtu) },
+                    subtitle = "Lower it if some sites load slowly or stall",
+                    divider = false,
+                )
+            }
         }
         NovaNote(
             (if (netShield) "DNS is set by NetShield while it is on. " else "") +
+                (if (rootMode) "Root mode: other UDP traffic (QUIC, calls, games) is blocked, apps fall back to TCP. " else "") +
                 "Changes apply right away if you are connected.",
         )
         }

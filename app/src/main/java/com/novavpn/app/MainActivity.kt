@@ -68,7 +68,8 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null &&
             vm.autoConnect.value &&
             VpnController.state.value.status == VpnStatus.Disconnected &&
-            VpnService.prepare(this) == null
+            // Root mode needs no VPN consent, but only auto-connects once root was granted, so no prompt appears at launch.
+            (if (AppSettings.rootMode(this)) AppSettings.rootGranted(this) else VpnService.prepare(this) == null)
         ) {
             vm.region(vm.selectedId.value)?.let { vm.markRecent(it.id); connect(it) }
         }
@@ -103,7 +104,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun connect(region: Region) {
-        val consent = VpnService.prepare(this)
+        // Root mode doesn't use the VPN service, so there is no system consent dialog.
+        val consent = if (AppSettings.rootMode(this)) null else VpnService.prepare(this)
         if (consent != null) {
             pendingRegion = region
             vpnConsent.launch(consent)

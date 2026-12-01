@@ -14,6 +14,7 @@ import com.novavpn.app.data.RegionRepository
 import com.novavpn.app.data.Subscription
 import com.novavpn.app.data.SubscriptionClient
 import com.novavpn.app.data.ThemeChoice
+import com.novavpn.app.vpn.RootProxy
 import com.novavpn.app.vpn.VpnController
 import com.novavpn.app.widget.NovaWidget
 import com.novavpn.app.vpn.VpnStatus
@@ -91,6 +92,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _blockAdult = MutableStateFlow(AppSettings.blockAdult(app))
     val blockAdult: StateFlow<Boolean> = _blockAdult.asStateFlow()
 
+    private val _rootMode = MutableStateFlow(AppSettings.rootMode(app))
+    val rootMode: StateFlow<Boolean> = _rootMode.asStateFlow()
+
     private val _autoUpdateSubs = MutableStateFlow(AppSettings.autoUpdateSubs(app))
     val autoUpdateSubs: StateFlow<Boolean> = _autoUpdateSubs.asStateFlow()
 
@@ -108,6 +112,31 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setNetShield(v: Boolean) { if (v != _netShield.value) { _netShield.value = v; AppSettings.setNetShield(getApplication(), v); reapplyTunnel() } }
     fun setBlockAdult(v: Boolean) { if (v != _blockAdult.value) { _blockAdult.value = v; AppSettings.setBlockAdult(getApplication(), v); reapplyTunnel() } }
+
+    /**
+     * Root mode routes traffic with root instead of Android's VPN service. Turning it on first checks
+     * that root access is granted ([onResult] gets null on success, otherwise a message). The tunnel is
+     * built differently in each mode, so an active session ends; the next connect uses the new mode.
+     */
+    fun setRootMode(v: Boolean, onResult: (String?) -> Unit = {}) {
+        if (v == _rootMode.value) { onResult(null); return }
+        if (!v) {
+            applyRootMode(false)
+            onResult(null)
+            return
+        }
+        viewModelScope.launch {
+            val error = RootProxy.ensureRoot(getApplication())
+            if (error == null) applyRootMode(true)
+            onResult(error)
+        }
+    }
+
+    private fun applyRootMode(v: Boolean) {
+        _rootMode.value = v
+        AppSettings.setRootMode(getApplication(), v)
+        if (VpnController.state.value.status != VpnStatus.Disconnected) VpnController.disconnect(getApplication())
+    }
 
     fun setAutoUpdateSubs(v: Boolean) {
         if (v == _autoUpdateSubs.value) return
@@ -207,6 +236,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val pingGate = Semaphore(16)
 
     init {
+        // A previous run may have been killed with root rules still installed; take them out.
+        if (AppSettings.rootDirty(app) && VpnController.state.value.status == VpnStatus.Disconnected) RootProxy.clearAsync(app)
         refreshPings()
         if (_autoUpdateSubs.value) autoUpdateSubscriptions()
     }
