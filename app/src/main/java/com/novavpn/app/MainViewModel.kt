@@ -14,6 +14,7 @@ import com.novavpn.app.data.RegionRepository
 import com.novavpn.app.data.Subscription
 import com.novavpn.app.data.SubscriptionClient
 import com.novavpn.app.data.ThemeChoice
+import com.novavpn.app.data.DebugLog
 import com.novavpn.app.vpn.RootProxy
 import com.novavpn.app.vpn.VpnController
 import com.novavpn.app.widget.NovaWidget
@@ -127,6 +128,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         viewModelScope.launch {
             val error = RootProxy.ensureRoot(getApplication())
+            DebugLog.i("Root", if (error == null) "root mode turned on, root access granted" else "root mode not enabled: $error")
             if (error == null) applyRootMode(true)
             onResult(error)
         }

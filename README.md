@@ -96,3 +96,7 @@ Everything visual comes from `ui/theme/` and `ui/components/`. Don't type colour
 
 Rule of thumb: if a screen needs something that isn't in this table, add it here first, then use it.
 The app is dark-only; adding a light theme later means giving `Nova` light values and switching in `NovaTheme`.
+
+## Debug logs (Settings → Support → Debug logs)
+
+Shows what the connect / root code did (steps, errors, `iptables` output, drops and reconnects), kept across app restarts. **Snapshot** adds the Xray core log and, in root mode, the rules as root sees them (also `/data/local/tmp/nova_root_watch.log`). **Copy** / **Share** send it to support. Server addresses and keys are never logged.

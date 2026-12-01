@@ -5,6 +5,7 @@ import android.os.Process
 import android.util.Log
 import com.novavpn.app.core.XrayConfigBuilder.RootPorts
 import com.novavpn.app.data.AppSettings
+import com.novavpn.app.data.DebugLog
 import com.novavpn.app.data.SplitTunnel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -49,6 +50,7 @@ object RootProxy {
     private const val CLEAN_PATH = "/data/local/tmp/nova_root_clear.sh"
     private const val PID_PATH = "/data/local/tmp/nova_root_watch.pid"
     private const val OK = "NOVA_OK"
+    private const val WD_LOG = "/data/local/tmp/nova_root_watch.log"
 
     private val LAN_V4 = listOf("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16", "224.0.0.0/4")
     private val LAN_V6 = listOf("fe80::/10", "fc00::/7", "ff00::/8")
@@ -145,6 +147,31 @@ object RootProxy {
         withContext(dispatcher) { clearNow(app) }
     }
 
+    /** True while the redirect rules are really in the kernel's nat table (they can be removed behind our back). */
+    suspend fun installed(): Boolean = withContext(dispatcher) {
+        if (!this@RootProxy.isActive) return@withContext false
+        val r = RootShell.run("iptables -w -t nat -S OUTPUT | grep -c NOVA_N_$gen", timeoutSec = 10)
+        val count = r.output.trim().lineSequence().lastOrNull()?.trim()?.toIntOrNull() ?: 0
+        DebugLog.i(TAG, "check: $count Nova nat rule(s) in kernel (exit=${r.exitCode}${if (r.timedOut) ", timed out" else ""})")
+        count > 0
+    }
+
+    /** What root sees right now (rules, watchdog log, processes), as text for the Debug logs screen. */
+    suspend fun snapshot(): String = withContext(dispatcher) {
+        val script = listOf(
+            "echo '-- id'; id",
+            "echo '-- nat OUTPUT'; iptables -w -t nat -S OUTPUT 2>&1",
+            "echo '-- filter OUTPUT'; iptables -w -t filter -S OUTPUT 2>&1",
+            "echo '-- Nova nat chains'; iptables -w -t nat -S 2>&1 | grep NOVA",
+            "echo '-- ip6 filter OUTPUT'; ip6tables -w -t filter -S OUTPUT 2>&1",
+            "echo '-- watchdog log'; cat $WD_LOG 2>&1",
+            "echo '-- watchdog pid / cleanup script'; cat $PID_PATH 2>&1; ls -l $CLEAN_PATH 2>&1",
+            "echo '-- processes'; ps -A 2>&1 | grep -i -E 'nova|sleep'",
+        ).joinToString("\n")
+        val r = RootShell.run(script, 20)
+        if (r.timedOut) "Root shell timed out (is Nova allowed in your root manager?)" else r.output
+    }
+
     private fun applyNow(app: Context, p: RootPorts, net: TunnelNetwork.Config): String? {
         val plan = Plan.build(app, p, net)
         val next = if (gen == 'A') 'B' else 'A'
@@ -197,12 +224,19 @@ object RootProxy {
             "q ss -t -K state established",
             "q ndc resolver flushdefaultif",
         )
+        // Read the rules back: if they are not in the kernel right after installing, say so.
+        s += "\$IPT -t nat -S OUTPUT | grep -q NOVA_N_$next || echo \"FAIL: nat rules not present after install\""
         s += writeCleanupScript()
         s += watchdog(Process.myPid())
         s += "echo $OK"
         s += "exit 0"
 
         val result = RootShell.run(s.joinToString("\n"))
+        DebugLog.block(
+            TAG, "apply: generation $next, exit=${result.exitCode}${if (result.timedOut) ", TIMED OUT" else ""}, " +
+                "tcp port ${p.tcp}, dns port ${p.dns}, ${s.size} commands",
+            result.output,
+        )
         val failures = result.failures
         val ok = !result.timedOut && OK in result.output && failures.isEmpty()
         if (!ok) {
@@ -234,6 +268,7 @@ object RootProxy {
         s += "echo $OK"
         s += "exit 0"
         val result = RootShell.run(s.joinToString("\n"))
+        DebugLog.i(TAG, "clear: ${if (OK in result.output) "done" else "NOT confirmed"} (exit=${result.exitCode})")
         if (OK in result.output) {
             AppSettings.setRootDirty(app, false)
         } else {
@@ -370,7 +405,8 @@ object RootProxy {
     )
 
     /** Everything needed to undo root mode, both generations. */
-    private fun cleanupLines() = dropGeneration('A') + dropGeneration('B') + killWatchdog()
+    private fun cleanupLines() =
+        listOf("echo clean-\$(date +%T)-\$1 >> $WD_LOG") + dropGeneration('A') + dropGeneration('B') + killWatchdog()
 
     /** A copy of the cleanup on disk, which the watchdog runs when the app dies. */
     private fun writeCleanupScript(): List<String> =
@@ -380,7 +416,7 @@ object RootProxy {
     private fun watchdog(appPid: Int): List<String> = listOf(
         "NH=\"\"; command -v nohup >/dev/null 2>&1 && NH=nohup",
         "if ! { [ -f $PID_PATH ] && kill -0 \"\$(cat $PID_PATH)\" 2>/dev/null; }; then",
-        "  \$NH sh -c 'echo \$\$ > $PID_PATH; while kill -0 $appPid 2>/dev/null; do sleep 2; done; sh $CLEAN_PATH wd'" +
+        "  \$NH sh -c 'echo \$\$ > $PID_PATH; echo watch-start-$appPid >> $WD_LOG; while kill -0 $appPid 2>/dev/null; do sleep 2; done; echo app-gone-$appPid >> $WD_LOG; sh $CLEAN_PATH wd'" +
             " >/dev/null 2>&1 </dev/null &",
         "fi",
     )
