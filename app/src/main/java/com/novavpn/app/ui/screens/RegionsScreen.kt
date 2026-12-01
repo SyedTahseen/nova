@@ -127,6 +127,7 @@ fun RegionsScreen(
     // Subscriptions whose plan details are open.
     var expandedSubs by remember { mutableStateOf(setOf<String>()) }
     var confirm by remember { mutableStateOf<Confirm?>(null) }
+    var editing by remember { mutableStateOf<Region?>(null) }
 
     // Closes the search field first; a second Back closes the screen (handled in NovaApp).
     BackHandler(enabled = searching) { searching = false; query = "" }
@@ -167,6 +168,8 @@ fun RegionsScreen(
             modifier = modifier,
             onClick = { onSelect(r) },
             onCopy = { clipboard.setText(AnnotatedString(r.link)); toast("Link copied") },
+            // Subscription servers are rebuilt on every update, so only hand-added ones can be edited.
+            onEdit = if (r.custom && r.subId == null) ({ editing = r }) else null,
             onDelete = if (r.custom) ({ vm.deleteServer(r.id); toast("Server removed") }) else null,
         )
     }
@@ -326,6 +329,18 @@ fun RegionsScreen(
             onAddLink = { link, name ->
                 val err = vm.addServer(link, name)
                 if (err == null) { showManual = false; toast("Server added") }
+                err
+            },
+        )
+    }
+
+    editing?.let { r ->
+        EditServerDialog(
+            region = r,
+            onDismiss = { editing = null },
+            onSave = { link, name ->
+                val err = vm.updateServer(r.id, link, name)
+                if (err == null) { editing = null; toast("Server saved") }
                 err
             },
         )
@@ -678,6 +693,34 @@ private fun ManualDialog(
     )
 }
 
+/** Change the name or the share link of a server that was added by hand. */
+@Composable
+private fun EditServerDialog(
+    region: Region,
+    onDismiss: () -> Unit,
+    onSave: (link: String, name: String) -> String?,
+) {
+    var name by rememberSaveable(region.id) { mutableStateOf(region.city) }
+    var link by rememberSaveable(region.id) { mutableStateOf(region.link) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    NovaDialog(
+        onDismissRequest = onDismiss,
+        title = "Edit server",
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(NovaSpace.M)) {
+                NovaFieldLabel("Name")
+                NovaTextField(name, { name = it; error = null }, "Name, e.g. Germany", true, KeyboardType.Text)
+                NovaFieldLabel("Link")
+                NovaTextField(link, { link = it; error = null }, "vless://, vmess://, trojan://, ss://…", false, KeyboardType.Uri)
+                error?.let { NovaNote(it, color = Nova.Red) }
+            }
+        },
+        confirmButton = { NovaTextButton("Save", onClick = { error = onSave(link, name) }) },
+        dismissButton = { NovaTextButton("Cancel", onClick = onDismiss, tone = NovaTone.Neutral) },
+    )
+}
+
 @Composable
 private fun Banner(regions: List<Region>, onClick: () -> Unit) {
     val shape = NovaShapes.Card
@@ -764,6 +807,7 @@ private fun RegionRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     onCopy: (() -> Unit)? = null,
+    onEdit: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
 ) {
     val shape = NovaShapes.Pill
@@ -773,7 +817,7 @@ private fun RegionRow(
         if (selected) Nova.OnLime else Nova.White, stateSpec(), label = "rowName",
     )
     var menuOpen by remember { mutableStateOf(false) }
-    val hasMenu = onCopy != null || onDelete != null
+    val hasMenu = onCopy != null || onEdit != null || onDelete != null
 
     Box(modifier) {
         Row(
@@ -822,6 +866,7 @@ private fun RegionRow(
                 offset = NovaMenu.AtPress,
             ) {
                 onCopy?.let { NovaMenuItem("Copy link") { menuOpen = false; it() } }
+                onEdit?.let { NovaMenuItem("Edit") { menuOpen = false; it() } }
                 onDelete?.let { NovaMenuItem("Delete", color = Nova.Red) { menuOpen = false; it() } }
             }
         }

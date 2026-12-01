@@ -279,6 +279,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * Changes the link and/or name of a server the user added by hand. The id stays the same, so the
+     * selection, the Home pill and the server's place in the list are kept. A changed link is re-tested.
+     * @return null on success, otherwise a short error message.
+     */
+    fun updateServer(id: String, rawLink: String, name: String): String? {
+        val old = _regions.value.firstOrNull { it.id == id && it.custom && it.subId == null }
+            ?: return "Server not found"
+        val link = rawLink.trim()
+        if (_regions.value.any { it.id != id && sameServer(it.link, link) }) return "This server is already in your list"
+        val updated = try {
+            makeRegion(link, name, old.group, old.subId, old.id)
+        } catch (e: Exception) {
+            return e.message ?: "Invalid link"
+        }
+        _regions.update { list -> list.map { if (it.id == id) updated else it } }
+        persist()
+        if (key(old.link) != key(link)) {
+            _pings.update { it - id }
+            pingOne(updated)
+        }
+        return null
+    }
+
     /** Imports pasted or scanned text: one or more share links, a base64 blob, or a subscription URL. */
     fun importText(text: String): ImportResult {
         val t = text.trim()
