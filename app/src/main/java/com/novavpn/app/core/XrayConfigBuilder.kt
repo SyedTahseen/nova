@@ -3,8 +3,14 @@ package com.novavpn.app.core
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Builds the Xray JSON config: one TUN inbound -> proxy outbound for the selected server. */
+/**
+ * Builds the Xray JSON config: one TUN inbound -> proxy outbound for the selected server.
+ * In root mode there is no TUN: two local inbounds take what the iptables rules redirect to them.
+ */
 object XrayConfigBuilder {
+
+    /** Local ports of root mode: [tcp] takes redirected TCP, [dns] takes redirected DNS (UDP). */
+    class RootPorts(val tcp: Int, val dns: Int)
 
     /**
      * [dnsServers], [mtu] and [ipv6] come from the Network settings. With IPv6 off, IPv6 packets still
@@ -16,6 +22,7 @@ object XrayConfigBuilder {
         dnsServers: List<String> = listOf("1.1.1.1", "8.8.8.8"),
         mtu: Int = 1500,
         ipv6: Boolean = true,
+        rootPorts: RootPorts? = null,
     ): String {
         val root = JSONObject()
 
@@ -27,33 +34,69 @@ object XrayConfigBuilder {
         if (!ipv6) dns.put("queryStrategy", "UseIPv4")
         root.put("dns", dns)
 
-        val tunInbound = JSONObject()
-            .put("tag", "tun-in")
-            .put("protocol", "tun")
-            .put(
-                "settings",
+        val inbounds = JSONArray()
+        if (rootPorts == null) {
+            inbounds.put(
                 JSONObject()
-                    .put("name", "xray0")
-                    .put("MTU", mtu)
-                    .put("userLevel", 0),
+                    .put("tag", "tun-in")
+                    .put("protocol", "tun")
+                    .put(
+                        "settings",
+                        JSONObject()
+                            .put("name", "xray0")
+                            .put("MTU", mtu)
+                            .put("userLevel", 0),
+                    )
+                    .put(
+                        "sniffing",
+                        JSONObject()
+                            .put("enabled", true)
+                            .put("destOverride", JSONArray().put("http").put("tls").put("quic")),
+                    ),
             )
-            .put(
-                "sniffing",
+        } else {
+            // TCP that iptables REDIRECTed here: followRedirect recovers the address the app really asked for.
+            inbounds.put(
                 JSONObject()
-                    .put("enabled", true)
-                    .put("destOverride", JSONArray().put("http").put("tls").put("quic")),
+                    .put("tag", "redir-in")
+                    .put("listen", "127.0.0.1")
+                    .put("port", rootPorts.tcp)
+                    .put("protocol", "dokodemo-door")
+                    .put("settings", JSONObject().put("network", "tcp").put("followRedirect", true))
+                    .put(
+                        "sniffing",
+                        JSONObject()
+                            .put("enabled", true)
+                            .put("destOverride", JSONArray().put("http").put("tls")),
+                    ),
             )
-        root.put("inbounds", JSONArray().put(tunInbound))
+            // DNS queries that iptables redirected here; the "dns" outbound below answers them.
+            inbounds.put(
+                JSONObject()
+                    .put("tag", "dns-in")
+                    .put("listen", "127.0.0.1")
+                    .put("port", rootPorts.dns)
+                    .put("protocol", "dokodemo-door")
+                    .put("settings", JSONObject().put("address", "1.1.1.1").put("port", 53).put("network", "udp")),
+            )
+        }
+        root.put("inbounds", inbounds)
 
-        root.put(
-            "outbounds",
-            JSONArray()
-                .put(proxyOutbound(server))
-                .put(JSONObject().put("tag", "direct").put("protocol", "freedom"))
-                .put(JSONObject().put("tag", "block").put("protocol", "blackhole")),
-        )
+        val outbounds = JSONArray()
+            .put(proxyOutbound(server))
+            .put(JSONObject().put("tag", "direct").put("protocol", "freedom"))
+            .put(JSONObject().put("tag", "block").put("protocol", "blackhole"))
+        if (rootPorts != null) outbounds.put(JSONObject().put("tag", "dns-out").put("protocol", "dns"))
+        root.put("outbounds", outbounds)
 
         val rules = JSONArray()
+        if (rootPorts != null) {
+            rules.put(
+                JSONObject().put("type", "field")
+                    .put("inboundTag", JSONArray().put("dns-in"))
+                    .put("outboundTag", "dns-out"),
+            )
+        }
         if (!ipv6) {
             rules.put(JSONObject().put("type", "field").put("ip", JSONArray().put("::/0")).put("outboundTag", "block"))
         }

@@ -34,6 +34,25 @@ Three screens from the design: **Home** (map + region chips + slide-to-connect),
 - "Premium regions" is only a grouping; there is no billing or locking. The banner's arrow currently shows a toast.
 - Banner text reads "Europe, USA, Canada" (the mockup says "Europa").
 
+## Root mode (Settings → Connection → Root mode)
+
+Instead of Android's VPN service (no VPN permission dialog, no key icon, apps that refuse to run behind a VPN work), the app runs Xray as a local proxy and uses **root iptables rules** to push other apps' traffic into it. It needs a rooted phone (Magisk, KernelSU or APatch) and a kernel with iptables `owner` match and `REDIRECT`; the first time, the root manager asks to allow Nova.
+
+| Piece | File |
+|---|---|
+| `su` shell | `vpn/RootShell.kt` |
+| iptables rules, watchdog, port choice | `vpn/RootProxy.kt` |
+| Root inbounds (`dokodemo-door` TCP + DNS) | `core/XrayConfigBuilder.kt` (`rootPorts`) |
+| Connect / reconnect / kill switch | `vpn/NovaVpnService.kt` (`connectOnce`) |
+
+- TCP of every normal app (uid ≥ 10000) is redirected to Xray; DNS is redirected to Xray's DNS inbound and answered through the proxy.
+- Other UDP (QUIC, calls, games) is rejected rather than leaked, and IPv6 is rejected so apps use IPv4. Real UDP and IPv6 need Xray to run as root (TPROXY / TUN), which the in-app libv2ray can't do.
+- The app itself and system / root processes (uid < 10000) are never redirected, so Xray's own connection to the server can't loop.
+- Split tunneling, Allow LAN, NetShield and DNS settings all apply. MTU and IPv6 don't (no tunnel interface).
+- Kill switch: when the core drops, the rules stay and point at a closed port, so nothing gets out. Disconnecting removes them.
+- Safety net: a root watchdog removes the rules if the app process dies, and the app also cleans up on its next start. If the internet ever looks stuck, run `su -c sh /data/local/tmp/nova_root_clear.sh`.
+- Rules live in chains named `NOVA_N_*`, `NOVA_F_*`, `NOVA_6_*` and are swapped generation by generation, so changing settings while connected has no gap.
+
 ## Supported protocols (share links)
 
 `vless://`, `vmess://` (base64-JSON and URI style), `trojan://`, `ss://` (SIP002 + legacy), `socks5://`, `wireguard://`.

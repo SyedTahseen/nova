@@ -165,18 +165,42 @@ class NovaVpnService : VpnService() {
             runCatching { logFile.delete() }
             // One snapshot of the Network settings for both the interface and the Xray config.
             val net = TunnelNetwork.load(applicationContext)
-            val config = XrayConfigBuilder.build(server, logFile.absolutePath, net.xrayDns, net.mtu, net.ipv6)
 
-            // Establishing again replaces the previous interface, so a blocking one never has a gap.
-            val pfd = newBuilder(t.label, net).establish() ?: error("VPN permission was revoked")
-            val previous = tun
-            tun = pfd
-            runCatching { previous?.close() }
+            if (AppSettings.rootMode(applicationContext)) {
+                // Root mode: Xray listens locally and root iptables rules send the apps' traffic to it.
+                RootProxy.ensureRoot(applicationContext)?.let { error(it) }
+                val ports = RootProxy.ports()
+                // IPv6 is rejected by the rules in this mode, so Xray should not hand out IPv6 answers.
+                val config = XrayConfigBuilder.build(
+                    server, logFile.absolutePath, net.xrayDns, net.mtu, ipv6 = false, rootPorts = ports,
+                )
+                XrayCore.start(applicationContext, config, 0)
 
-            XrayCore.start(applicationContext, config, pfd.fd)
+                delay(600)
+                check(XrayCore.isRunning) { "Xray core failed to start" }
 
-            delay(600)
-            check(XrayCore.isRunning) { "Xray core failed to start" }
+                // The rules go in last: until then nothing points at the proxy.
+                RootProxy.apply(applicationContext, ports, net)?.let { error(it) }
+                // Switched from VPN mode while connected: the rules are live, so the old interface can go.
+                val previous = tun
+                tun = null
+                runCatching { previous?.close() }
+            } else {
+                // Switched from root mode while connected: take its rules out.
+                RootProxy.clearAsync(applicationContext)
+                val config = XrayConfigBuilder.build(server, logFile.absolutePath, net.xrayDns, net.mtu, net.ipv6)
+
+                // Establishing again replaces the previous interface, so a blocking one never has a gap.
+                val pfd = newBuilder(t.label, net).establish() ?: error("VPN permission was revoked")
+                val previous = tun
+                tun = pfd
+                runCatching { previous?.close() }
+
+                XrayCore.start(applicationContext, config, pfd.fd)
+
+                delay(600)
+                check(XrayCore.isRunning) { "Xray core failed to start" }
+            }
 
             VpnController.update {
                 VpnState(VpnStatus.Connected, t.id, t.label, connectedAtMs = System.currentTimeMillis())
@@ -242,11 +266,13 @@ class NovaVpnService : VpnService() {
     }
 
     /**
-     * Kill switch: stops the core but keeps a tunnel interface nothing reads from. Apps still send
+     * Kill switch: stops the core but keeps a tunnel interface nothing reads from (in root mode, the redirect rules). Apps still send
      * into it and the packets go nowhere, so nothing reaches the network outside the VPN.
      */
     private fun blockTraffic(label: String) {
         XrayCore.stop()
+        // Root mode: the redirect rules stay and point at a closed port, so nothing gets out.
+        if (RootProxy.isActive) return
         val previous = tun
         tun = runCatching { newBuilder(label).establish() }.getOrNull()
         runCatching { previous?.close() }
@@ -335,6 +361,7 @@ class NovaVpnService : VpnService() {
         XrayCore.stop()
         runCatching { tun?.close() }
         tun = null
+        RootProxy.clearAsync(applicationContext) // no-op unless root mode was used
     }
 
     /** Samples this app's own socket counters: Xray's outbound traffic is our uid's traffic. */
