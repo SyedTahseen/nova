@@ -335,10 +335,13 @@ fun RegionsScreen(
     }
 
     editing?.let { r ->
-        EditServerDialog(
-            region = r,
+        ManualDialog(
+            title = "Edit server",
+            confirmLabel = "Save",
+            initial = r,
             onDismiss = { editing = null },
-            onSave = { link, name ->
+            onPaste = { clipboard.getText()?.text.orEmpty().trim() },
+            onAddLink = { link, name ->
                 val err = vm.updateServer(r.id, link, name)
                 if (err == null) { editing = null; toast("Server saved") }
                 err
@@ -587,12 +590,38 @@ private fun ManualDialog(
     onDismiss: () -> Unit,
     onPaste: () -> String,
     onAddLink: (link: String, name: String) -> String?,
+    title: String = "Manual input",
+    confirmLabel: String = "Add",
+    /** The server being edited: the form opens filled in with its values. Null = adding a new server. */
+    initial: Region? = null,
 ) {
-    var tab by rememberSaveable { mutableStateOf("Link") }
-    var link by rememberSaveable { mutableStateOf("") }
-    var linkName by rememberSaveable { mutableStateOf("") }
-    var f by remember { mutableStateOf(ManualServer()) }
+    // Editing: the form shows the server's fields. A link the form cannot hold exactly is edited as a link only.
+    val initialFields = remember(initial?.id) { initial?.let { ManualServer.fromLink(it.link, it.city) } }
+    val editing = initial != null
+    val hasFields = !editing || initialFields != null
+    var tab by rememberSaveable { mutableStateOf(if (initialFields != null) "Fields" else "Link") }
+    var link by rememberSaveable { mutableStateOf(initial?.link.orEmpty()) }
+    var linkName by rememberSaveable { mutableStateOf(initial?.city.orEmpty()) }
+    var f by remember { mutableStateOf(initialFields ?: ManualServer()) }
     var error by remember { mutableStateOf<String?>(null) }
+
+    // Editing keeps both tabs in step: what was typed in one shows up in the other where it can.
+    fun switchTab(t: String) {
+        if (t == tab) return
+        if (editing) {
+            if (t == "Fields") {
+                val parsed = ManualServer.fromLink(link, linkName)
+                if (parsed == null) { error = "The form can't show this link. Keep editing it as a link."; return }
+                f = parsed
+            } else {
+                try { link = f.toLink(); linkName = f.name } catch (e: IllegalArgumentException) {
+                    error = e.message ?: "Check the fields"; return
+                }
+            }
+        }
+        tab = t
+        error = null
+    }
 
     val protocols = listOf("VLESS", "VMess", "Trojan", "Shadowsocks", "SOCKS")
     val transportProtocol = f.protocol == "VLESS" || f.protocol == "VMess" || f.protocol == "Trojan"
@@ -600,13 +629,16 @@ private fun ManualDialog(
 
     NovaDialog(
         onDismissRequest = onDismiss,
-        title = "Manual input",
+        title = title,
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(NovaSpace.M)) {
-                NovaChipRow(listOf("Link", "Fields"), tab) { tab = it; error = null }
+                if (hasFields) NovaChipRow(listOf("Link", "Fields"), tab) { switchTab(it) }
 
                 if (tab == "Link") {
-                    NovaDialogText("Paste a vless, vmess, trojan, ss, socks or wireguard link.")
+                    NovaDialogText(
+                        if (editing && !hasFields) "This link has settings the form can't show, so it is edited as a link."
+                        else "Paste a vless, vmess, trojan, ss, socks or wireguard link.",
+                    )
                     NovaTextField(link, { link = it; error = null }, "vless://, vmess://, trojan://, ss://…", false, KeyboardType.Uri)
                     NovaTextField(linkName, { linkName = it }, "Name (optional)", true, KeyboardType.Text)
                     NovaTextButton("Paste from clipboard", onClick = { link = onPaste(); error = null })
@@ -617,6 +649,8 @@ private fun ManualDialog(
                             network = "tcp",
                             security = if (p == "Trojan") "tls" else "none",
                             port = if (p == "SOCKS") "1080" else if (p == "Shadowsocks") "8388" else "443",
+                            fp = f.fp ?: "chrome",
+                            extra = emptyMap(), // belonged to the old protocol
                         )
                         error = null
                     }
@@ -647,7 +681,7 @@ private fun ManualDialog(
                             NovaFieldLabel("Transport")
                             NovaChipRow(listOf("tcp", "ws", "grpc", "xhttp"), f.network) { f = f.copy(network = it) }
                             NovaFieldLabel("Security")
-                            NovaChipRow(securities, f.security) { f = f.copy(security = it); error = null }
+                            NovaChipRow(securities, f.security) { f = f.copy(security = it, fp = f.fp ?: "chrome"); error = null }
                             if (f.security != "none") {
                                 NovaTextField(f.sni, { f = f.copy(sni = it) }, "SNI / host", true, KeyboardType.Uri)
                             }
@@ -677,46 +711,18 @@ private fun ManualDialog(
             }
         },
         confirmButton = {
-            NovaTextButton("Add", onClick = {
+            NovaTextButton(confirmLabel, onClick = {
                 error = if (tab == "Link") {
                     onAddLink(link, linkName)
                 } else {
                     try {
-                        onAddLink(f.toLink(), "")
+                        onAddLink(f.toLink(), f.name)
                     } catch (e: IllegalArgumentException) {
                         e.message ?: "Check the fields"
                     }
                 }
             })
         },
-        dismissButton = { NovaTextButton("Cancel", onClick = onDismiss, tone = NovaTone.Neutral) },
-    )
-}
-
-/** Change the name or the share link of a server that was added by hand. */
-@Composable
-private fun EditServerDialog(
-    region: Region,
-    onDismiss: () -> Unit,
-    onSave: (link: String, name: String) -> String?,
-) {
-    var name by rememberSaveable(region.id) { mutableStateOf(region.city) }
-    var link by rememberSaveable(region.id) { mutableStateOf(region.link) }
-    var error by remember { mutableStateOf<String?>(null) }
-
-    NovaDialog(
-        onDismissRequest = onDismiss,
-        title = "Edit server",
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(NovaSpace.M)) {
-                NovaFieldLabel("Name")
-                NovaTextField(name, { name = it; error = null }, "Name, e.g. Germany", true, KeyboardType.Text)
-                NovaFieldLabel("Link")
-                NovaTextField(link, { link = it; error = null }, "vless://, vmess://, trojan://, ss://…", false, KeyboardType.Uri)
-                error?.let { NovaNote(it, color = Nova.Red) }
-            }
-        },
-        confirmButton = { NovaTextButton("Save", onClick = { error = onSave(link, name) }) },
         dismissButton = { NovaTextButton("Cancel", onClick = onDismiss, tone = NovaTone.Neutral) },
     )
 }

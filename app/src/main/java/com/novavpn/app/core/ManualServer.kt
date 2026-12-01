@@ -21,6 +21,13 @@ data class ManualServer(
     val vision: Boolean = false,
     val cipher: String = "aes-256-gcm",
     val username: String = "",
+    /** TLS fingerprint written into the link; null = leave it out. */
+    val fp: String? = "chrome",
+    /**
+     * Link parameters the form has no field for (alpn, spx, allowInsecure, ...), kept when an existing
+     * server is edited so nothing in it is lost. Form fields always win over these.
+     */
+    val extra: Map<String, String> = emptyMap(),
 ) {
     fun toLink(): String {
         val h = host.trim()
@@ -39,14 +46,14 @@ data class ManualServer(
                 if (security != "none" && sni.isNotBlank()) q["sni"] = sni.trim()
                 if (network == "ws" && sni.isNotBlank()) q["host"] = sni.trim()
                 if (path.isNotBlank()) q[if (network == "grpc") "serviceName" else "path"] = path.trim()
-                if (security == "tls") q["fp"] = "chrome"
+                if (security != "none") fp?.let { q["fp"] = it }
                 if (security == "reality") {
                     require(publicKey.isNotBlank()) { "Enter the Reality public key" }
                     q["pbk"] = publicKey.trim()
                     if (shortId.isNotBlank()) q["sid"] = shortId.trim()
-                    q["fp"] = "chrome"
                 }
-                if (protocol == "VLESS" && vision && network == "tcp") q["flow"] = "xtls-rprx-vision"
+                if (protocol == "VLESS" && vision && network == "tcp") q["flow"] = VISION
+                extra.forEach { (k, v) -> q.putIfAbsent(k, v) }
                 val query = q.entries.joinToString("&") { "${it.key}=${Uri.encode(it.value)}" }
                 "${protocol.lowercase()}://${Uri.encode(s)}@$hostPart:$p?$query$frag"
             }
@@ -60,7 +67,7 @@ data class ManualServer(
                     .put("path", path.trim())
                     .put("tls", if (security == "tls") "tls" else "")
                     .put("sni", sni.trim())
-                    .put("fp", if (security == "tls") "chrome" else "")
+                    .put("fp", if (security == "tls") fp.orEmpty() else "")
                 "vmess://" + Base64.encodeToString(json.toString().toByteArray(), Base64.NO_WRAP)
             }
 
@@ -79,6 +86,75 @@ data class ManualServer(
             }
 
             else -> error("Unsupported protocol")
+        }
+    }
+
+    companion object {
+        private const val VISION = "xtls-rprx-vision"
+        private val NETWORKS = setOf("tcp", "ws", "grpc", "xhttp")
+
+        /**
+         * Turns an existing share link back into the form's fields (for editing a server).
+         * Returns null when the form cannot hold the link exactly (WireGuard, KCP, plugins, ...): the link is
+         * rebuilt from the fields and must parse to the same server, so editing never silently drops a setting.
+         */
+        fun fromLink(link: String, displayName: String = ""): ManualServer? {
+            val p = runCatching { ServerLink.parse(link) }.getOrNull() ?: return null
+            val protocol = when (p.protocol) {
+                "vless" -> "VLESS"
+                "vmess" -> "VMess"
+                "trojan" -> "Trojan"
+                "shadowsocks" -> "Shadowsocks"
+                "socks" -> "SOCKS"
+                else -> return null
+            }
+            val transport = protocol == "VLESS" || protocol == "VMess" || protocol == "Trojan"
+            val security = p.security
+            if (transport) {
+                if (p.network !in NETWORKS) return null
+                val allowed = if (protocol == "VMess") setOf("none", "tls") else setOf("none", "tls", "reality")
+                if (security !in allowed) return null
+            }
+            val secured = transport && security != "none"
+            val reality = transport && security == "reality"
+            val defaults = ManualServer()
+            val base = ManualServer(
+                protocol = protocol,
+                name = displayName,
+                host = p.host,
+                port = p.port.toString(),
+                secret = p.secret,
+                network = p.network,
+                security = security,
+                sni = if (secured) p.sni.orEmpty() else "",
+                path = (if (p.network == "grpc") p.serviceName else p.path).orEmpty(),
+                publicKey = if (reality) p.publicKey.orEmpty() else "",
+                shortId = if (reality) p.shortId.orEmpty() else "",
+                vision = protocol == "VLESS" && p.network == "tcp" && p.flow == VISION,
+                cipher = if (protocol == "Shadowsocks") p.method ?: defaults.cipher else defaults.cipher,
+                username = p.username.orEmpty(),
+                fp = if (secured) p.fingerprint else null,
+            )
+            val result = if (protocol == "VLESS" || protocol == "Trojan") base.copy(extra = extraParams(link, p, base)) else base
+            val rebuilt = runCatching { ServerLink.parse(result.toLink()) }.getOrNull() ?: return null
+            return if (rebuilt.copy(name = null) == p.copy(name = null)) result else null
+        }
+
+        /** Every query parameter of [link] that the form does not write itself. */
+        private fun extraParams(link: String, p: ServerLink, base: ManualServer): Map<String, String> {
+            val handled = mutableSetOf("type", "security", "path", "serviceName")
+            if (base.security != "none") handled += listOf("sni", "fp")
+            if (base.security == "reality") handled += listOf("pbk", "sid")
+            if (base.vision) handled += "flow"
+            if (base.network == "ws" && base.sni.isNotBlank() && p.hostHeader == base.sni) handled += "host"
+            val uri = Uri.parse(link.trim())
+            val names = runCatching { uri.queryParameterNames }.getOrDefault(emptySet())
+            val out = linkedMapOf<String, String>()
+            for (k in names) {
+                if (k in handled) continue
+                uri.getQueryParameter(k)?.takeIf { it.isNotBlank() }?.let { out[k] = it }
+            }
+            return out
         }
     }
 }
