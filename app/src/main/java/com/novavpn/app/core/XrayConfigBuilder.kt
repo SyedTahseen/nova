@@ -5,12 +5,18 @@ import org.json.JSONObject
 
 /**
  * Builds the Xray JSON config: one TUN inbound -> proxy outbound for the selected server.
- * In root mode there is no TUN: two local inbounds take what the iptables rules redirect to them.
+ * In root mode there is no TUN: a local SOCKS inbound (fed by [com.novavpn.app.vpn.RedirectRelay]) and a
+ * DNS inbound take what the iptables rules redirect.
  */
 object XrayConfigBuilder {
 
-    /** Local ports of root mode: [tcp] takes redirected TCP, [dns] takes redirected DNS (UDP). */
-    class RootPorts(val tcp: Int, val dns: Int)
+    /**
+     * Local ports of root mode.
+     *  - [tcp]: where iptables REDIRECTs TCP to. Not Xray: the in-app RedirectRelay listens here.
+     *  - [socks]: Xray's SOCKS inbound (password protected with [user]/[pass]) that the relay forwards to.
+     *  - [dns]: Xray's DNS inbound (UDP) that redirected DNS queries go to.
+     */
+    class RootPorts(val tcp: Int, val socks: Int, val dns: Int, val user: String, val pass: String)
 
     /**
      * [dnsServers], [mtu] and [ipv6] come from the Network settings. With IPv6 off, IPv6 packets still
@@ -55,17 +61,29 @@ object XrayConfigBuilder {
                     ),
             )
         } else {
-            // TCP that iptables REDIRECTed here. followRedirect alone does nothing: Xray only reads the
-            // original destination (SO_ORIGINAL_DST) when the inbound's socket option tproxy is "redirect".
-            // Without it the inbound has no target and every redirected connection fails.
+            // Why SOCKS and not `dokodemo-door` + followRedirect: Xray only recovers the original destination of
+            // a REDIRECTed connection when the inbound socket has sockopt.tproxy = "redirect" (and followRedirect
+            // turns that on by itself). Xray then calls setsockopt(IP_TRANSPARENT) on the listening socket, which
+            // needs CAP_NET_ADMIN. An Android app doesn't have it, so the inbound failed to open ("failed to set
+            // IP_TRANSPARENT: operation not permitted") and root mode could never start. RedirectRelay reads the
+            // original destination itself (SO_ORIGINAL_DST needs no privileges) and hands the connection to this
+            // plain SOCKS inbound, which also keeps sniffing so domains still reach the server by name.
             inbounds.put(
                 JSONObject()
                     .put("tag", "redir-in")
                     .put("listen", "127.0.0.1")
-                    .put("port", rootPorts.tcp)
-                    .put("protocol", "dokodemo-door")
-                    .put("settings", JSONObject().put("network", "tcp").put("followRedirect", true))
-                    .put("streamSettings", JSONObject().put("sockopt", JSONObject().put("tproxy", "redirect")))
+                    .put("port", rootPorts.socks)
+                    .put("protocol", "socks")
+                    .put(
+                        "settings",
+                        JSONObject()
+                            .put("auth", "password")
+                            .put("udp", false)
+                            .put(
+                                "accounts",
+                                JSONArray().put(JSONObject().put("user", rootPorts.user).put("pass", rootPorts.pass)),
+                            ),
+                    )
                     .put(
                         "sniffing",
                         JSONObject()

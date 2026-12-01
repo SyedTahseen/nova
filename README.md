@@ -42,10 +42,11 @@ Instead of Android's VPN service (no VPN permission dialog, no key icon, apps th
 |---|---|
 | `su` shell | `vpn/RootShell.kt` |
 | iptables rules, watchdog, port choice | `vpn/RootProxy.kt` |
-| Root inbounds (`dokodemo-door` TCP + DNS) | `core/XrayConfigBuilder.kt` (`rootPorts`) |
+| TCP redirect target (reads `SO_ORIGINAL_DST`, forwards to Xray's SOCKS inbound) | `vpn/RedirectRelay.kt` |
+| Root inbounds (SOCKS for the relay + DNS) | `core/XrayConfigBuilder.kt` (`rootPorts`) |
 | Connect / reconnect / kill switch | `vpn/NovaVpnService.kt` (`connectOnce`) |
 
-- TCP of every normal app (uid ≥ 10000) is redirected to Xray. The TCP inbound is a `dokodemo-door` with `followRedirect` **and** `sockopt.tproxy = "redirect"`; without the latter Xray can't read the original destination and every connection fails.
+- TCP of every normal app (uid ≥ 10000) is redirected to `RedirectRelay`, which reads the original destination with `SO_ORIGINAL_DST` and forwards the connection to Xray's local SOCKS inbound (password protected, random per connect). It is **not** a `dokodemo-door` + `followRedirect` inbound: that makes Xray call `setsockopt(IP_TRANSPARENT)`, which needs `CAP_NET_ADMIN`, so inside an app it fails with "operation not permitted" and Xray never opens the inbound. Reading `SO_ORIGINAL_DST` needs no privileges (done through `Os.getsockoptTimeval`, so it needs a 64-bit build: arm64-v8a).
 - DNS (UDP 53) is redirected to Xray's DNS inbound for **every** uid except Nova's own, because Android's resolver (netd) sends apps' queries under a system uid below 10000. It is answered through the proxy.
 - On disconnect the rules are removed before Xray stops, so traffic is never pointed at a closed port.
 - Other UDP (QUIC, calls, games) is rejected rather than leaked, and IPv6 is rejected so apps use IPv4. Real UDP and IPv6 need Xray to run as root (TPROXY / TUN), which the in-app libv2ray can't do.

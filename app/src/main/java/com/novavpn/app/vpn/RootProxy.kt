@@ -19,6 +19,7 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.ServerSocket
+import java.util.UUID
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -26,9 +27,10 @@ import java.util.concurrent.atomic.AtomicInteger
  * Root mode: instead of a VpnService tunnel, Xray runs in this app as a local proxy and root
  * iptables rules push the other apps' traffic into it.
  *
- *  - TCP of every app is redirected (nat REDIRECT) to Xray's `dokodemo-door` TCP inbound, which
- *    recovers the original destination and sends it through the proxy.
- *  - DNS (UDP 53) is redirected to a second inbound that Xray answers itself, through the proxy.
+ *  - TCP of every app is redirected (nat REDIRECT) to [RedirectRelay], which reads the original
+ *    destination (SO_ORIGINAL_DST) and forwards the connection to Xray's local SOCKS inbound. (Xray can't
+ *    do the redirect part itself: that needs IP_TRANSPARENT, i.e. CAP_NET_ADMIN, which an app doesn't have.)
+ *  - DNS (UDP 53) is redirected to an inbound that Xray answers itself, through the proxy.
  *  - Other UDP (QUIC, calls, games) can't be redirected without TPROXY, which needs Xray to run as
  *    root, so it is rejected instead of leaking. Browsers fall back from QUIC to TCP by themselves.
  *  - IPv6 is rejected so apps use IPv4.
@@ -92,9 +94,18 @@ object RootProxy {
 
     // --- ports -----------------------------------------------------------------------------
 
-    /** The local ports Xray listens on. Kept for as long as rules are installed, so a reconnect reuses them. */
+    /** The local ports root mode uses. Kept for as long as rules are installed, so a reconnect reuses them. */
     @Synchronized
-    fun ports(): RootPorts = ports ?: RootPorts(freeTcpPort(), freeUdpPort()).also { ports = it }
+    fun ports(): RootPorts = ports ?: newPorts().also { ports = it }
+
+    private fun newPorts(): RootPorts {
+        val relay = freeTcpPort()
+        var socks = freeTcpPort()
+        while (socks == relay) socks = freeTcpPort()
+        // The SOCKS inbound is on loopback, where any app could reach it, so it gets a random login.
+        val secret = UUID.randomUUID().toString().replace("-", "")
+        return RootPorts(relay, socks, freeUdpPort(), user = secret.take(8), pass = secret.takeLast(24))
+    }
 
     private fun loopback(): InetAddress = InetAddress.getByName("127.0.0.1")
     private fun freeTcpPort(): Int = ServerSocket(0, 1, loopback()).use { it.localPort }
@@ -169,7 +180,25 @@ object RootProxy {
             "echo '-- processes'; ps -A 2>&1 | grep -i -E 'nova|sleep'",
         ).joinToString("\n")
         val r = RootShell.run(script, 20)
-        if (r.timedOut) "Root shell timed out (is Nova allowed in your root manager?)" else r.output
+        val relay = "-- relay\nrunning=${RedirectRelay.isRunning}, ${RedirectRelay.stats()}\n"
+        relay + if (r.timedOut) "Root shell timed out (is Nova allowed in your root manager?)\n${r.output}" else r.output
+    }
+
+    /**
+     * Writes what this device offers (kernel, SELinux, iptables, the kernel options root mode needs) into the
+     * debug log, so a failure on one phone can be told apart from a failure on another. Never fails the connection.
+     */
+    suspend fun logEnvironment() = withContext(dispatcher) {
+        val script = listOf(
+            "echo '-- shell context'; id -Z 2>&1",
+            "echo '-- kernel'; uname -r -m 2>&1",
+            "echo '-- selinux'; getenforce 2>&1",
+            "echo '-- iptables'; iptables -V 2>&1",
+            "echo '-- kernel options'; zcat /proc/config.gz 2>&1 | grep -E 'NETFILTER_XT_MATCH_OWNER|TARGET_REDIRECT|CONFIG_NF_NAT|CONFIG_NF_CONNTRACK=|IP_NF_NAT|TARGET_REJECT|INET_DIAG_DESTROY' | grep -v '^#' || echo '(/proc/config.gz not available)'",
+            "echo '-- left over from before'; iptables -w -t nat -S 2>&1 | grep -c NOVA",
+        ).joinToString("\n")
+        val r = RootShell.run(script, 15)
+        DebugLog.block(TAG, "root environment${if (r.timedOut) " (timed out)" else ""}", r.output)
     }
 
     private fun applyNow(app: Context, p: RootPorts, net: TunnelNetwork.Config): String? {
@@ -274,6 +303,8 @@ object RootProxy {
         } else {
             Log.w(TAG, "clear did not confirm: ${result.output.take(200)}")
         }
+        // The rules are gone (or removal failed and nothing here can improve that): stop the relay too.
+        RedirectRelay.stop()
         isActive = false
         ports = null
         lastWarning = null

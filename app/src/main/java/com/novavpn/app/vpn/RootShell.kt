@@ -28,13 +28,29 @@ object RootShell {
                 .toList()
     }
 
-    /** Sends [script] to a root shell and waits for it to finish. */
+    /**
+     * Sends [script] to a root shell and waits for it to finish. Output is read on its own thread, so a
+     * chatty script can't block on a full pipe, and a timeout still returns what was printed so far.
+     */
     fun run(script: String, timeoutSec: Long = 20): Result {
         val process = try {
             ProcessBuilder("su").redirectErrorStream(true).start()
         } catch (e: Exception) {
             return Result(-1, "su not found: ${e.message}")
         }
+        val output = StringBuffer()
+        val reader = Thread {
+            runCatching {
+                process.inputStream.bufferedReader().use { r ->
+                    val buf = CharArray(4096)
+                    while (true) {
+                        val n = r.read(buf)
+                        if (n < 0) break
+                        output.append(buf, 0, n)
+                    }
+                }
+            }
+        }.apply { isDaemon = true; name = "nova-su-out"; start() }
         return try {
             process.outputStream.bufferedWriter().use {
                 it.write(script)
@@ -42,13 +58,16 @@ object RootShell {
             }
             if (!process.waitFor(timeoutSec, TimeUnit.SECONDS)) {
                 process.destroy()
-                Result(-1, "", timedOut = true)
+                reader.join(500)
+                Result(-1, output.toString(), timedOut = true)
             } else {
-                Result(process.exitValue(), process.inputStream.bufferedReader().readText())
+                reader.join(3000)
+                Result(process.exitValue(), output.toString())
             }
         } catch (e: Exception) {
             runCatching { process.destroy() }
-            Result(-1, e.message ?: "su failed")
+            reader.join(500)
+            Result(-1, (output.toString() + "\n" + (e.message ?: "su failed")).trim())
         }
     }
 

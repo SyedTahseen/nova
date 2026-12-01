@@ -174,9 +174,13 @@ class NovaVpnService : VpnService() {
             val net = TunnelNetwork.load(applicationContext)
 
             if (AppSettings.rootMode(applicationContext)) {
-                // Root mode: Xray listens locally and root iptables rules send the apps' traffic to it.
+                // Root mode: Xray listens locally and root iptables rules send the apps' traffic to it
+                // (TCP through RedirectRelay, DNS straight to Xray).
                 RootProxy.ensureRoot(applicationContext)?.let { error(it) }
                 DebugLog.i(LOG, "root access ok")
+                if (!reconnecting) RootProxy.logEnvironment()
+                // Before touching anything: can this device read where redirected connections were going?
+                OriginalDst.selfTest()?.let { error(it) }
                 val ports = RootProxy.ports()
                 // IPv6 is rejected by the rules in this mode, so Xray should not hand out IPv6 answers.
                 val config = XrayConfigBuilder.build(
@@ -187,11 +191,13 @@ class NovaVpnService : VpnService() {
                 delay(600)
                 check(XrayCore.isRunning) { "Xray core failed to start" }
                 // The core can report "running" without having opened the inbound. Redirecting traffic to a
-                // port nobody listens on would cut the internet, so make sure it is really there first.
-                DebugLog.i(LOG, "core running=${XrayCore.isRunning}, waiting for 127.0.0.1:${ports.tcp}")
-                check(RootProxy.waitListening(ports.tcp)) {
-                    "Xray started but isn't listening on 127.0.0.1:${ports.tcp}. This libv2ray build may not support running without a TUN."
+                // port nobody serves would cut the internet, so make sure everything is really there first.
+                DebugLog.i(LOG, "core running=${XrayCore.isRunning}, waiting for its SOCKS port 127.0.0.1:${ports.socks}")
+                check(RootProxy.waitListening(ports.socks)) {
+                    "Xray started but isn't listening on its local port ${ports.socks}. See the core log in Debug logs."
                 }
+                RedirectRelay.start(ports)?.let { error(it) }
+                check(RedirectRelay.isRunning) { "The redirect relay isn't running" }
 
                 // The rules go in last: until then nothing points at the proxy.
                 RootProxy.apply(applicationContext, ports, net)?.let { error(it) }
@@ -334,6 +340,12 @@ class NovaVpnService : VpnService() {
     /** Fails fast, with a readable reason, when the server can't even be resolved or reached. */
     private fun preflight(s: ServerLink) {
         if (s.isUdpOnly) return
+        // Root mode, reconnecting: the rules are still installed and the core is stopped, so a DNS lookup now
+        // would be redirected to a port nobody answers on. Xray resolves the server itself once it is up.
+        if (RootProxy.isActive && !isIpLiteral(s.host)) {
+            DebugLog.i(LOG, "skipping the server lookup: DNS is redirected to the stopped core")
+            return
+        }
         val addr = try {
             InetAddress.getByName(s.host)
         } catch (e: UnknownHostException) {
@@ -345,6 +357,8 @@ class NovaVpnService : VpnService() {
             error("Can't reach ${s.host}:${s.port} (${e.message ?: "timed out"}). The server may be down or blocked.")
         }
     }
+
+    private fun isIpLiteral(host: String) = ':' in host || host.all { it.isDigit() || it == '.' }
 
     /**
      * The tunnel being up doesn't mean the server works (wrong UUID, Reality keys, SNI ...).
@@ -363,6 +377,7 @@ class NovaVpnService : VpnService() {
                     }
                     return@launch
                 }
+                DebugLog.i(LOG, "relay: ${RedirectRelay.stats()}")
             }
             delay(800)
             val ms = XrayCore.measureDelay(PROBE_URL) ?: return@launch
