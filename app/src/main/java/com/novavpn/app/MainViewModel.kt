@@ -61,6 +61,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _theme = MutableStateFlow(AppSettings.theme(app))
     val theme: StateFlow<ThemeChoice> = _theme.asStateFlow()
 
+    private val _font = MutableStateFlow(AppSettings.font(app))
+    val font: StateFlow<String> = _font.asStateFlow()
+
     private val _accent = MutableStateFlow(AppSettings.accent(app))
     val accent: StateFlow<AccentChoice> = _accent.asStateFlow()
 
@@ -95,6 +98,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val autoUpdateSubs: StateFlow<Boolean> = _autoUpdateSubs.asStateFlow()
 
     fun setTheme(v: ThemeChoice) { _theme.value = v; AppSettings.setTheme(getApplication(), v) }
+    fun setFont(v: String) { _font.value = v; AppSettings.setFont(getApplication(), v) }
     fun setAccent(v: AccentChoice) { _accent.value = v; AppSettings.setAccent(getApplication(), v) }
     fun setAutoConnect(v: Boolean) { _autoConnect.value = v; AppSettings.setAutoConnect(getApplication(), v) }
     fun setKillSwitch(v: Boolean) { _killSwitch.value = v; AppSettings.setKillSwitch(getApplication(), v) }

@@ -43,6 +43,9 @@ enum class DnsChoice(
  */
 object AppSettings {
     private const val KEY_THEME = "theme"
+    private const val KEY_FONT = "font"
+    /** The font key that means "the phone's own font" (see ui/theme/Fonts.kt). */
+    const val FONT_SYSTEM = "system"
     private const val KEY_AUTO_CONNECT = "auto_connect"
     private const val KEY_KILL_SWITCH = "kill_switch"
     private const val KEY_AUTO_RECONNECT = "auto_reconnect"
@@ -66,6 +69,9 @@ object AppSettings {
         runCatching { ThemeChoice.valueOf(prefs(c).getString(KEY_THEME, "") ?: "") }.getOrDefault(ThemeChoice.System)
 
     fun setTheme(c: Context, v: ThemeChoice) = prefs(c).edit().putString(KEY_THEME, v.name).apply()
+
+    fun font(c: Context): String = prefs(c).getString(KEY_FONT, null) ?: FONT_SYSTEM
+    fun setFont(c: Context, v: String) = prefs(c).edit().putString(KEY_FONT, v).apply()
 
     fun accent(c: Context): AccentChoice =
         runCatching { AccentChoice.valueOf(prefs(c).getString(KEY_ACCENT, "") ?: "") }.getOrDefault(AccentChoice.Lime)

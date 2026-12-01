@@ -6,8 +6,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-/** The app's one font family. To use a custom font, put it in res/font and change this line only. */
-val NovaFont: FontFamily = FontFamily.Default
+/** The app's one font family. Chosen in Settings while fonts are being compared (see [NovaFonts]); to fix one for good, return it here. */
+val NovaFont: FontFamily get() = NovaFonts.current
 
 private fun style(
     size: Int,
@@ -36,30 +36,30 @@ private fun style(
  * 18 section headings, 16 buttons, 15 body (rows, chips, fields, menus), 13 supporting text, 12 meta, 11 labels.
  */
 object NovaType {
-    val Timer = style(44, 48, FontWeight.Bold, tabular = true)       // connection timer
-    val Display = style(40, 44, FontWeight.SemiBold, tabular = true) // big numbers (speed)
-    val Headline = style(28, 32, FontWeight.SemiBold)   // promo banner title
-    val ScreenTitle = style(24, 30, FontWeight.SemiBold)
-    val Status = style(24, 30)                          // "Connected"
-    val Title = style(20, 26, FontWeight.SemiBold)      // card and dialog titles
-    val Heading = style(18, 24, FontWeight.SemiBold)    // section headings
-    val Button = style(16, 20, FontWeight.SemiBold)
-    val ButtonBold = style(16, 20, FontWeight.Bold)
-    val Lead = style(16, 22)                            // card captions, slide-to-confirm label, units
-    val Body = style(15, 20)                            // row titles, chips, fields, menu items, values
-    val BodyStrong = style(15, 20, FontWeight.Medium)   // selected / emphasised body
-    val MapLabel = style(14, 20)                        // country name on the map pill
-    val Caption = style(13, 18)                         // subtitles, notes, hints, messages
-    val Small = style(12, 16)                           // meta: ping, package name, field labels
-    val Label = style(11, 14, FontWeight.SemiBold, 0.6f) // upper-case menu labels
+    val Timer: TextStyle get() = style(44, 48, FontWeight.Bold, tabular = true)       // connection timer
+    val Display: TextStyle get() = style(40, 44, FontWeight.SemiBold, tabular = true) // big numbers (speed)
+    val Headline: TextStyle get() = style(28, 32, FontWeight.SemiBold)   // promo banner title
+    val ScreenTitle: TextStyle get() = style(24, 30, FontWeight.SemiBold)
+    val Status: TextStyle get() = style(24, 30)                          // "Connected"
+    val Title: TextStyle get() = style(20, 26, FontWeight.SemiBold)      // card and dialog titles
+    val Heading: TextStyle get() = style(18, 24, FontWeight.SemiBold)    // section headings
+    val Button: TextStyle get() = style(16, 20, FontWeight.SemiBold)
+    val ButtonBold: TextStyle get() = style(16, 20, FontWeight.Bold)
+    val Lead: TextStyle get() = style(16, 22)                            // card captions, slide-to-confirm label, units
+    val Body: TextStyle get() = style(15, 20)                            // row titles, chips, fields, menu items, values
+    val BodyStrong: TextStyle get() = style(15, 20, FontWeight.Medium)   // selected / emphasised body
+    val MapLabel: TextStyle get() = style(14, 20)                        // country name on the map pill
+    val Caption: TextStyle get() = style(13, 18)                         // subtitles, notes, hints, messages
+    val Small: TextStyle get() = style(12, 16)                           // meta: ping, package name, field labels
+    val Label: TextStyle get() = style(11, 14, FontWeight.SemiBold, 0.6f) // upper-case menu labels
 
     // Aliases, kept so every "caption above a card" and "slider label" reads from one style.
-    val CardTitle = Lead
-    val Slider = Lead
+    val CardTitle: TextStyle get() = Lead
+    val Slider: TextStyle get() = Lead
 }
 
 /** Material's own text styles (dialogs, menus, default Text) mapped onto [NovaType] so nothing falls back to Material sizes. */
-internal val NovaMaterialTypography = Typography(
+internal val NovaMaterialTypography: Typography get() = Typography(
     displayLarge = NovaType.Timer,
     displayMedium = NovaType.Display,
     displaySmall = NovaType.Headline,

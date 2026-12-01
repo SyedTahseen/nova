@@ -12,7 +12,7 @@ One rule: **screens never invent values.** Every colour, size, corner, text styl
 | Spacing | `theme/Dimens.kt` → `NovaSpace` (4dp grid), `NovaLayout` | Screen edge 16, card padding 20, block gap 12, section top 16, label inset 4 |
 | Sizes | `NovaSize`, `NovaIconSize`, `NovaStroke`, `NovaMapSize`, `NovaMenu` | Control 48, row 72, row button 56, chip 40, icons 16 / 20 / 24, hairline 1, emphasis 2, progress bar 4 |
 | Shape | `theme/Shape.kt` → `NovaShapes` | Card 28 · Pill 24 (rows, buttons, menus) · Control 16 · Thumb 12 · Check 8. Nested radius = outer radius − gap |
-| Type | `theme/Type.kt` → `NovaType` | ScreenTitle 24 · Title 20 · Heading 18 · Button 16 · Body 15 · Caption 13 · Small 12 · Label 11. `Timer` and `Display` use tabular figures so live numbers never jitter |
+| Type | `theme/Type.kt` → `NovaType` (family from `theme/Fonts.kt`) | ScreenTitle 24 · Title 20 · Heading 18 · Button 16 · Body 15 · Caption 13 · Small 12 · Label 11. `Timer` and `Display` use tabular figures so live numbers never jitter |
 | Elevation | `NovaElevation`, `NovaAlpha` | Flat by default. Only menus, the slide knob and the live speed bar float |
 | Motion | `Motion.kt` | see below |
 
@@ -62,3 +62,9 @@ One rule: **screens never invent values.** Every colour, size, corner, text styl
 - Never draw `OnLime` on `Nova.White`: in the light theme that is black on near-black. A solid control in the text colour uses `Inverse` + `OnInverse`.
 - One muted text colour (`TextMuted`). `IconMuted` is for icons and decorative glyphs only.
 - A spacing token is not a size: a bar thickness is `NovaSize.*`, not `NovaSpace.*`.
+
+## Fonts (temporary switcher)
+
+Settings → App settings → **Font** changes the typeface of the whole app at run time, so candidates can be compared on the real screens. Every font file in `app/src/main/res/font` appears in the list by itself, named `<family>_<weight>` (`outfit_regular.ttf`, `outfit_bold.ttf`, or one `dm_sans_variable.ttf`). Lower-case letters, digits and `_` only. Bundled for testing: Outfit, Poppins, Montserrat, DM Sans, Inter, Instrument Sans, Work Sans, TeX Gyre Adventor (licences in `licenses/fonts`).
+
+When one is chosen: keep only its files, make `NovaFont` in `Type.kt` return that family, and delete `Fonts.kt`, the Font row in `SettingsScreen.kt`, `res/raw/keep.xml` and the `R$font` rule in `proguard-rules.pro`. The home screen widget uses the system font (XML layouts cannot follow the picker).
