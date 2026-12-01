@@ -56,6 +56,7 @@ object AppSettings {
     private const val KEY_AUTO_UPDATE_SUBS = "auto_update_subs"
     private const val KEY_NOTIF_ASKED = "notif_asked"
     private const val KEY_ROOT_MODE = "root_mode"
+    private const val KEY_ROOT_LAN_SHARE = "root_lan_share"
     private const val KEY_ROOT_GRANTED = "root_granted"
     private const val KEY_ROOT_DIRTY = "root_dirty"
 
@@ -129,6 +130,10 @@ object AppSettings {
     /** Root mode: route traffic with root (iptables) instead of Android's VpnService. */
     fun rootMode(c: Context): Boolean = prefs(c).getBoolean(KEY_ROOT_MODE, false)
     fun setRootMode(c: Context, v: Boolean) = prefs(c).edit().putBoolean(KEY_ROOT_MODE, v).apply()
+
+    /** Root mode: also route hotspot / USB-tethered clients through the proxy. */
+    fun rootLanShare(c: Context): Boolean = prefs(c).getBoolean(KEY_ROOT_LAN_SHARE, false)
+    fun setRootLanShare(c: Context, v: Boolean) = prefs(c).edit().putBoolean(KEY_ROOT_LAN_SHARE, v).apply()
 
     /** True once a root check succeeded, so opening the app or the widget never has to trigger the root prompt first. */
     fun rootGranted(c: Context): Boolean = prefs(c).getBoolean(KEY_ROOT_GRANTED, false)
