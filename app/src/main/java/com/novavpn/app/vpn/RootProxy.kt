@@ -213,7 +213,7 @@ object RootProxy {
 
         // IPv4: nat redirects TCP and DNS, filter rejects the UDP that can't be redirected.
         s += pipeline(
-            "r", "\$IPT", "nat", "NOVA_N_$next", plan, LAN_V4, "127.0.0.0/8",
+            "must", "\$IPT", "nat", "NOVA_N_$next", plan, LAN_V4, "127.0.0.0/8",
             plan.excludeIps, plan.includeIps,
             listOf(
                 "-p tcp -j REDIRECT --to-ports ${p.tcp}",
@@ -221,7 +221,7 @@ object RootProxy {
             ),
         )
         s += pipeline(
-            "r", "\$IPT", "filter", "NOVA_F_$next", plan, LAN_V4, "127.0.0.0/8",
+            "must", "\$IPT", "filter", "NOVA_F_$next", plan, LAN_V4, "127.0.0.0/8",
             plan.excludeIps, plan.includeIps,
             listOf("-p udp -j REJECT --reject-with icmp-port-unreachable"),
         )
@@ -345,12 +345,12 @@ object RootProxy {
 
     // --- script building -----------------------------------------------------------------------
 
-    /** `q` runs a command quietly, `r` prints "FAIL: <command>" when it fails, `w` prints "WARN: <command>". */
+    /** `q` runs a command quietly, `must` prints "FAIL: <command>" when it fails, `w` prints "WARN: <command>". */
     private val HEADER = listOf(
         "IPT=\"iptables -w\"",
         "IP6=\"ip6tables -w\"",
         "q() { \"\$@\" >/dev/null 2>&1; }",
-        "r() { \"\$@\" || echo \"FAIL: \$*\"; }",
+        "must() { \"\$@\" || echo \"FAIL: \$*\"; }",
         "w() { \"\$@\" || echo \"WARN: \$*\"; }",
     )
 
@@ -402,11 +402,11 @@ object RootProxy {
     private fun dnsRedirect(gen: Char, selfUid: Int, dnsPort: Int): List<String> {
         val chain = "NOVA_D_$gen"
         return listOf(
-            "r \$IPT -t nat -N $chain",
-            "r \$IPT -t nat -A $chain -m owner --uid-owner $selfUid -j RETURN",
-            "r \$IPT -t nat -A $chain -d 127.0.0.0/8 -j RETURN",
-            "r \$IPT -t nat -A $chain -p udp --dport 53 -j REDIRECT --to-ports $dnsPort",
-            "r \$IPT -t nat -I OUTPUT 1 -j $chain",
+            "must \$IPT -t nat -N $chain",
+            "must \$IPT -t nat -A $chain -m owner --uid-owner $selfUid -j RETURN",
+            "must \$IPT -t nat -A $chain -d 127.0.0.0/8 -j RETURN",
+            "must \$IPT -t nat -A $chain -p udp --dport 53 -j REDIRECT --to-ports $dnsPort",
+            "must \$IPT -t nat -I OUTPUT 1 -j $chain",
         )
     }
 

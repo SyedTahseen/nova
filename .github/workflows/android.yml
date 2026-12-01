@@ -3,8 +3,14 @@ name: Android CI
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      full:
+        description: "Full release build (R8, all CPU types, .aab). Off = fast arm64 test APK."
+        type: boolean
+        default: false
 
 permissions:
   contents: write   # needed to create the release
@@ -17,6 +23,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      # Fast = debug APK for 64-bit phones only (no R8, no bundle, no lint). Full = tagged releases or a manual run with "full" ticked.
+      FULL: ${{ (github.event_name == 'workflow_dispatch' && inputs.full) || startsWith(github.ref, 'refs/tags/') }}
 
     steps:
       - uses: actions/checkout@v4
@@ -35,6 +44,15 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.10.2
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+
+      - name: Cache Xray core and world map
+        uses: actions/cache@v4
+        with:
+          path: |
+            app/libs/libv2ray.aar
+            app/src/main/assets/world.bin
+          key: assets-${{ hashFiles('tools/generate_world_map.py') }}-v1
 
       # Xray core, pulled in during the build. Skipped when you commit app/libs/libv2ray.aar yourself.
       - name: Fetch libv2ray.aar (Xray core)
@@ -66,12 +84,18 @@ jobs:
             echo "KEY_PASSWORD=${{ secrets.KEY_PASSWORD }}" >> "$GITHUB_ENV"
           fi
 
-      # Release build = R8 shrinking + one APK per CPU architecture + a Play Store bundle.
+      # Fast: one debug APK (arm64-v8a), the quickest thing that can be installed and tested.
+      - name: Build test APK (fast)
+        if: env.FULL != 'true'
+        run: gradle assembleDebug -Pabis=arm64-v8a --parallel --build-cache --stacktrace
+
+      # Full: R8 shrinking + one APK per CPU architecture + a Play Store bundle.
       - name: Build release APKs and bundle
-        run: gradle assembleRelease bundleRelease --stacktrace
+        if: env.FULL == 'true'
+        run: gradle assembleRelease bundleRelease --parallel --build-cache --stacktrace
 
       - name: Show APK sizes
-        run: ls -lh app/build/outputs/apk/release/*.apk
+        run: ls -lh app/build/outputs/apk/*/*.apk
 
       # Pushes / manual runs: publish a pre-release with the APKs attached as plain files
       # (Releases page -> click the .apk to download it directly, no zip).
@@ -83,7 +107,7 @@ jobs:
           name: Build #${{ github.run_number }}
           prerelease: true
           files: |
-            app/build/outputs/apk/release/*.apk
+            app/build/outputs/apk/*/*.apk
             app/build/outputs/bundle/release/*.aab
 
       # Pull requests can't create releases, so fall back to a (zipped) workflow artifact there.
@@ -92,5 +116,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: nova-vpn-apks
-          path: app/build/outputs/apk/release/*.apk
+          path: app/build/outputs/apk/*/*.apk
           if-no-files-found: error

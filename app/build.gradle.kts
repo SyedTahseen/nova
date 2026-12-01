@@ -22,7 +22,8 @@ android {
         abi {
             isEnable = true
             reset()
-            include("arm64-v8a", "armeabi-v7a", "x86_64")
+            // CI's fast test build passes -Pabis=arm64-v8a to build only one.
+            include(*(project.findProperty("abis") as String? ?: "arm64-v8a,armeabi-v7a,x86_64").split(",").toTypedArray())
             isUniversalApk = false
         }
     }
