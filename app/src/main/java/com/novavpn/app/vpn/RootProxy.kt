@@ -68,6 +68,7 @@ object RootProxy {
 
     @Volatile private var ports: RootPorts? = null
     @Volatile private var gen = 'B' // generation that is installed; the next apply uses the other one
+    @Volatile private var lanActive = false // hotspot rules are installed
     @Volatile private var verified = false
     private val applying = AtomicInteger(0)
 
@@ -197,7 +198,7 @@ object RootProxy {
         s += "must ip rule add fwmark $MARK table $TABLE priority $PRIORITY"
         val v6Tunnel = plan.ipv6 && plan.includeIps.isEmpty()
         if (v6Tunnel) {
-            s += "w ip -6 addr add $TUN_V6 dev $TUN"
+            s += "q ip -6 addr add $TUN_V6 dev $TUN" // the helper already gave the tun this address; adding it again just says "exists"
             s += "w ip -6 route replace default dev $TUN table $TABLE"
             s += "q ip -6 rule del fwmark $MARK table $TABLE priority $PRIORITY"
             s += "w ip -6 rule add fwmark $MARK table $TABLE priority $PRIORITY"
@@ -243,7 +244,7 @@ object RootProxy {
         if (!ok) {
             Log.w(TAG, "apply failed: ${result.output.take(400)}")
             verified = false
-            clearNow(app)
+            clearNow(app, thorough = true)
             return when {
                 result.timedOut -> "Root shell didn't respond. Check that Nova is allowed in your root manager."
                 failures.isNotEmpty() ->
@@ -257,17 +258,22 @@ object RootProxy {
         }
         gen = next
         ports = p
+        lanActive = plan.lanShare
         isActive = true
         AppSettings.setRootDirty(app, true)
         Log.i(TAG, "root routing installed (generation $next)")
         return null
     }
 
-    private fun clearNow(app: Context) {
+    /**
+     * Removes everything. When this run knows what it installed, only that is removed, which makes a disconnect
+     * quick (every command is a separate process). After a crash or a failed install it removes everything.
+     */
+    private fun clearNow(app: Context, thorough: Boolean = !isActive) {
         val paths = Paths(app)
         val s = ArrayList<String>()
         s += HEADER
-        s += cleanupLines(paths)
+        s += cleanupLines(paths, if (thorough) listOf('A', 'B') else listOf(gen), thorough || lanActive)
         s += "echo $OK"
         s += "exit 0"
         val result = RootShell.run(s.joinToString("\n"))
@@ -277,6 +283,7 @@ object RootProxy {
             Log.w(TAG, "clear did not confirm: ${result.output.take(200)}")
         }
         isActive = false
+        lanActive = false
         ports = null
         lastWarning = null
     }
@@ -522,9 +529,11 @@ object RootProxy {
     )
 
     /** Everything needed to undo root mode: both generations, hotspot sharing, routing, the tun and its helper. */
-    private fun cleanupLines(paths: Paths): List<String> =
+    private fun cleanupLines(
+        paths: Paths, gens: List<Char> = listOf('A', 'B'), lan: Boolean = true,
+    ): List<String> =
         listOf("echo clean-\$(date +%T)-\$1 >> '${paths.wdLog.path}'") +
-            dropGeneration('A') + dropGeneration('B') + lanShareCleanup() + listOf(
+            gens.flatMap { dropGeneration(it) } + (if (lan) lanShareCleanup() else emptyList()) + listOf(
             "q ip rule del fwmark $MARK table $TABLE priority $PRIORITY",
             "q ip -6 rule del fwmark $MARK table $TABLE priority $PRIORITY",
             "q ip route flush table $TABLE",
