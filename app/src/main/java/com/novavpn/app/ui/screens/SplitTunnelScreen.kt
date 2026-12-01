@@ -259,7 +259,7 @@ private fun ColumnScope.AppsPage(selected: Set<String>, note: String, title: Str
         if (showSystem) system.orEmpty().filter { it.pkg !in selected && it.matches() } else emptyList()
     }
 
-    NovaTextField(query, { query = it }, "Search apps", singleLine = true, keyboardType = KeyboardType.Text)
+    NovaTextField(query, { query = it }, "Search apps", singleLine = true, keyboardType = KeyboardType.Text, shape = NovaShapes.Pill)
     SettingsGroup {
         SettingsToggleRow(SettingsGlyph.Server, "Show system apps", showSystem, { showSystem = it }, divider = false)
     }
@@ -354,7 +354,7 @@ private fun ColumnScope.IpsPage(title: String, ips: List<String>, onChange: (Lis
         NovaTextField(
             text, { text = it; error = false }, "192.0.2.0 or 10.0.0.0/8",
             singleLine = true, keyboardType = KeyboardType.Uri,
-            modifier = Modifier.weight(1f), isError = error, onDone = add,
+            modifier = Modifier.weight(1f), isError = error, onDone = add, shape = NovaShapes.Pill,
         )
         NovaIconPill(onClick = { if (valid) add() else if (text.isNotEmpty()) error = true }, label = "Add") {
             PlusIcon(if (valid) Nova.White else Nova.IconMuted, it)

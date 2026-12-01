@@ -36,7 +36,7 @@ One rule: **screens never invent values.** Every colour, size, corner, text styl
 | Containers | `NovaCard`, `EmptyStateCard`, `SettingsGroup`, `chipSurface()` (every pill, chip and row surface) |
 | Settings rows | `SettingsToggleRow`, `SettingsLinkRow`, `SettingsChoiceRow`, `SettingsInfoRow`, `NovaSwitch` |
 | Selection | `NovaChipRow`, `NovaCheckbox`, `AccentPicker`, `AppearancePicker` |
-| Input | `NovaTextField`, `NovaSearchField`, `NovaFieldLabel` |
+| Input | `NovaTextField` (`shape = NovaShapes.Pill` when it sits beside or above pills and settings groups, default `Field` inside dialogs and forms), `NovaSearchField`, `NovaFieldLabel` |
 | Headings | `SectionHeader` (lists of servers/apps), `SectionLabel` / `SettingsHeading` (groups of settings rows) |
 | Messages | `NovaNote` (helper/error text), `NovaEmptyText`, `NovaInlineMessage` (animated error/warning), `NovaDialogText`, **toast:** `LocalNovaToaster.current.show("Link copied")` (never `android.widget.Toast`) |
 | Overlays | `NovaDialog`, `NovaDropdownMenu` + `NovaMenuItem` / `NovaSubMenuItem` / `NovaMenuBack` / `NovaMenuLabel` / `NovaMenuDivider`, positions from `NovaMenu.Below / OverRow / AtPress` |
@@ -52,8 +52,10 @@ One rule: **screens never invent values.** Every colour, size, corner, text styl
 - Selected **server row** is a solid accent fill (it is the app's primary choice); selected chips and app rows use the accent wash.
 - `SectionHeader` (white, 18sp) heads lists; `SectionLabel` (muted, 13sp) heads groups of settings rows.
 - Home region chips are 48dp pills; form chips are 40dp rounded squares.
+- Text fields: 16dp (`Field`) inside dialogs, 24dp (`Pill`) on pages, so a field next to the 48dp add pill or above a settings group shares its corner.
+- Inline text links keep `Press.None` (ripple only) but still get a 48dp hit area.
 - Orb colours, icon glyph geometry and world-map data are artwork and are exempt from the guard.
-- The home screen widget cannot use Compose, so its corners come from `res/values/dimens.xml` (`nova_radius_card` = `NovaRadius.Card`, `nova_radius_control` = `NovaRadius.Control`) and its colours are the dark palette. Change them together with `Shape.kt` / `Theme.kt`.
+- The home screen widget cannot use Compose, so its corners come from `res/values/dimens.xml` (`nova_radius_card` = `NovaRadius.Card`, `nova_radius_control` = `NovaRadius.Control`) and its colours are the dark palette. Its spacing and text sizes are `nova_widget_*` in the same file. Change them together with `Shape.kt` / `Theme.kt` / `Type.kt`.
 
 ## Rules the guard cannot check
 

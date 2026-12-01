@@ -10,6 +10,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import com.novavpn.app.ui.theme.NovaSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -226,16 +229,17 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(NovaSpace.Xxs),
         ) {
             Text("App version: $version", color = Nova.TextMuted, style = NovaType.Caption)
-            Text(
-                "Third party licenses",
-                color = Nova.LimeInk,
-                style = NovaType.Caption,
-                modifier = Modifier
+            Box(
+                Modifier
+                    .heightIn(min = NovaSize.Control)
                     .pressable(NovaShapes.Small, Press.None) {
                         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(LICENSES_URL))) }
                     }
-                    .padding(horizontal = NovaSpace.M, vertical = NovaSpace.S),
-            )
+                    .padding(horizontal = NovaSpace.M),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("Third party licenses", color = Nova.LimeInk, style = NovaType.Caption)
+            }
         }
         }
     }

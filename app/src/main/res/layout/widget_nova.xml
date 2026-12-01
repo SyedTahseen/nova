@@ -18,14 +18,14 @@
         android:layout_gravity="top"
         android:gravity="top"
         android:orientation="horizontal"
-        android:paddingStart="16dp"
-        android:paddingTop="14dp"
-        android:paddingEnd="14dp">
+        android:paddingStart="@dimen/nova_widget_pad_start"
+        android:paddingTop="@dimen/nova_widget_pad_top"
+        android:paddingEnd="@dimen/nova_widget_pad_end">
 
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
+            android:layout_marginTop="@dimen/nova_widget_line_gap"
             android:layout_weight="1"
             android:orientation="vertical">
 
@@ -38,28 +38,28 @@
                 android:text="@string/widget_title_off"
                 android:textColor="@color/widget_text"
                 android:fontFamily="sans-serif-medium"
-                android:textSize="15sp" />
+                android:textSize="@dimen/nova_widget_text_body" />
 
             <TextView
                 android:id="@+id/widget_sub"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="@dimen/nova_widget_line_gap"
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:text="@string/widget_sub_choose_server"
                 android:textColor="@color/widget_muted"
-                android:textSize="12sp" />
+                android:textSize="@dimen/nova_widget_text_small" />
         </LinearLayout>
 
         <ImageView
             android:id="@+id/widget_power"
-            android:layout_width="52dp"
-            android:layout_height="30dp"
-            android:layout_marginStart="8dp"
+            android:layout_width="@dimen/nova_widget_power_width"
+            android:layout_height="@dimen/nova_widget_power_height"
+            android:layout_marginStart="@dimen/nova_widget_gap"
             android:background="@drawable/widget_power_bg"
             android:contentDescription="@string/widget_toggle"
-            android:padding="5dp"
+            android:padding="@dimen/nova_widget_power_pad"
             android:scaleType="centerInside"
             android:src="@drawable/ic_widget_power" />
     </LinearLayout>

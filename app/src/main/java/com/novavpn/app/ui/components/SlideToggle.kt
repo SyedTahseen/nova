@@ -87,7 +87,7 @@ fun SlideToggle(
     val alphas = List(3) { i ->
         val idx = if (direction == SlideDirection.Right) i else 2 - i
         val a = ((phase - idx) % 3f + 3f) % 3f
-        0.22f + 0.6f * (1f - a / 3f)
+        NovaAlpha.HintDim + NovaAlpha.HintRange * (1f - a / 3f)
     }
 
     BoxWithConstraints(

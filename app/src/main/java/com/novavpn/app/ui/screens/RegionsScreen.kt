@@ -691,7 +691,8 @@ private fun Banner(regions: List<Region>, onClick: () -> Unit) {
                     0f to Nova.BannerBase,
                     1f to Nova.BannerTint,
                 ),
-            ),
+            )
+            .border(NovaStroke.Hairline, Nova.CardBorder, shape),
     ) {
         // Orb peeking in from the right edge (artwork geometry: sphere radius is about 128dp, centred on the card's right edge)
         OrbView(

@@ -42,11 +42,11 @@ fun AdvancedSettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                 )
             }
             SettingsToggleRow(
-                SettingsGlyph.Server, "Allow LAN access", allowLan, { vm.setAllowLan(it) },
+                SettingsGlyph.Router, "Allow LAN access", allowLan, { vm.setAllowLan(it) },
                 subtitle = "Reach your router, printers and cast devices without the VPN",
             )
             SettingsToggleRow(
-                SettingsGlyph.Globe, "IPv6", ipv6, { vm.setIpv6(it) },
+                SettingsGlyph.Network, "IPv6", ipv6, { vm.setIpv6(it) },
                 subtitle = if (ipv6) "Apps can use IPv6 through the VPN" else "Off: apps use IPv4 only, IPv6 is blocked",
             )
             SettingsChoiceRow(

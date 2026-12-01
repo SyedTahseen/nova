@@ -54,7 +54,7 @@ import com.novavpn.app.ui.theme.NovaType
 // Building blocks of the Settings screen: grouped rows, switch, icons and the theme picker.
 
 /** Icons used by settings rows. Drawn on a canvas so no icon library is needed. */
-enum class SettingsGlyph { Shield, Bolt, Globe, Server, Split, Bell, Text, Data, Info, Lock, Wifi, Doc, Sliders, Chat, Alert, Apps }
+enum class SettingsGlyph { Shield, Bolt, Globe, Server, Split, Bell, Text, Data, Info, Lock, Wifi, Doc, Sliders, Chat, Alert, Apps, Network, Router, EyeOff }
 
 @Composable
 fun SettingsIcon(glyph: SettingsGlyph, color: Color, modifier: Modifier = Modifier.size(NovaIconSize.Lg)) {
@@ -176,6 +176,30 @@ fun SettingsIcon(glyph: SettingsGlyph, color: Color, modifier: Modifier = Modifi
                 drawRoundRect(color, p(.56f, .16f), s, r, style = st)
                 drawRoundRect(color, p(.16f, .56f), s, r, style = st)
                 drawRoundRect(color, p(.56f, .56f), s, r, style = st)
+            }
+            SettingsGlyph.Network -> {
+                drawCircle(color, w * .1f, p(.5f, .22f), style = st)
+                drawCircle(color, w * .1f, p(.22f, .74f), style = st)
+                drawCircle(color, w * .1f, p(.78f, .74f), style = st)
+                line(p(.46f, .31f), p(.26f, .65f))
+                line(p(.54f, .31f), p(.74f, .65f))
+                line(p(.33f, .74f), p(.67f, .74f))
+            }
+            SettingsGlyph.Router -> {
+                drawRoundRect(color, p(.14f, .54f), Size(w * .72f, h * .3f), CornerRadius(w * .08f), style = st)
+                line(p(.3f, .54f), p(.3f, .28f))
+                line(p(.7f, .54f), p(.7f, .28f))
+                drawCircle(color, w * .03f, p(.3f, .69f), style = Fill)
+                drawCircle(color, w * .03f, p(.45f, .69f), style = Fill)
+            }
+            SettingsGlyph.EyeOff -> {
+                path {
+                    moveTo(w * .08f, h * .5f)
+                    cubicTo(w * .3f, h * .2f, w * .7f, h * .2f, w * .92f, h * .5f)
+                    cubicTo(w * .7f, h * .8f, w * .3f, h * .8f, w * .08f, h * .5f)
+                }
+                drawCircle(color, w * .11f, p(.5f, .5f), style = st)
+                line(p(.2f, .86f), p(.8f, .14f))
             }
             SettingsGlyph.Sliders -> {
                 line(p(.14f, .3f), p(.86f, .3f))

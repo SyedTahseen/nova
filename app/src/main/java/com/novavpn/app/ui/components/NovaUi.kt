@@ -63,6 +63,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
@@ -638,6 +639,8 @@ fun NovaTextField(
     isError: Boolean = false,
     /** Called when the keyboard's Done key is pressed; also turns that key into "Done". */
     onDone: (() -> Unit)? = null,
+    /** [NovaShapes.Field] inside dialogs and forms; [NovaShapes.Pill] when it sits beside or above pills and settings groups. */
+    shape: Shape = NovaShapes.Field,
 ) {
     // The outline says what the field is doing: red = error, accent = being edited, plain = at rest.
     var focused by remember { mutableStateOf(false) }
@@ -652,9 +655,9 @@ fun NovaTextField(
     Box(
         modifier
             .fillMaxWidth()
-            .clip(NovaShapes.Field)
+            .clip(shape)
             .background(Nova.Card)
-            .border(NovaStroke.Hairline, outline, NovaShapes.Field)
+            .border(NovaStroke.Hairline, outline, shape)
             .defaultMinSize(minHeight = NovaSize.Control)
             .padding(horizontal = NovaSpace.L, vertical = NovaSpace.M),
         contentAlignment = Alignment.CenterStart,

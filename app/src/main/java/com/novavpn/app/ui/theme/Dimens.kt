@@ -115,6 +115,8 @@ object NovaAlpha {
     const val MapPulse = 0.5f         // strongest point of the expanding marker ring
     const val MapHalo = 0.25f         // soft glow behind the selected marker
     const val Disabled = 0.4f         // a control that cannot be used right now (slide toggle)
+    const val HintDim = 0.22f         // a slide-hint chevron at its faintest ...
+    const val HintRange = 0.6f        // ... and how much brighter it gets as the pulse passes
 }
 
 /** Popup menu sizes (three-dot, +, per-server menus). Colours/corners: Nova.CardRaised, Nova.CardBorder, NovaShapes.Menu. */

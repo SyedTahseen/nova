@@ -220,7 +220,7 @@ private fun SpeedCard(title: String, mbps: Float, refMbps: Float, modifier: Modi
                 style = NovaType.Display,
             )
             Text(
-                " mb/s",
+                " Mb/s",
                 color = Nova.TextMuted,
                 style = NovaType.Lead,
                 modifier = Modifier.padding(bottom = NovaSpace.S),

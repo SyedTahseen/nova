@@ -4,4 +4,17 @@
          Same numbers as NovaRadius in ui/theme/Shape.kt: change them together. -->
     <dimen name="nova_radius_card">28dp</dimen>
     <dimen name="nova_radius_control">16dp</dimen>
+
+    <!-- Widget layout: spacing on the same 4dp grid as NovaSpace, type sizes equal to NovaType.Body / NovaType.Small,
+         power button the size of a NovaSize.IconPillWidth pill (52dp wide). -->
+    <dimen name="nova_widget_pad_start">16dp</dimen>
+    <dimen name="nova_widget_pad_end">12dp</dimen>
+    <dimen name="nova_widget_pad_top">12dp</dimen>
+    <dimen name="nova_widget_gap">8dp</dimen>
+    <dimen name="nova_widget_line_gap">2dp</dimen>
+    <dimen name="nova_widget_power_width">52dp</dimen>
+    <dimen name="nova_widget_power_height">32dp</dimen>
+    <dimen name="nova_widget_power_pad">6dp</dimen>
+    <dimen name="nova_widget_text_body">15sp</dimen>
+    <dimen name="nova_widget_text_small">12sp</dimen>
 </resources>

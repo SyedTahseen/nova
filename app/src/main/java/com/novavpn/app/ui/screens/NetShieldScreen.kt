@@ -75,7 +75,7 @@ fun NetShieldScreen(vm: MainViewModel, onBack: () -> Unit) {
             )
             if (on) {
                 SettingsToggleRow(
-                    SettingsGlyph.Alert, "Block adult content", blockAdult, { vm.setBlockAdult(it) },
+                    SettingsGlyph.EyeOff, "Block adult content", blockAdult, { vm.setBlockAdult(it) },
                     subtitle = "Also blocks adult websites",
                     divider = false,
                 )
