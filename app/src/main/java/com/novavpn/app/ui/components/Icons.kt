@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -211,7 +212,7 @@ fun AlbumIcon(color: Color, modifier: Modifier = Modifier.size(NovaIconSize.Lg))
             color,
             topLeft = Offset(w * 0.1f, h * 0.18f),
             size = Size(w * 0.8f, h * 0.64f),
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.12f),
+            cornerRadius = CornerRadius(w * 0.12f),
             style = Stroke(sw, join = StrokeJoin.Round),
         )
         drawCircle(color, radius = w * 0.07f, center = Offset(w * 0.36f, h * 0.4f))

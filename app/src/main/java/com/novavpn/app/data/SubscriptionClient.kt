@@ -1,6 +1,8 @@
 package com.novavpn.app.data
 
 import android.util.Base64
+import java.io.ByteArrayOutputStream
+import java.net.URLDecoder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
@@ -27,7 +29,7 @@ object SubscriptionClient {
             val code = conn.responseCode
             require(code in 200..299) { "Subscription server returned HTTP $code" }
             val body = conn.inputStream.use { input ->
-                val out = java.io.ByteArrayOutputStream()
+                val out = ByteArrayOutputStream()
                 val buf = ByteArray(16 * 1024)
                 while (true) {
                     val n = input.read(buf)
@@ -51,7 +53,7 @@ object SubscriptionClient {
                 // Some panels only name the profile in Content-Disposition: attachment; filename="Name".
                 conn.getHeaderField("content-disposition")
                     ?.let { Regex("filename\\*?=(?:UTF-8'')?\"?([^\";]+)").find(it)?.groupValues?.get(1) }
-                    ?.let { meta["profile-title"] = java.net.URLDecoder.decode(it.trim(), "UTF-8") }
+                    ?.let { meta["profile-title"] = URLDecoder.decode(it.trim(), "UTF-8") }
             }
             Fetched(links, parseInfo(meta))
         } finally {

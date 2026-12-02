@@ -27,10 +27,9 @@ Three screens from the design: **Home** (map + region chips + slide-to-connect),
 
 ## Known gaps / things to check
 
-- **Not compiled or run yet.** It was written without an Android SDK or network, so expect to fix a few compile errors on first sync.
 - **Xray TUN API.** `XrayCore.kt` assumes a recent libv2ray that exposes `Libv2ray.newCoreController(...).startLoop(config, tunFd)` and an Xray `tun` inbound. If your AAR has an older API (`newV2RayPoint`/`runLoop`, SOCKS inbound + tun2socks), adapt `XrayCore.kt` and the inbound in `XrayConfigBuilder.kt`.
 - **Map borders** come from Natural Earth (public domain) via `app/src/main/assets/world.bin`. Generate it once with `python3 tools/generate_world_map.py` and commit it (the GitHub workflow also generates it automatically if it is missing). Without that file the app falls back to a very coarse outline with no borders.
-- **Font** is the system sans-serif; drop your design font into `res/font/` and set it in `ui/theme/Theme.kt`.
+- **Font** is `NovaFont` in `ui/theme/Type.kt` (system default today); to change it, add the font to `res/font/` and update that value.
 - "Premium regions" is only a grouping; there is no billing or locking. The banner's arrow currently shows a toast.
 - Banner text reads "Europe, USA, Canada" (the mockup says "Europa").
 
@@ -49,7 +48,7 @@ Once connected it sends one real request through the tunnel; if that fails an or
 
 - **Subscription URL** – downloads the list (plain or base64 links), groups the servers under the subscription name; "Update subscriptions" in the ⋮ menu refreshes them.
 - **Import from clipboard** – one or many links; a single http(s) URL is offered as a subscription.
-- **Scan QR code** – Google code scanner (needs Google Play services; no camera permission in the app).
+- **Scan QR code** – in-app scanner (CameraX + ML Kit, bundled model, works offline). Asks for the camera permission; you can also pick a QR image from the album.
 - **Manual input** – paste a link, or fill in protocol / address / port / ID / transport / security fields.
 
 The ⋮ menu has Test, Sort (default / fastest / name), Group by (source / country / protocol / none) and Delete (unreachable, duplicates, manual servers, subscriptions, all).
@@ -69,9 +68,9 @@ Everything visual comes from `ui/theme/` and `ui/components/`. Don't type colour
 | Empty state | `EmptyStateCard` | `components/NovaUi.kt` |
 | Icon pill (search, add, back) | `NovaIconPill` | `components/NovaUi.kt` |
 | Headings | `SectionHeader`, `SectionLabel` | `components/NovaUi.kt` |
-| Menus | `NovaMenuItem`, `NovaSubMenuItem`, `NovaMenuBack`, `NovaMenuLabel` | `components/NovaUi.kt` |
+| Menus | `NovaMenuItem`, `NovaSubMenuItem`, `NovaMenuBack` | `components/NovaMenus.kt` |
 | Forms / dialogs | `NovaTextField`, `NovaChipRow`, `NovaFieldLabel`, `NovaDialog` | `components/NovaUi.kt` |
 | Pill / chip surface | `Modifier.chipSurface(shape)` | `components/PillSurface.kt` |
 
 Rule of thumb: if a screen needs something that isn't in this table, add it here first, then use it.
-The app is dark-only; adding a light theme later means giving `Nova` light values and switching in `NovaTheme`.
+The app has light and dark themes plus selectable accent colours (see `ui/theme/Theme.kt` and `data/AppSettings.kt`).

@@ -221,14 +221,6 @@ fun screenTransition(): ContentTransform = ContentTransform(
     SizeTransform(clip = false),
 )
 
-/** Small content swap (a label, a header, a status line). */
-fun fadeTransition(): ContentTransform = ContentTransform(
-    fadeIn(tween(Motion.Short, delayMillis = Motion.Overlap / 2, easing = Motion.Enter)),
-    fadeOut(tween(Motion.Fast)),
-    0f,
-    SizeTransform(clip = false),
-)
-
 /** Text that changes in place but should not resize its neighbours. */
 fun statusTransition(): ContentTransform = ContentTransform(
     fadeIn(tween(Motion.Medium, delayMillis = Motion.Overlap / 2, easing = Motion.Enter)),

@@ -17,28 +17,30 @@ object RegionRepository {
         val text = runCatching {
             context.assets.open("regions.json").bufferedReader().use { it.readText() }
         }.getOrDefault("[]")
-        val arr = JSONArray(text)
-        return List(arr.length()) { i ->
-            val o = arr.getJSONObject(i)
-            Region(
-                id = o.getString("id"),
-                city = o.getString("city"),
-                country = o.getString("country"),
-                code = o.getString("code"),
-                lat = o.getDouble("lat"),
-                lon = o.getDouble("lon"),
-                premium = o.optBoolean("premium", false),
-                link = o.getString("link"),
-            )
-        }
+        // A broken bundled list should leave the app empty rather than crash it on launch.
+        return runCatching {
+            val arr = JSONArray(text)
+            List(arr.length()) { i ->
+                val o = arr.getJSONObject(i)
+                Region(
+                    id = o.getString("id"),
+                    city = o.getString("city"),
+                    country = o.getString("country"),
+                    code = o.getString("code"),
+                    lat = o.getDouble("lat"),
+                    lon = o.getDouble("lon"),
+                    premium = o.optBoolean("premium", false),
+                    link = o.getString("link"),
+                )
+            }
+        }.getOrDefault(emptyList())
     }
 
-    private const val PREFS = "nova"
     private const val KEY_CUSTOM = "custom_regions"
 
     /** Servers the user added from the Regions screen. */
     fun loadCustom(context: Context): List<Region> {
-        val text = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val text = Prefs.of(context)
             .getString(KEY_CUSTOM, null) ?: return emptyList()
         return runCatching {
             val arr = JSONArray(text)
@@ -87,7 +89,7 @@ object RegionRepository {
                     .put("link", r.link).put("group", r.group).put("subId", r.subId ?: ""),
             )
         }
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        Prefs.of(context)
             .edit().putString(KEY_CUSTOM, arr.toString()).apply()
     }
 
@@ -95,7 +97,7 @@ object RegionRepository {
     private const val KEY_SUBS = "subscriptions"
 
     fun loadSubscriptions(context: Context): List<Subscription> {
-        val text = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val text = Prefs.of(context)
             .getString(KEY_SUBS, null) ?: return emptyList()
         return runCatching {
             val arr = JSONArray(text)
@@ -116,7 +118,7 @@ object RegionRepository {
             it.info?.let { info -> o.put("info", infoToJson(info)) }
             arr.put(o)
         }
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_SUBS, arr.toString()).apply()
+        Prefs.of(context).edit().putString(KEY_SUBS, arr.toString()).apply()
     }
 
     private fun infoToJson(i: SubscriptionInfo) = JSONObject().apply {

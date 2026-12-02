@@ -1,5 +1,6 @@
 package com.novavpn.app.ui.map
 
+import android.content.Context
 import com.novavpn.app.ui.theme.NovaStroke
 import com.novavpn.app.ui.theme.NovaAlpha
 import com.novavpn.app.ui.theme.NovaMapSize
@@ -135,7 +136,7 @@ private object MapPathsCache {
     @Volatile var cached: MapPaths? = null
 
     /** Loads off the main thread the first time; every later call returns the cached copy at once. */
-    suspend fun load(context: android.content.Context): MapPaths {
+    suspend fun load(context: Context): MapPaths {
         cached?.let { return it }
         val app = context.applicationContext
         return withContext(Dispatchers.Default) { buildPaths(WorldGeo.load(app)) }.also { cached = it }

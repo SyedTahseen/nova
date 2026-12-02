@@ -138,8 +138,6 @@ object Countries {
     /** Top-level domains that are not really countries when used on proxy hosts. */
     private val ignoredTlds = setOf("co", "me", "tv", "cc", "ai", "io", "ly", "to", "fm", "sh", "ws", "gg")
 
-    fun fromCode(code: String?): Country? = code?.uppercase()?.let { byCode[it] }
-
     /** Best guess for the country of a proxy called [name] living on [host]. */
     fun detect(name: String?, host: String?): Country? =
         fromFlagEmoji(name) ?: fromName(name) ?: fromCodeToken(name) ?: fromHost(host)

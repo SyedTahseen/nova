@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalDensity
 import com.novavpn.app.ui.theme.Nova
+import java.util.Random
 import kotlin.math.hypot
 
 private const val LOOP_S = 60f
@@ -34,7 +35,7 @@ private class Shooter(
 )
 
 private val SHOOTERS: List<Shooter> = run {
-    val rnd = java.util.Random(23)
+    val rnd = Random(23)
     List((LOOP_S / SLOT_S).toInt()) {
         Shooter(
             // Small jitter only: a star starts every 2.4-2.9 s and lives 3.8 s, so the sky never goes empty

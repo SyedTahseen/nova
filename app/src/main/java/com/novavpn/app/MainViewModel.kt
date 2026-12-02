@@ -1,7 +1,7 @@
 package com.novavpn.app
 
 import android.app.Application
-import android.content.Context
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.novavpn.app.core.Countries
@@ -10,6 +10,7 @@ import com.novavpn.app.data.AccentChoice
 import com.novavpn.app.data.AppSettings
 import com.novavpn.app.data.DnsChoice
 import com.novavpn.app.data.Region
+import com.novavpn.app.data.Prefs
 import com.novavpn.app.data.RegionRepository
 import com.novavpn.app.data.Subscription
 import com.novavpn.app.data.SubscriptionClient
@@ -21,6 +22,7 @@ import com.novavpn.app.vpn.VpnStatus
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
@@ -50,7 +52,7 @@ data class ImportResult(
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
 
-    private val prefs = app.getSharedPreferences("nova", Context.MODE_PRIVATE)
+    private val prefs = Prefs.of(app)
 
     private val bundled: List<Region> = RegionRepository.load(app)
 
@@ -166,7 +168,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val regions: StateFlow<List<Region>> = _regions.asStateFlow()
 
     private val _selectedId = MutableStateFlow(
-        prefs.getString(KEY_SELECTED, null)?.takeIf { id -> _regions.value.any { it.id == id } }
+        prefs.getString(Prefs.KEY_SELECTED, null)?.takeIf { id -> _regions.value.any { it.id == id } }
             ?: _regions.value.firstOrNull()?.id,
     )
     /** Null while the server list is empty. */
@@ -273,7 +275,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun select(id: String?) {
         _selectedId.value = id
-        prefs.edit().apply { if (id == null) remove(KEY_SELECTED) else putString(KEY_SELECTED, id) }.apply()
+        prefs.edit().apply { if (id == null) remove(Prefs.KEY_SELECTED) else putString(Prefs.KEY_SELECTED, id) }.apply()
         NovaWidget.refresh(getApplication()) // the widget shows the selected server
     }
 
@@ -422,7 +424,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 )
                 applySubscription(sub, fetched.links)
                 null
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
+                Log.w(TAG, "subscription download failed: ${e.javaClass.simpleName}")
                 e.message ?: "Couldn't download the subscription"
             } finally {
                 _busy.value = false
@@ -444,7 +449,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     val fetched = SubscriptionClient.fetch(sub.url)
                     applySubscription(sub.copy(updatedAt = System.currentTimeMillis(), info = fetched.info), fetched.links)
                     ok++
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
+                    Log.w(TAG, "subscription refresh failed: ${e.javaClass.simpleName}")
                     failed++
                 }
             }
@@ -539,7 +547,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun hostOf(url: String) = runCatching { URI(url).host }.getOrNull()?.removePrefix("www.") ?: "Subscription"
 
     private companion object {
-        const val KEY_SELECTED = "selected_region"
+        const val TAG = "MainViewModel"
         const val KEY_SORT = "sort_mode"
         const val KEY_GROUP = "group_mode"
         const val KEY_RECENT = "recent_regions"

@@ -1,5 +1,6 @@
 package com.novavpn.app.vpn
 
+import android.util.Log
 import java.util.concurrent.TimeUnit
 
 /**
@@ -7,6 +8,8 @@ import java.util.concurrent.TimeUnit
  * so call it from a background thread.
  */
 object RootShell {
+
+    private const val TAG = "RootShell"
 
     class Result(
         val exitCode: Int,
@@ -36,6 +39,7 @@ object RootShell {
         val process = try {
             ProcessBuilder("su").redirectErrorStream(true).start()
         } catch (e: Exception) {
+            Log.w(TAG, "su unavailable", e)
             return Result(-1, "su not found: ${e.message}")
         }
         val output = StringBuffer()
@@ -65,6 +69,7 @@ object RootShell {
                 Result(process.exitValue(), output.toString())
             }
         } catch (e: Exception) {
+            Log.w(TAG, "root script failed", e)
             runCatching { process.destroy() }
             reader.join(500)
             Result(-1, (output.toString() + "\n" + (e.message ?: "su failed")).trim())

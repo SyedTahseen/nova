@@ -3,6 +3,7 @@ package com.novavpn.app.vpn
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.IpPrefix
+import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.VpnService
 import android.os.Build
@@ -101,7 +102,7 @@ object TunnelNetwork {
      */
     private fun systemDns(c: Context, ipv6: Boolean, allowLan: Boolean): List<InetAddress> {
         val cm = c.getSystemService(ConnectivityManager::class.java) ?: return emptyList()
-        fun real(n: android.net.Network): Boolean {
+        fun real(n: Network): Boolean {
             val caps = cm.getNetworkCapabilities(n) ?: return false
             return !caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) &&
                 caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)

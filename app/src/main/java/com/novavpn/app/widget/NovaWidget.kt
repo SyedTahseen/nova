@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.toArgb
 import com.novavpn.app.MainActivity
 import com.novavpn.app.R
 import com.novavpn.app.data.AppSettings
+import com.novavpn.app.data.Prefs
 import com.novavpn.app.data.Region
 import com.novavpn.app.data.RegionRepository
 import com.novavpn.app.ui.theme.Nova
@@ -44,8 +45,6 @@ class NovaWidget : AppWidgetProvider() {
     companion object {
         const val ACTION_TOGGLE = "com.novavpn.app.widget.TOGGLE"
 
-        private const val PREFS = "nova"
-        private const val KEY_SELECTED = "selected_region"
         private const val DEFAULT_DP = 160
 
         // The widget is always dark, so it reads the app's dark palette: the same orange the app uses for
@@ -84,7 +83,7 @@ class NovaWidget : AppWidgetProvider() {
         /** The server the app would connect to: the saved selection, else the first one. */
         private fun selectedRegion(ctx: Context): Region? {
             val all = runCatching { RegionRepository.load(ctx) + RegionRepository.loadCustom(ctx) }.getOrDefault(emptyList())
-            val id = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_SELECTED, null)
+            val id = Prefs.of(ctx).getString(Prefs.KEY_SELECTED, null)
             return all.firstOrNull { it.id == id } ?: all.firstOrNull()
         }
 

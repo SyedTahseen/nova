@@ -49,18 +49,6 @@ data class ServerLink(
     val mtu: Int? = null,
     val reserved: String? = null,
 ) {
-    /** Human-friendly protocol name for the UI. */
-    val protocolLabel: String
-        get() = when (protocol) {
-            "vless" -> "VLESS"
-            "vmess" -> "VMess"
-            "trojan" -> "Trojan"
-            "shadowsocks" -> "Shadowsocks"
-            "socks" -> "SOCKS"
-            "wireguard" -> "WireGuard"
-            else -> protocol
-        }
-
     /** True when the server is reached over UDP only, so a TCP probe is meaningless. */
     val isUdpOnly: Boolean get() = protocol == "wireguard" || network == "kcp"
 

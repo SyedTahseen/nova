@@ -14,6 +14,7 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.Process
 import android.os.SystemClock
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.novavpn.app.MainActivity
@@ -70,11 +71,13 @@ class NovaVpnService : VpnService() {
                 val link = intent.getStringExtra(VpnController.EXTRA_LINK)
                 val label = intent.getStringExtra(VpnController.EXTRA_LABEL) ?: "Nova VPN"
                 val id = intent.getStringExtra(VpnController.EXTRA_ID)
+                // startForegroundService() obliges us to call startForeground() quickly, even if we then quit.
+                enterForeground(notification("Connecting…", label))
                 if (link == null) {
+                    stopForeground(STOP_FOREGROUND_REMOVE)
                     stopSelf()
                     return START_NOT_STICKY
                 }
-                enterForeground(notification("Connecting…", label))
                 watchNetwork()
                 val target = Target(id, label, link)
                 val previous = connectJob
@@ -220,6 +223,7 @@ class NovaVpnService : VpnService() {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
+            Log.w(TAG, "connect failed", e)
             val reason = e.message ?: "Connection failed"
             val detail = XrayCore.logTail(applicationContext)
             XrayCore.stop()
@@ -283,7 +287,9 @@ class NovaVpnService : VpnService() {
         // Root mode: the routing stays and its tun leads to a closed port, so nothing gets out.
         if (RootProxy.isActive) return
         val previous = tun
-        tun = runCatching { newBuilder(label).establish() }.getOrNull()
+        tun = runCatching { newBuilder(label).establish() }
+            .onFailure { Log.w(TAG, "could not open the blocking tunnel", it) }
+            .getOrNull()
         runCatching { previous?.close() }
     }
 
@@ -361,10 +367,13 @@ class NovaVpnService : VpnService() {
 
     private fun disconnect() {
         VpnController.update { it.copy(status = VpnStatus.Disconnecting, warning = null) }
-        connectJob?.cancel()
+        val job = connectJob
+        job?.cancel()
         speedJob?.cancel()
         stopWatchingNetwork()
         scope.launch {
+            // Let a connect attempt that is mid-way finish unwinding, so it can't start the core after the teardown below.
+            job?.join()
             RootProxy.clear(applicationContext) // rules first, then the core: never redirect to a dead port
             teardownCore(clearRules = false)
             VpnController.update { VpnState() }
@@ -472,7 +481,7 @@ class NovaVpnService : VpnService() {
     }
 
     private companion object {
-        const val LOG = "NovaService"
+        const val TAG = "NovaVpnService"
         const val CHANNEL_ID = "vpn_status"
         const val NOTIF_ID = 1
         const val PROBE_URL = "https://www.gstatic.com/generate_204"

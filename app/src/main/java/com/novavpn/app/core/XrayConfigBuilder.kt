@@ -48,12 +48,7 @@ object XrayConfigBuilder {
                             .put("MTU", mtu)
                             .put("userLevel", 0),
                     )
-                    .put(
-                        "sniffing",
-                        JSONObject()
-                            .put("enabled", true)
-                            .put("destOverride", JSONArray().put("http").put("tls").put("quic")),
-                    ),
+                    .put("sniffing", sniffing()),
             )
         } else {
             // The tun2socks helper hands every connection and UDP packet to this SOCKS inbound. Sniffing keeps
@@ -75,12 +70,7 @@ object XrayConfigBuilder {
                                 JSONArray().put(JSONObject().put("user", rootPorts.user).put("pass", rootPorts.pass)),
                             ),
                     )
-                    .put(
-                        "sniffing",
-                        JSONObject()
-                            .put("enabled", true)
-                            .put("destOverride", JSONArray().put("http").put("tls").put("quic")),
-                    ),
+                    .put("sniffing", sniffing()),
             )
         }
         root.put("inbounds", inbounds)
@@ -108,6 +98,11 @@ object XrayConfigBuilder {
 
         return root.toString()
     }
+
+    /** Domain sniffing shared by both inbounds, so rules and the server see names rather than bare IPs. */
+    private fun sniffing() = JSONObject()
+        .put("enabled", true)
+        .put("destOverride", JSONArray().put("http").put("tls").put("quic"))
 
     private fun proxyOutbound(s: ServerLink): JSONObject {
         val out = JSONObject().put("tag", "proxy").put("protocol", s.protocol)

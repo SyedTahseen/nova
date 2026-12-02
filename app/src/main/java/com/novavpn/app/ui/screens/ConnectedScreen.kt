@@ -44,7 +44,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.text.style.TextAlign
@@ -270,9 +272,9 @@ private fun SpeedBars(samples: List<Float>, refMbps: Float) {
                     val r = NovaRadius.Check.toPx()
                     val clip = Path().apply {
                         addRoundRect(
-                            androidx.compose.ui.geometry.RoundRect(
+                            RoundRect(
                                 0f, 0f, size.width, size.height,
-                                androidx.compose.ui.geometry.CornerRadius(r, r),
+                                CornerRadius(r, r),
                             ),
                         )
                     }

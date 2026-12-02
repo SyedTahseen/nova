@@ -64,7 +64,7 @@ object AppSettings {
     val MTU_OPTIONS = listOf(1280, 1400, 1500)
     const val DEFAULT_MTU = 1500
 
-    private fun prefs(c: Context) = c.getSharedPreferences("nova", Context.MODE_PRIVATE)
+    private fun prefs(c: Context) = Prefs.of(c)
 
     fun theme(c: Context): ThemeChoice =
         runCatching { ThemeChoice.valueOf(prefs(c).getString(KEY_THEME, "") ?: "") }.getOrDefault(ThemeChoice.System)

@@ -138,7 +138,6 @@ object Nova {
     }
 
     val isDark: Boolean get() = dark
-    val CurrentAccent: AccentChoice get() = accent
 
     val Black: Color get() = palette.bg
     val Card: Color get() = palette.card

@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.platform.LocalDensity
 import com.novavpn.app.ui.Motion
 import com.novavpn.app.ui.theme.Nova
+import java.util.Random
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.pow
@@ -165,7 +166,7 @@ private val RING_B_DOTS = arrayOf(Dot(283f, -4, 0.03f, 0.7f), Dot(20f, -4, 0.04f
 private fun grainBrush(): ShaderBrush {
     val n = 192
     val px = IntArray(n * n)
-    val rnd = java.util.Random(7)
+    val rnd = Random(7)
     for (i in px.indices) {
         val v = if (rnd.nextBoolean()) 255 else 0
         px[i] = (rnd.nextInt(56) shl 24) or (v shl 16) or (v shl 8) or v
