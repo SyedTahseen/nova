@@ -5,18 +5,13 @@ import org.json.JSONObject
 
 /**
  * Builds the Xray JSON config: one TUN inbound -> proxy outbound for the selected server.
- * In root mode there is no TUN: a local SOCKS inbound (fed by [com.novavpn.app.vpn.RedirectRelay]) and a
- * DNS inbound take what the iptables rules redirect.
+ * In root mode there is no TUN: a local SOCKS inbound (fed by the tun2socks helper) takes everything
+ * root routing pushes into it, and its DNS queries are answered by Xray's own resolver.
  */
 object XrayConfigBuilder {
 
-    /**
-     * Local ports of root mode.
-     *  - [tcp]: where iptables REDIRECTs TCP to. Not Xray: the in-app RedirectRelay listens here.
-     *  - [socks]: Xray's SOCKS inbound (password protected with [user]/[pass]) that the relay forwards to.
-     *  - [dns]: Xray's DNS inbound (UDP) that redirected DNS queries go to.
-     */
-    class RootPorts(val tcp: Int, val socks: Int, val dns: Int, val user: String, val pass: String)
+    /** Root mode's local SOCKS inbound: [socks] is its port on loopback, protected with [user] / [pass]. */
+    class RootPorts(val socks: Int, val user: String, val pass: String)
 
     /**
      * [dnsServers], [mtu] and [ipv6] come from the Network settings. With IPv6 off, IPv6 packets still
@@ -61,16 +56,11 @@ object XrayConfigBuilder {
                     ),
             )
         } else {
-            // Why SOCKS and not `dokodemo-door` + followRedirect: Xray only recovers the original destination of
-            // a REDIRECTed connection when the inbound socket has sockopt.tproxy = "redirect" (and followRedirect
-            // turns that on by itself). Xray then calls setsockopt(IP_TRANSPARENT) on the listening socket, which
-            // needs CAP_NET_ADMIN. An Android app doesn't have it, so the inbound failed to open ("failed to set
-            // IP_TRANSPARENT: operation not permitted") and root mode could never start. RedirectRelay reads the
-            // original destination itself (SO_ORIGINAL_DST needs no privileges) and hands the connection to this
-            // plain SOCKS inbound, which also keeps sniffing so domains still reach the server by name.
+            // The tun2socks helper hands every connection and UDP packet to this SOCKS inbound. Sniffing keeps
+            // domains visible, so they reach the server by name.
             inbounds.put(
                 JSONObject()
-                    .put("tag", "redir-in")
+                    .put("tag", "root-in")
                     .put("listen", "127.0.0.1")
                     .put("port", rootPorts.socks)
                     .put("protocol", "socks")
@@ -78,7 +68,8 @@ object XrayConfigBuilder {
                         "settings",
                         JSONObject()
                             .put("auth", "password")
-                            .put("udp", false)
+                            .put("udp", true)
+                            .put("ip", "127.0.0.1")
                             .put(
                                 "accounts",
                                 JSONArray().put(JSONObject().put("user", rootPorts.user).put("pass", rootPorts.pass)),
@@ -88,17 +79,8 @@ object XrayConfigBuilder {
                         "sniffing",
                         JSONObject()
                             .put("enabled", true)
-                            .put("destOverride", JSONArray().put("http").put("tls")),
+                            .put("destOverride", JSONArray().put("http").put("tls").put("quic")),
                     ),
-            )
-            // DNS queries that iptables redirected here; the "dns" outbound below answers them.
-            inbounds.put(
-                JSONObject()
-                    .put("tag", "dns-in")
-                    .put("listen", "127.0.0.1")
-                    .put("port", rootPorts.dns)
-                    .put("protocol", "dokodemo-door")
-                    .put("settings", JSONObject().put("address", "1.1.1.1").put("port", 53).put("network", "udp")),
             )
         }
         root.put("inbounds", inbounds)
@@ -114,7 +96,8 @@ object XrayConfigBuilder {
         if (rootPorts != null) {
             rules.put(
                 JSONObject().put("type", "field")
-                    .put("inboundTag", JSONArray().put("dns-in"))
+                    .put("inboundTag", JSONArray().put("root-in"))
+                    .put("port", "53")
                     .put("outboundTag", "dns-out"),
             )
         }

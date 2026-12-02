@@ -1,12 +1,10 @@
 package com.novavpn.app.data
 
-import com.novavpn.app.core.decodeBase64Lenient
+import android.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
-import java.net.URLDecoder
 
 /** Downloads a subscription URL and extracts the share links inside it. */
 object SubscriptionClient {
@@ -29,7 +27,7 @@ object SubscriptionClient {
             val code = conn.responseCode
             require(code in 200..299) { "Subscription server returned HTTP $code" }
             val body = conn.inputStream.use { input ->
-                val out = ByteArrayOutputStream()
+                val out = java.io.ByteArrayOutputStream()
                 val buf = ByteArray(16 * 1024)
                 while (true) {
                     val n = input.read(buf)
@@ -53,7 +51,7 @@ object SubscriptionClient {
                 // Some panels only name the profile in Content-Disposition: attachment; filename="Name".
                 conn.getHeaderField("content-disposition")
                     ?.let { Regex("filename\\*?=(?:UTF-8'')?\"?([^\";]+)").find(it)?.groupValues?.get(1) }
-                    ?.let { meta["profile-title"] = URLDecoder.decode(it.trim(), "UTF-8") }
+                    ?.let { meta["profile-title"] = java.net.URLDecoder.decode(it.trim(), "UTF-8") }
             }
             Fetched(links, parseInfo(meta))
         } finally {
@@ -80,7 +78,8 @@ object SubscriptionClient {
             val k = part.substringBefore('=').trim().lowercase()
             val v = part.substringAfter('=', "").trim().toDoubleOrNull()?.toLong() ?: return@forEach
             when (k) {
-                "upload", "download" -> used = (used ?: 0L) + v
+                "upload" -> used = (used ?: 0L) + v
+                "download" -> used = (used ?: 0L) + v
                 "total" -> total = v
                 "expire" -> expire = v
             }
@@ -109,7 +108,11 @@ object SubscriptionClient {
         return decodeBase64(t.substring(7)) ?: t
     }
 
-    private fun decodeBase64(body: String): String? = runCatching { decodeBase64Lenient(body) }.getOrNull()
+    private fun decodeBase64(body: String): String? = runCatching {
+        var t = body.filter { !it.isWhitespace() }.replace('-', '+').replace('_', '/')
+        while (t.length % 4 != 0) t += "="
+        String(Base64.decode(t, Base64.DEFAULT), Charsets.UTF_8)
+    }.getOrNull()
 
     /** Plain list of links, or the same list base64-encoded (the usual subscription format). */
     fun extractLinks(body: String): List<String> {

@@ -14,7 +14,6 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,6 +49,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.style.TextAlign
@@ -60,12 +60,11 @@ import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
-import com.novavpn.app.ui.Press
 import com.novavpn.app.ui.components.AlbumIcon
 import com.novavpn.app.ui.components.CloseIcon
-import com.novavpn.app.ui.components.FlashIcon
 import com.novavpn.app.ui.components.LocalNovaToaster
 import com.novavpn.app.ui.components.chipSurface
+import com.novavpn.app.ui.components.FlashIcon
 import com.novavpn.app.ui.theme.Nova
 import com.novavpn.app.ui.theme.NovaIconSize
 import com.novavpn.app.ui.theme.NovaLayout
@@ -74,6 +73,7 @@ import com.novavpn.app.ui.theme.NovaShapes
 import com.novavpn.app.ui.theme.NovaSize
 import com.novavpn.app.ui.theme.NovaSpace
 import com.novavpn.app.ui.theme.NovaStroke
+import com.novavpn.app.ui.Press
 import com.novavpn.app.ui.theme.NovaType
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean

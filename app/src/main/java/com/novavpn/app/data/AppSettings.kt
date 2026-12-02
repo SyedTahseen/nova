@@ -2,16 +2,7 @@ package com.novavpn.app.data
 
 import android.content.Context
 
-enum class ThemeChoice(val label: String) {
-    System("System"), Light("Light"), Dark("Dark");
-
-    /** Whether this choice means the dark theme, given what the system theme currently is. */
-    fun isDark(systemDark: Boolean): Boolean = when (this) {
-        System -> systemDark
-        Light -> false
-        Dark -> true
-    }
-}
+enum class ThemeChoice(val label: String) { System("System"), Light("Light"), Dark("Dark") }
 
 /**
  * Accent colours offered in Settings. Each has the fill used on the dark and the light theme and the
@@ -65,6 +56,7 @@ object AppSettings {
     private const val KEY_AUTO_UPDATE_SUBS = "auto_update_subs"
     private const val KEY_NOTIF_ASKED = "notif_asked"
     private const val KEY_ROOT_MODE = "root_mode"
+    private const val KEY_ROOT_LAN_SHARE = "root_lan_share"
     private const val KEY_ROOT_GRANTED = "root_granted"
     private const val KEY_ROOT_DIRTY = "root_dirty"
 
@@ -72,13 +64,15 @@ object AppSettings {
     val MTU_OPTIONS = listOf(1280, 1400, 1500)
     const val DEFAULT_MTU = 1500
 
-    private fun prefs(c: Context) = Prefs.of(c)
+    private fun prefs(c: Context) = c.getSharedPreferences("nova", Context.MODE_PRIVATE)
 
-    fun theme(c: Context): ThemeChoice = enumOrDefault(prefs(c).getString(KEY_THEME, null), ThemeChoice.System)
+    fun theme(c: Context): ThemeChoice =
+        runCatching { ThemeChoice.valueOf(prefs(c).getString(KEY_THEME, "") ?: "") }.getOrDefault(ThemeChoice.System)
 
     fun setTheme(c: Context, v: ThemeChoice) = prefs(c).edit().putString(KEY_THEME, v.name).apply()
 
-    fun accent(c: Context): AccentChoice = enumOrDefault(prefs(c).getString(KEY_ACCENT, null), AccentChoice.Lime)
+    fun accent(c: Context): AccentChoice =
+        runCatching { AccentChoice.valueOf(prefs(c).getString(KEY_ACCENT, "") ?: "") }.getOrDefault(AccentChoice.Lime)
 
     fun setAccent(c: Context, v: AccentChoice) = prefs(c).edit().putString(KEY_ACCENT, v.name).apply()
 
@@ -95,7 +89,8 @@ object AppSettings {
     fun setAutoReconnect(c: Context, v: Boolean) = prefs(c).edit().putBoolean(KEY_AUTO_RECONNECT, v).apply()
 
     /** DNS servers used inside the tunnel. */
-    fun dns(c: Context): DnsChoice = enumOrDefault(prefs(c).getString(KEY_DNS, null), DnsChoice.System)
+    fun dns(c: Context): DnsChoice =
+        runCatching { DnsChoice.valueOf(prefs(c).getString(KEY_DNS, "") ?: "") }.getOrDefault(DnsChoice.System)
     fun setDns(c: Context, v: DnsChoice) = prefs(c).edit().putString(KEY_DNS, v.name).apply()
 
     /** Keep local-network traffic (router, printers, casting, 192.168.x.x ...) out of the tunnel. */
@@ -135,6 +130,10 @@ object AppSettings {
     /** Root mode: route traffic with root (iptables) instead of Android's VpnService. */
     fun rootMode(c: Context): Boolean = prefs(c).getBoolean(KEY_ROOT_MODE, false)
     fun setRootMode(c: Context, v: Boolean) = prefs(c).edit().putBoolean(KEY_ROOT_MODE, v).apply()
+
+    /** Root mode: also route hotspot / USB-tethered clients through the proxy. */
+    fun rootLanShare(c: Context): Boolean = prefs(c).getBoolean(KEY_ROOT_LAN_SHARE, false)
+    fun setRootLanShare(c: Context, v: Boolean) = prefs(c).edit().putBoolean(KEY_ROOT_LAN_SHARE, v).apply()
 
     /** True once a root check succeeded, so opening the app or the widget never has to trigger the root prompt first. */
     fun rootGranted(c: Context): Boolean = prefs(c).getBoolean(KEY_ROOT_GRANTED, false)

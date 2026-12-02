@@ -3,7 +3,6 @@ package com.novavpn.app.vpn
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.IpPrefix
-import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.VpnService
 import android.os.Build
@@ -102,7 +101,7 @@ object TunnelNetwork {
      */
     private fun systemDns(c: Context, ipv6: Boolean, allowLan: Boolean): List<InetAddress> {
         val cm = c.getSystemService(ConnectivityManager::class.java) ?: return emptyList()
-        fun real(n: Network): Boolean {
+        fun real(n: android.net.Network): Boolean {
             val caps = cm.getNetworkCapabilities(n) ?: return false
             return !caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) &&
                 caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
@@ -136,7 +135,7 @@ object TunnelNetwork {
     // --- routes -------------------------------------------------------------------------------
 
     /** IPv4 address ranges that stay on the local network: private, link-local and multicast. */
-    internal val V4_LAN = listOf(
+    private val V4_LAN = listOf(
         "10.0.0.0" to 8,
         "172.16.0.0" to 12,
         "192.168.0.0" to 16,
@@ -178,7 +177,7 @@ object TunnelNetwork {
         while (lo <= to) {
             var size = if (lo == 0L) 1L shl 32 else lo and -lo // biggest block that starts at lo
             while (size > to - lo + 1) size = size shr 1
-            out += toIp(lo) to (32 - size.countTrailingZeroBits())
+            out += toIp(lo) to (32 - java.lang.Long.numberOfTrailingZeros(size))
             lo += size
         }
     }

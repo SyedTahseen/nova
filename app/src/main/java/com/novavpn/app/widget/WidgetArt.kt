@@ -4,17 +4,17 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
-import android.graphics.RectF
+import android.graphics.LinearGradient
 import android.graphics.Shader
-import androidx.compose.ui.graphics.toArgb
-import com.novavpn.app.ui.components.PlanetPalette
+import android.graphics.RectF
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
+import androidx.compose.ui.graphics.toArgb
+import com.novavpn.app.ui.components.PlanetPalette
 import kotlin.math.roundToInt
 import kotlin.math.sin
 

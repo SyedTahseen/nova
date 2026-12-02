@@ -22,12 +22,12 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextOverflow
 import com.novavpn.app.data.Subscription
+import com.novavpn.app.ui.stateSpec
+import com.novavpn.app.ui.components.ChevronIcon
 import com.novavpn.app.ui.Press
 import com.novavpn.app.ui.collapseExit
-import com.novavpn.app.ui.components.ChevronIcon
 import com.novavpn.app.ui.expandEnter
 import com.novavpn.app.ui.pressable
-import com.novavpn.app.ui.stateSpec
 import com.novavpn.app.ui.theme.Nova
 import com.novavpn.app.ui.theme.NovaIconSize
 import com.novavpn.app.ui.theme.NovaLayout

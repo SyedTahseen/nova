@@ -1,6 +1,19 @@
 package com.novavpn.app.ui.map
 
+import com.novavpn.app.ui.theme.NovaStroke
+import com.novavpn.app.ui.theme.NovaAlpha
+import com.novavpn.app.ui.theme.NovaMapSize
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import android.os.SystemClock
+import com.novavpn.app.ui.Motion
+import com.novavpn.app.ui.Press
+import com.novavpn.app.ui.pressable
+import com.novavpn.app.ui.theme.NovaIconSize
+import com.novavpn.app.ui.theme.NovaShapes
+import com.novavpn.app.ui.theme.NovaType
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloat
@@ -24,7 +37,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -32,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -40,7 +53,6 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -48,24 +60,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.novavpn.app.data.Region
-import com.novavpn.app.ui.Motion
-import com.novavpn.app.ui.Press
-import com.novavpn.app.ui.components.PILL_OVERLAY_ALPHA
 import com.novavpn.app.ui.components.SignalIcon
+import com.novavpn.app.ui.components.PILL_OVERLAY_ALPHA
 import com.novavpn.app.ui.components.chipSurface
-import com.novavpn.app.ui.pressable
 import com.novavpn.app.ui.theme.Nova
-import com.novavpn.app.ui.theme.NovaAlpha
-import com.novavpn.app.ui.theme.NovaIconSize
-import com.novavpn.app.ui.theme.NovaMapSize
-import com.novavpn.app.ui.theme.NovaShapes
-import com.novavpn.app.ui.theme.NovaStroke
-import com.novavpn.app.ui.theme.NovaType
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.ln
 import kotlin.math.roundToInt
@@ -152,6 +152,8 @@ fun WorldMap(
     others: List<Region>,
     onMarkerClick: () -> Unit,
     modifier: Modifier = Modifier,
+    /** True while another screen is on top. The map keeps its position then and glides back when this turns false. */
+    overlayOpen: Boolean = false,
 ) {
     val context = LocalContext.current
     // null only during the very first load; the map shows its background and grid until it arrives.
@@ -160,16 +162,19 @@ fun WorldMap(
     // Redrawing the whole world every frame is the most expensive thing in the app. If the camera moved
     // while a panel (Regions/Settings) is sliding away, both would fight for frames and the panel
     // animation would stutter. So the camera waits until the panel has left, then glides.
-    val shownAt = remember { SystemClock.uptimeMillis() }
+    val closedAt = remember { longArrayOf(0L) }
+    LaunchedEffect(overlayOpen) { if (!overlayOpen) closedAt[0] = SystemClock.uptimeMillis() }
     val targetLon = (selected?.lon ?: 10.0).toFloat()
     val targetLat = (selected?.lat ?: 25.0).toFloat()
     var camLon by remember { mutableStateOf(targetLon) }
     var camLat by remember { mutableStateOf(targetLat) }
-    LaunchedEffect(targetLon, targetLat) {
-        val wait = shownAt + PANEL_EXIT_MS - SystemClock.uptimeMillis()
-        if (wait > 0) delay(wait)
-        camLon = targetLon
-        camLat = targetLat
+    LaunchedEffect(targetLon, targetLat, overlayOpen) {
+        if (!overlayOpen) {
+            val wait = closedAt[0] + PANEL_EXIT_MS - SystemClock.uptimeMillis()
+            if (wait > 0) delay(wait)
+            camLon = targetLon
+            camLat = targetLat
+        }
     }
     val cLon by animateFloatAsState(camLon, tween(Motion.Camera, easing = Motion.Standard), label = "lon")
     val cLat by animateFloatAsState(camLat, tween(Motion.Camera, easing = Motion.Standard), label = "lat")
@@ -202,10 +207,12 @@ fun WorldMap(
             }
         }
     }
-    LaunchedEffect(selected?.id) {
-        val wait = shownAt + PANEL_EXIT_MS - SystemClock.uptimeMillis()
-        if (wait > 0) delay(wait)
-        recenter()
+    LaunchedEffect(selected?.id, overlayOpen) {
+        if (!overlayOpen) {
+            val wait = closedAt[0] + PANEL_EXIT_MS - SystemClock.uptimeMillis()
+            if (wait > 0) delay(wait)
+            recenter()
+        }
     }
 
     // Leaving the app: snap back so it reopens on the selected region.

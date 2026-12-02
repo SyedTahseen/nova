@@ -17,10 +17,11 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.core.content.ContextCompat
 import com.novavpn.app.data.AppSettings
 import com.novavpn.app.data.Region
+import com.novavpn.app.data.ThemeChoice
 import com.novavpn.app.ui.NovaApp
 import com.novavpn.app.ui.theme.NovaTheme
 import com.novavpn.app.vpn.VpnController
@@ -47,7 +48,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         // Right colours from the first frame; the Compose side keeps them in sync when the theme changes.
         val systemDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        applySystemBars(AppSettings.theme(this).isDark(systemDark))
+        applySystemBars(when (AppSettings.theme(this)) {
+            ThemeChoice.System -> systemDark
+            ThemeChoice.Light -> false
+            ThemeChoice.Dark -> true
+        })
         super.onCreate(savedInstanceState)
 
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -72,7 +77,11 @@ class MainActivity : ComponentActivity() {
         setContent {
             val choice by vm.theme.collectAsStateWithLifecycle()
             val accent by vm.accent.collectAsStateWithLifecycle()
-            val dark = choice.isDark(isSystemInDarkTheme())
+            val dark = when (choice) {
+                ThemeChoice.System -> isSystemInDarkTheme()
+                ThemeChoice.Light -> false
+                ThemeChoice.Dark -> true
+            }
             DisposableEffect(dark) {
                 applySystemBars(dark)
                 onDispose { }

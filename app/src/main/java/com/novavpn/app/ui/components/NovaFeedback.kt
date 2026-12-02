@@ -30,6 +30,8 @@ import androidx.compose.ui.semantics.semantics
 import com.novavpn.app.ui.Motion
 import com.novavpn.app.ui.collapseExit
 import com.novavpn.app.ui.expandEnter
+import com.novavpn.app.ui.toastEnter
+import com.novavpn.app.ui.toastExit
 import com.novavpn.app.ui.theme.Nova
 import com.novavpn.app.ui.theme.NovaElevation
 import com.novavpn.app.ui.theme.NovaLayout
@@ -38,8 +40,6 @@ import com.novavpn.app.ui.theme.NovaSize
 import com.novavpn.app.ui.theme.NovaSpace
 import com.novavpn.app.ui.theme.NovaStroke
 import com.novavpn.app.ui.theme.NovaType
-import com.novavpn.app.ui.toastEnter
-import com.novavpn.app.ui.toastExit
 import kotlinx.coroutines.delay
 
 // Text that talks to the person: notes, empty states, inline messages, dialog bodies.

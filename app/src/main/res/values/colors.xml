@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="nova_black">#FF000000</color>
+    <color name="nova_lime">#FFE4FF4F</color>
     <!-- Window background before the first frame is drawn: light by default, black in the system dark theme. -->
     <color name="nova_window">#FFF2F2F5</color>
     <!-- Home screen widget: always dark, built from the dark palette in ui/theme/Theme.kt
