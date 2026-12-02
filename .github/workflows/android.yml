@@ -152,7 +152,8 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('build-{0}', github.run_number) }}
-          name: ${{ env.FULL == 'true' && format('Release #{0}', github.run_number) || format('Test build #{0} (arm64)', github.run_number) }}
+          # Quoted: an unquoted " #" would start a YAML comment and cut the expression in half.
+          name: "${{ env.FULL == 'true' && format('Release #{0}', github.run_number) || format('Test build #{0} (arm64)', github.run_number) }}"
           prerelease: true
           files: |
             app/build/outputs/apk/release/*.apk
