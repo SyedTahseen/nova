@@ -95,9 +95,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _rootMode = MutableStateFlow(AppSettings.rootMode(app))
     val rootMode: StateFlow<Boolean> = _rootMode.asStateFlow()
 
-    private val _rootLanShare = MutableStateFlow(AppSettings.rootLanShare(app))
-    val rootLanShare: StateFlow<Boolean> = _rootLanShare.asStateFlow()
-
     private val _autoUpdateSubs = MutableStateFlow(AppSettings.autoUpdateSubs(app))
     val autoUpdateSubs: StateFlow<Boolean> = _autoUpdateSubs.asStateFlow()
 
@@ -121,10 +118,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * that root access is granted ([onResult] gets null on success, otherwise a message). The tunnel is
      * built differently in each mode, so an active session ends; the next connect uses the new mode.
      */
-    fun setRootLanShare(v: Boolean) {
-        if (v != _rootLanShare.value) { _rootLanShare.value = v; AppSettings.setRootLanShare(getApplication(), v); reapplyTunnel() }
-    }
-
     fun setRootMode(v: Boolean, onResult: (String?) -> Unit = {}) {
         if (v == _rootMode.value) { onResult(null); return }
         if (!v) {
