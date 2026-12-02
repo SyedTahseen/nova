@@ -1,6 +1,7 @@
 package com.novavpn.app
 
 import android.app.Application
+import android.os.SystemClock
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -33,6 +34,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.sync.withPermit
 import java.net.URI
 import java.util.UUID
@@ -244,13 +246,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         prefs.edit().putString(KEY_RECENT, next.joinToString(",")).apply()
     }
 
-    // Subscriptions can hold hundreds of servers; don't open hundreds of sockets at once.
-    private val pingGate = Semaphore(16)
+    // Subscriptions can hold hundreds of servers. A real test starts a temporary core per server (heavy), a TCP
+    // check is just a socket (light), so they get separate limits.
+    private val realGate = Semaphore(8)
+    private val tcpGate = Semaphore(32)
 
     init {
         // A previous run may have been killed with root rules still installed; take them out.
         if (AppSettings.rootDirty(app) && VpnController.state.value.status == VpnStatus.Disconnected) RootProxy.clearAsync(app)
-        refreshPings()
+        // Only the selected server is tested on launch. Testing every server means a core per server, so that
+        // happens when the person asks ("Test all" in Regions).
+        _regions.value.firstOrNull { it.id == _selectedId.value }?.let { pingOne(it, real = true, fallbackUrl = true) }
         if (_autoUpdateSubs.value) autoUpdateSubscriptions()
     }
 
@@ -294,16 +300,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // --- testing ------------------------------------------------------------------------------
 
+    /** "Test all": a real test of every server (see [RegionRepository.ping]). Logs a one-line summary when it ends. */
     fun refreshPings() {
         _pings.value = emptyMap()
-        _regions.value.forEach { pingOne(it) }
+        val targets = _regions.value.filter { RegionRepository.canProbe(it) }
+        if (targets.isEmpty()) return
+        val started = SystemClock.elapsedRealtime()
+        val done = AtomicInteger(0)
+        val ok = AtomicInteger(0)
+        AppLog.i(getApplication(), "test", "testing ${targets.size} server(s) with a real request")
+        targets.forEach { r ->
+            pingOne(r, real = true) { ms ->
+                if (ms != null) ok.incrementAndGet()
+                if (done.incrementAndGet() == targets.size) {
+                    AppLog.i(
+                        getApplication(), "test",
+                        "test finished: ${ok.get()} ok, ${targets.size - ok.get()} failed, ${(SystemClock.elapsedRealtime() - started) / 1000}s",
+                    )
+                }
+            }
+        }
     }
 
-    private fun pingOne(r: Region) {
+    private fun pingOne(r: Region, real: Boolean = true, fallbackUrl: Boolean = false, onDone: ((Int?) -> Unit)? = null) {
         if (!RegionRepository.canProbe(r)) return
         viewModelScope.launch {
-            val ms = pingGate.withPermit { RegionRepository.ping(r) }
+            val ms = (if (real) realGate else tcpGate).withPermit { RegionRepository.ping(getApplication(), r, real, fallbackUrl) }
             _pings.update { it + (r.id to ms) }
+            onDone?.invoke(ms)
         }
     }
 
@@ -342,7 +366,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         persist()
         if (key(old.link) != key(link)) {
             _pings.update { it - id }
-            pingOne(updated)
+            pingOne(updated, real = true, fallbackUrl = true)
         }
         return null
     }
@@ -379,7 +403,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _regions.update { it + fresh }
             persist()
             if (_selectedId.value == null) select(fresh.first().id)
-            fresh.forEach(::pingOne)
+            // A few servers get a real test; a big import only a quick TCP check (use "Test all" for the rest).
+            fresh.forEach { pingOne(it, real = fresh.size <= 3, fallbackUrl = fresh.size == 1) }
         }
         if (fresh.isEmpty() && dup == 0) AppLog.w(getApplication(), "servers", "import failed: ${error ?: "invalid link"}")
         return ImportResult(fresh.size, dup, if (fresh.isEmpty() && dup == 0) error else null)
@@ -497,7 +522,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val sel = _selectedId.value
         if (sel == null) select(fresh.first().id)
         else if (old.any { it.id == sel } && sel !in freshIds) select(_regions.value.firstOrNull()?.id)
-        fresh.filter { it.id !in _pings.value }.forEach(::pingOne)
+        fresh.filter { it.id !in _pings.value }.forEach { pingOne(it, real = false) }
     }
 
     fun deleteSubscriptions() {

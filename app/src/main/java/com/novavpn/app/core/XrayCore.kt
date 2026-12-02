@@ -23,11 +23,16 @@ object XrayCore {
     private var controller: CoreController? = null
 
     @Synchronized
-    fun start(context: Context, configJson: String, tunFd: Int) {
+    private fun ensureEnv(context: Context) {
         if (!envReady) {
             Libv2ray.initCoreEnv(context.filesDir.absolutePath, "")
             envReady = true
         }
+    }
+
+    @Synchronized
+    fun start(context: Context, configJson: String, tunFd: Int) {
+        ensureEnv(context)
         stop()
 
         val handler = object : CoreCallbackHandler {
@@ -83,6 +88,31 @@ object XrayCore {
             .joinToString("\n") { it.substringAfter("] ").take(200) }
             .takeIf { it.isNotBlank() }
     }.getOrNull()
+
+    /** The static `Libv2ray.measureOutboundDelay(config, url)`, looked up by name so an older libv2ray build still compiles. */
+    private val outboundDelay by lazy {
+        runCatching {
+            Class.forName("libv2ray.Libv2ray").getMethod("measureOutboundDelay", String::class.java, String::class.java)
+        }.getOrNull()
+    }
+
+    /**
+     * Real delay of one server, without connecting: the core starts a temporary instance from [probeConfig]
+     * (see [XrayConfigBuilder.buildProbe]), sends an HTTPS request to [url] through it and times the answer.
+     * Returns ms, -1 if the request failed, or null when this libv2ray build has no measureOutboundDelay.
+     * Safe to call from several threads at once; each call is its own core instance.
+     */
+    fun measureOutboundDelay(context: Context, probeConfig: String, url: String): Long? {
+        val m = outboundDelay ?: return null
+        return try {
+            ensureEnv(context)
+            (m.invoke(null, probeConfig, url) as Number).toLong()
+        } catch (e: InvocationTargetException) {
+            -1L
+        } catch (e: Throwable) {
+            null
+        }
+    }
 
     /**
      * Real round-trip through the running tunnel (HTTP GET of [url]) in ms.

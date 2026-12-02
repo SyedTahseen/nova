@@ -106,6 +106,17 @@ object XrayConfigBuilder {
         return root.toString()
     }
 
+    /**
+     * Minimal config for a one-off latency test ([XrayCore.measureOutboundDelay]): just the proxy outbound,
+     * with no inbound, DNS, routing or Mux, the same trimming v2rayNG applies for its "real delay" test.
+     */
+    fun buildProbe(server: ServerLink): String = JSONObject()
+        .put("log", JSONObject().put("loglevel", "warning"))
+        .put("inbounds", JSONArray())
+        .put("outbounds", JSONArray().put(proxyOutbound(server)))
+        .put("routing", JSONObject().put("rules", JSONArray()))
+        .toString()
+
     /** Domain sniffing shared by both inbounds, so rules and the server see names rather than bare IPs. */
     private fun sniffing() = JSONObject()
         .put("enabled", true)
