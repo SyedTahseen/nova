@@ -28,15 +28,15 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.semantics.Role
 import com.novavpn.app.data.AccentChoice
 import com.novavpn.app.data.ThemeChoice
-import com.novavpn.app.ui.stateSpec
 import com.novavpn.app.ui.Press
 import com.novavpn.app.ui.pressable
+import com.novavpn.app.ui.stateSpec
 import com.novavpn.app.ui.theme.Nova
 import com.novavpn.app.ui.theme.NovaIconSize
 import com.novavpn.app.ui.theme.NovaShapes
 import com.novavpn.app.ui.theme.NovaSize
-import com.novavpn.app.ui.theme.NovaStroke
 import com.novavpn.app.ui.theme.NovaSpace
+import com.novavpn.app.ui.theme.NovaStroke
 import com.novavpn.app.ui.theme.NovaType
 
 // --- accent picker ----------------------------------------------------------------------------
@@ -94,7 +94,7 @@ fun AppearancePicker(selected: ThemeChoice, onSelect: (ThemeChoice) -> Unit) {
             .padding(NovaSpace.M),
         horizontalArrangement = Arrangement.spacedBy(NovaSpace.S),
     ) {
-        ThemeChoice.values().forEach { c ->
+        ThemeChoice.entries.forEach { c ->
             val sel = c == selected
             Column(
                 Modifier

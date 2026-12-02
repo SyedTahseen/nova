@@ -17,15 +17,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.novavpn.app.MainViewModel
 import com.novavpn.app.data.PrivateDns
-import com.novavpn.app.ui.components.SettingsGlyph
-import com.novavpn.app.ui.components.SettingsGroup
-import com.novavpn.app.ui.components.SectionLabel
-import com.novavpn.app.ui.components.SettingsLinkRow
 import com.novavpn.app.ui.components.NovaNote
-import com.novavpn.app.ui.components.SettingsToggleRow
 import com.novavpn.app.ui.components.NovaPageHeader
 import com.novavpn.app.ui.components.NovaScreen
 import com.novavpn.app.ui.components.NovaScrollColumn
+import com.novavpn.app.ui.components.SectionLabel
+import com.novavpn.app.ui.components.SettingsGlyph
+import com.novavpn.app.ui.components.SettingsGroup
+import com.novavpn.app.ui.components.SettingsLinkRow
+import com.novavpn.app.ui.components.SettingsToggleRow
 
 /**
  * NetShield: sends DNS lookups to AdGuard DNS, which refuses to resolve ad, tracker and malware

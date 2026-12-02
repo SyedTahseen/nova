@@ -1,8 +1,5 @@
 package com.novavpn.app.ui.screens
 
-import com.novavpn.app.ui.components.NovaDialogText
-import com.novavpn.app.ui.components.NovaEmptyText
-import com.novavpn.app.ui.components.NovaSearchField
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -35,30 +32,33 @@ import com.novavpn.app.GroupMode
 import com.novavpn.app.MainViewModel
 import com.novavpn.app.SortMode
 import com.novavpn.app.data.Region
+import com.novavpn.app.ui.QrScannerScreen
 import com.novavpn.app.ui.components.EmptyStateCard
 import com.novavpn.app.ui.components.LocalNovaToaster
+import com.novavpn.app.ui.components.MoreIcon
 import com.novavpn.app.ui.components.NovaDialog
-import com.novavpn.app.ui.components.NovaIconPill
+import com.novavpn.app.ui.components.NovaDialogText
 import com.novavpn.app.ui.components.NovaDropdownMenu
+import com.novavpn.app.ui.components.NovaEmptyText
+import com.novavpn.app.ui.components.NovaHeader
+import com.novavpn.app.ui.components.NovaIconPill
 import com.novavpn.app.ui.components.NovaMenuBack
 import com.novavpn.app.ui.components.NovaMenuItem
 import com.novavpn.app.ui.components.NovaMenuPages
-import com.novavpn.app.ui.searchTransition
-import com.novavpn.app.ui.components.NovaSubMenuItem
-import com.novavpn.app.ui.components.SectionHeader
-import com.novavpn.app.ui.components.MoreIcon
-import com.novavpn.app.ui.components.PlusIcon
-import com.novavpn.app.ui.components.SearchIcon
-import com.novavpn.app.ui.QrScannerScreen
-import com.novavpn.app.ui.components.NovaHeader
 import com.novavpn.app.ui.components.NovaScreen
 import com.novavpn.app.ui.components.NovaScreenTitle
+import com.novavpn.app.ui.components.NovaSearchField
+import com.novavpn.app.ui.components.NovaSubMenuItem
 import com.novavpn.app.ui.components.NovaTextButton
 import com.novavpn.app.ui.components.NovaTone
+import com.novavpn.app.ui.components.PlusIcon
+import com.novavpn.app.ui.components.SearchIcon
+import com.novavpn.app.ui.components.SectionHeader
+import com.novavpn.app.ui.searchTransition
 import com.novavpn.app.ui.theme.Nova
 import com.novavpn.app.ui.theme.NovaLayout
-import com.novavpn.app.ui.theme.NovaSpace
 import com.novavpn.app.ui.theme.NovaMenu
+import com.novavpn.app.ui.theme.NovaSpace
 
 private data class Confirm(val title: String, val message: String, val action: String, val run: () -> Unit)
 

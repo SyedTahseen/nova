@@ -24,6 +24,8 @@ object XrayConfigBuilder {
         mtu: Int = 1500,
         ipv6: Boolean = true,
         rootPorts: RootPorts? = null,
+        /** The server's address as the app resolved it, so Xray never has to resolve it through its own tunnel. */
+        serverIp: String? = null,
     ): String {
         val root = JSONObject()
 
@@ -33,6 +35,9 @@ object XrayConfigBuilder {
 
         val dns = JSONObject().put("servers", JSONArray(dnsServers))
         if (!ipv6) dns.put("queryStrategy", "UseIPv4")
+        if (serverIp != null && serverIp != server.host) {
+            dns.put("hosts", JSONObject().put(server.host, serverIp))
+        }
         root.put("dns", dns)
 
         val inbounds = JSONArray()
@@ -181,6 +186,8 @@ object XrayConfigBuilder {
         return out
     }
 
+    private fun csv(v: String) = JSONArray().also { a -> v.split(',').map { it.trim() }.filter { it.isNotEmpty() }.forEach(a::put) }
+
     private fun server(s: ServerLink) = JSONObject()
         .put("address", s.host)
         .put("port", s.port)
@@ -198,10 +205,17 @@ object XrayConfigBuilder {
 
         when (s.security) {
             "tls" -> {
-                val tls = JSONObject()
-                    .put("serverName", s.sni ?: s.host)
-                    .put("allowInsecure", s.allowInsecure)
-                s.fingerprint?.let { tls.put("fingerprint", it) }
+                // Xray removed allowInsecure. Without a pin, a link that asked for it can't be honoured.
+                if (s.allowInsecure && s.pinnedCertSha256 == null) {
+                    error(
+                        "This server skips certificate checks (allowInsecure), which current Xray no longer supports. " +
+                            "Use a link with a certificate fingerprint (pcs=...) or a valid certificate.",
+                    )
+                }
+                val tls = JSONObject().put("serverName", s.sni ?: s.host)
+                s.pinnedCertSha256?.let { tls.put("pinnedPeerCertSha256", csv(it)) }
+                s.verifyByName?.let { tls.put("verifyPeerCertByName", csv(it)) }
+                tls.put("fingerprint", s.fingerprint ?: "chrome")
                 s.alpn?.let { a ->
                     tls.put("alpn", JSONArray().also { arr -> a.split(',').forEach { arr.put(it.trim()) } })
                 }
@@ -241,9 +255,24 @@ object XrayConfigBuilder {
             }
 
             "kcp" -> {
-                val k = JSONObject().put("header", JSONObject().put("type", s.headerType ?: "none"))
-                s.seed?.let { k.put("seed", it) }
-                ss.put("kcpSettings", k)
+                // Xray 26 moved mKCP's packet header and seed out of kcpSettings into finalmask; leaving them
+                // in makes the whole config fail to load.
+                ss.put("kcpSettings", JSONObject())
+                val masks = JSONArray()
+                s.seed?.let {
+                    masks.put(JSONObject().put("type", "mkcp-aes128gcm").put("settings", JSONObject().put("password", it)))
+                }
+                when (val h = s.headerType?.lowercase()) {
+                    null, "", "none" -> {}
+                    "srtp", "utp", "dtls", "wireguard" -> masks.put(JSONObject().put("type", "header-$h"))
+                    "wechat-video", "wechat" -> masks.put(JSONObject().put("type", "header-wechat"))
+                    "dns" -> masks.put(
+                        JSONObject().put("type", "header-dns")
+                            .put("settings", JSONObject().put("domain", s.hostHeader ?: "www.baidu.com")),
+                    )
+                    else -> error("Unsupported mKCP header: $h")
+                }
+                if (masks.length() > 0) ss.put("finalmask", JSONObject().put("udp", masks))
             }
 
             "tcp" -> if (s.headerType == "http") {

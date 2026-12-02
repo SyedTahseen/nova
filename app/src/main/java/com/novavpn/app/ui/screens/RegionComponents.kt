@@ -1,7 +1,5 @@
 package com.novavpn.app.ui.screens
 
-import com.novavpn.app.ui.theme.NovaShapes
-import com.novavpn.app.ui.theme.NovaType
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -27,23 +25,25 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import com.novavpn.app.data.Region
-import com.novavpn.app.ui.components.NovaDropdownMenu
-import com.novavpn.app.ui.components.NovaMenuItem
-import com.novavpn.app.ui.stateSpec
 import com.novavpn.app.ui.Press
-import com.novavpn.app.ui.pressable
 import com.novavpn.app.ui.components.CheckIcon
 import com.novavpn.app.ui.components.ChevronIcon
+import com.novavpn.app.ui.components.NovaDropdownMenu
+import com.novavpn.app.ui.components.NovaMenuItem
+import com.novavpn.app.ui.components.NovaRowButton
 import com.novavpn.app.ui.components.OrbView
 import com.novavpn.app.ui.components.SignalIcon
-import com.novavpn.app.ui.components.NovaRowButton
+import com.novavpn.app.ui.pressable
+import com.novavpn.app.ui.stateSpec
 import com.novavpn.app.ui.theme.Nova
 import com.novavpn.app.ui.theme.NovaAlpha
 import com.novavpn.app.ui.theme.NovaIconSize
+import com.novavpn.app.ui.theme.NovaMenu
+import com.novavpn.app.ui.theme.NovaShapes
 import com.novavpn.app.ui.theme.NovaSize
 import com.novavpn.app.ui.theme.NovaSpace
 import com.novavpn.app.ui.theme.NovaStroke
-import com.novavpn.app.ui.theme.NovaMenu
+import com.novavpn.app.ui.theme.NovaType
 
 @Composable
 internal fun Banner(regions: List<Region>, onClick: () -> Unit) {

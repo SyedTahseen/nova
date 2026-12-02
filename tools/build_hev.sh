@@ -4,11 +4,15 @@
 # it into the app's native library folder, where root can execute it.
 #
 #   NDK_HOME   Android NDK folder (GitHub runners set ANDROID_NDK_LATEST_HOME)
-#   HEV_TAG    hev-socks5-tunnel release to build (default below)
+#   HEV_TAG    hev-socks5-tunnel release to build (default: the latest stable tag)
 #   ABIS       space separated, default "arm64-v8a armeabi-v7a x86_64"
 set -euo pipefail
 
-HEV_TAG="${HEV_TAG:-2.18.0}"
+# Default: the newest stable release tag (x.y.z) of hev-socks5-tunnel. Set HEV_TAG to pin one.
+HEV_TAG="${HEV_TAG:-$(git ls-remote --tags --refs --sort=-v:refname https://github.com/heiher/hev-socks5-tunnel 2>/dev/null \
+  | sed 's|.*refs/tags/||' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | head -n1)}"
+[ -n "$HEV_TAG" ] || { echo "Could not find the latest hev-socks5-tunnel tag; set HEV_TAG"; exit 1; }
+echo "Building hev-socks5-tunnel $HEV_TAG"
 ABIS="${ABIS:-arm64-v8a armeabi-v7a x86_64}"
 NDK_HOME="${NDK_HOME:-${ANDROID_NDK_LATEST_HOME:-${ANDROID_NDK_HOME:-}}}"
 [ -d "$NDK_HOME" ] || { echo "Android NDK not found: set NDK_HOME"; exit 1; }

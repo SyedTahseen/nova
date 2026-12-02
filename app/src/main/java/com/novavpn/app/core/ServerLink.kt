@@ -1,7 +1,6 @@
 package com.novavpn.app.core
 
 import android.net.Uri
-import android.util.Base64
 import org.json.JSONObject
 import java.net.URLDecoder
 
@@ -31,7 +30,12 @@ data class ServerLink(
     val path: String? = null,
     val hostHeader: String? = null,
     val serviceName: String? = null,
+    /** Legacy flag. Current Xray no longer honours it; a link that only has this is refused with a clear message. */
     val allowInsecure: Boolean = false,
+    /** TLS certificate pin(s): SHA-256 hex of the server certificate, comma separated (link parameter `pcs`). */
+    val pinnedCertSha256: String? = null,
+    /** Names the server certificate must be valid for when it differs from the SNI (link parameter `vcn`). */
+    val verifyByName: String? = null,
     /** Display name from the link (#fragment / vmess "ps"). */
     val name: String? = null,
     /** Shadowsocks cipher, or VMess security. */
@@ -104,6 +108,8 @@ data class ServerLink(
                 hostHeader = q("host"),
                 serviceName = q("serviceName"),
                 allowInsecure = q("allowInsecure") == "1" || q("insecure") == "1",
+                pinnedCertSha256 = q("pcs") ?: q("pinnedPeerCertSha256"),
+                verifyByName = q("vcn") ?: q("verifyPeerCertByName"),
                 name = uri.fragment?.takeIf { it.isNotBlank() },
                 method = q("encryption")?.takeIf { scheme == "vmess" },
                 encryption = if (scheme == "vless") (q("encryption") ?: "none") else "none",
@@ -121,7 +127,7 @@ data class ServerLink(
             if ('@' in body.substringBefore('?').substringBefore('#')) return parseUri(raw, "vmess")
 
             val json = runCatching {
-                JSONObject(b64(body.substringBefore('#')))
+                JSONObject(LenientBase64.decode(body.substringBefore('#')))
             }.getOrElse { error("Invalid vmess link (cannot decode)") }
 
             fun s(key: String): String? = json.optString(key, "").takeIf { it.isNotBlank() }
@@ -136,7 +142,7 @@ data class ServerLink(
 
             return ServerLink(
                 protocol = "vmess",
-                host = cleanHost(host)!!,
+                host = cleanHost(host) ?: error("Link has no host"),
                 port = port,
                 secret = id,
                 network = network,
@@ -148,6 +154,8 @@ data class ServerLink(
                 serviceName = if (network == "grpc") netPath else null,
                 hostHeader = s("host"),
                 allowInsecure = s("allowInsecure") == "1" || json.optBoolean("allowInsecure", false),
+                pinnedCertSha256 = s("pcs") ?: s("pinnedPeerCertSha256"),
+                verifyByName = s("vcn") ?: s("verifyPeerCertByName"),
                 name = s("ps") ?: body.substringAfter('#', "").takeIf { it.isNotBlank() },
                 method = s("scy") ?: "auto",
                 alterId = s("aid")?.toIntOrNull() ?: 0,
@@ -171,9 +179,9 @@ data class ServerLink(
             if ('@' in body) {
                 val userInfo = body.substringBeforeLast('@')
                 hostPort = body.substringAfterLast('@')
-                creds = if (':' in userInfo) urlDecode(userInfo) else b64(userInfo)
+                creds = if (':' in userInfo) urlDecode(userInfo) else LenientBase64.decode(userInfo)
             } else {
-                val decoded = runCatching { b64(body) }.getOrElse { error("Invalid ss link (cannot decode)") }
+                val decoded = runCatching { LenientBase64.decode(body) }.getOrElse { error("Invalid ss link (cannot decode)") }
                 creds = decoded.substringBeforeLast('@')
                 hostPort = decoded.substringAfterLast('@', "")
             }
@@ -201,7 +209,7 @@ data class ServerLink(
             var user: String? = null
             var pass = ""
             uri.userInfo?.takeIf { it.isNotBlank() }?.let { info ->
-                val creds = if (':' in info) info else runCatching { b64(info) }.getOrDefault(info)
+                val creds = if (':' in info) info else runCatching { LenientBase64.decode(info) }.getOrDefault(info)
                 user = creds.substringBefore(':')
                 pass = creds.substringAfter(':', "")
             }
@@ -270,12 +278,5 @@ data class ServerLink(
         }
 
         private fun urlDecode(s: String) = runCatching { URLDecoder.decode(s, "UTF-8") }.getOrDefault(s)
-
-        /** Base64 that tolerates URL-safe alphabet and missing padding. */
-        private fun b64(s: String): String {
-            var t = s.trim().replace('-', '+').replace('_', '/')
-            while (t.length % 4 != 0) t += "="
-            return String(Base64.decode(t, Base64.DEFAULT), Charsets.UTF_8)
-        }
     }
 }

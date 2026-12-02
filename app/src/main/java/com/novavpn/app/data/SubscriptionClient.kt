@@ -1,12 +1,12 @@
 package com.novavpn.app.data
 
-import android.util.Base64
-import java.io.ByteArrayOutputStream
-import java.net.URLDecoder
+import com.novavpn.app.core.LenientBase64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLDecoder
 
 /** Downloads a subscription URL and extracts the share links inside it. */
 object SubscriptionClient {
@@ -44,7 +44,7 @@ object SubscriptionClient {
             // Plan details: response headers win, "#key: value" lines in the list fill the gaps.
             val meta = HashMap<String, String>()
             bodyMeta(body).forEach { (k, v) -> meta[k] = v }
-            decodeBase64(body)?.let { d -> bodyMeta(d).forEach { (k, v) -> meta.putIfAbsent(k, v) } }
+            LenientBase64.decodeOrNull(body)?.let { d -> bodyMeta(d).forEach { (k, v) -> meta.putIfAbsent(k, v) } }
             listOf(
                 "subscription-userinfo", "profile-title", "profile-update-interval",
                 "support-url", "profile-web-page-url", "announce",
@@ -107,14 +107,8 @@ object SubscriptionClient {
     private fun decodeValue(v: String): String {
         val t = v.trim()
         if (!t.startsWith("base64:", ignoreCase = true)) return t
-        return decodeBase64(t.substring(7)) ?: t
+        return LenientBase64.decodeOrNull(t.substring(7)) ?: t
     }
-
-    private fun decodeBase64(body: String): String? = runCatching {
-        var t = body.filter { !it.isWhitespace() }.replace('-', '+').replace('_', '/')
-        while (t.length % 4 != 0) t += "="
-        String(Base64.decode(t, Base64.DEFAULT), Charsets.UTF_8)
-    }.getOrNull()
 
     /** Plain list of links, or the same list base64-encoded (the usual subscription format). */
     fun extractLinks(body: String): List<String> {
@@ -122,6 +116,6 @@ object SubscriptionClient {
             .filter { line -> line.isNotEmpty() && SCHEMES.any { line.startsWith("$it://", ignoreCase = true) } }
 
         lines(body).takeIf { it.isNotEmpty() }?.let { return it }
-        return lines(decodeBase64(body).orEmpty())
+        return lines(LenientBase64.decodeOrNull(body).orEmpty())
     }
 }

@@ -1,7 +1,6 @@
 package com.novavpn.app.data
 
 import android.content.Context
-import android.content.SharedPreferences
 import android.net.VpnService
 import java.net.Inet6Address
 import java.net.InetAddress
@@ -21,24 +20,8 @@ object SplitTunnel {
     private const val KEY_INC_APPS = "split_inc_apps"
     private const val KEY_EXC_IPS = "split_exc_ips"
     private const val KEY_INC_IPS = "split_inc_ips"
-    private const val KEY_MIGRATED = "split_v2"
-    private const val KEY_OLD_MODE = "split_mode"
 
-    private fun prefs(c: Context) = Prefs.of(c).also { migrate(it) }
-
-    /** Older versions kept one app list and a mode (All / Only / Except). Carry that over once. */
-    private fun migrate(p: SharedPreferences) {
-        if (p.getBoolean(KEY_MIGRATED, false)) return
-        val old = p.getString(KEY_OLD_MODE, "") ?: ""
-        val e = p.edit()
-        e.putBoolean(KEY_ENABLED, old == "Only" || old == "Except")
-        e.putBoolean(KEY_INCLUDING, old == "Only")
-        if (old == "Only") {
-            e.putStringSet(KEY_INC_APPS, p.getStringSet(KEY_EXC_APPS, emptySet())?.toSet() ?: emptySet())
-            e.putStringSet(KEY_EXC_APPS, emptySet())
-        }
-        e.remove(KEY_OLD_MODE).putBoolean(KEY_MIGRATED, true).apply()
-    }
+    private fun prefs(c: Context) = Prefs.of(c)
 
     fun enabled(c: Context): Boolean = prefs(c).getBoolean(KEY_ENABLED, false)
     fun setEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean(KEY_ENABLED, v).apply()

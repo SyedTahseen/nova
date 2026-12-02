@@ -9,26 +9,26 @@ import com.novavpn.app.core.ServerLink
 import com.novavpn.app.data.AccentChoice
 import com.novavpn.app.data.AppSettings
 import com.novavpn.app.data.DnsChoice
-import com.novavpn.app.data.Region
 import com.novavpn.app.data.Prefs
+import com.novavpn.app.data.Region
 import com.novavpn.app.data.RegionRepository
 import com.novavpn.app.data.Subscription
 import com.novavpn.app.data.SubscriptionClient
 import com.novavpn.app.data.ThemeChoice
 import com.novavpn.app.vpn.RootProxy
 import com.novavpn.app.vpn.VpnController
-import com.novavpn.app.widget.NovaWidget
 import com.novavpn.app.vpn.VpnStatus
+import com.novavpn.app.widget.NovaWidget
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
@@ -118,15 +118,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setNetShield(v: Boolean) { if (v != _netShield.value) { _netShield.value = v; AppSettings.setNetShield(getApplication(), v); reapplyTunnel() } }
     fun setBlockAdult(v: Boolean) { if (v != _blockAdult.value) { _blockAdult.value = v; AppSettings.setBlockAdult(getApplication(), v); reapplyTunnel() } }
 
+    fun setRootLanShare(v: Boolean) {
+        if (v != _rootLanShare.value) { _rootLanShare.value = v; AppSettings.setRootLanShare(getApplication(), v); reapplyTunnel() }
+    }
+
     /**
      * Root mode routes traffic with root instead of Android's VPN service. Turning it on first checks
      * that root access is granted ([onResult] gets null on success, otherwise a message). The tunnel is
      * built differently in each mode, so an active session ends; the next connect uses the new mode.
      */
-    fun setRootLanShare(v: Boolean) {
-        if (v != _rootLanShare.value) { _rootLanShare.value = v; AppSettings.setRootLanShare(getApplication(), v); reapplyTunnel() }
-    }
-
     fun setRootMode(v: Boolean, onResult: (String?) -> Unit = {}) {
         if (v == _rootMode.value) { onResult(null); return }
         if (!v) {
@@ -347,7 +347,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun importText(text: String): ImportResult {
         val t = text.trim()
         if (t.isEmpty()) return ImportResult(0, 0, "Nothing to import")
-        if (Regex("^https?://\\S+$", RegexOption.IGNORE_CASE).matches(t)) {
+        if (HTTP_URL.matches(t)) {
             return ImportResult(0, 0, null, subscriptionUrl = t)
         }
         val raw = t.lines().map { it.trim() }.filter { it.isNotEmpty() }
@@ -405,7 +405,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Downloads [url] and adds (or updates) its servers. [onResult] gets null on success, else an error. */
     fun addSubscription(name: String, url: String, onResult: (String?) -> Unit) {
         val u = url.trim()
-        if (!Regex("^https?://\\S+$", RegexOption.IGNORE_CASE).matches(u)) {
+        if (!HTTP_URL.matches(u)) {
             onResult("Enter a valid http:// or https:// URL")
             return
         }
@@ -444,19 +444,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _busy.value = true
             var ok = 0
             var failed = 0
-            subs.forEach { sub ->
-                try {
-                    val fetched = SubscriptionClient.fetch(sub.url)
-                    applySubscription(sub.copy(updatedAt = System.currentTimeMillis(), info = fetched.info), fetched.links)
-                    ok++
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    Log.w(TAG, "subscription refresh failed: ${e.javaClass.simpleName}")
-                    failed++
+            try {
+                subs.forEach { sub ->
+                    try {
+                        val fetched = SubscriptionClient.fetch(sub.url)
+                        applySubscription(sub.copy(updatedAt = System.currentTimeMillis(), info = fetched.info), fetched.links)
+                        ok++
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.w(TAG, "subscription refresh failed: ${e.javaClass.simpleName}")
+                        failed++
+                    }
                 }
+            } finally {
+                _busy.value = false
             }
-            _busy.value = false
             onResult(
                 if (failed == 0) "Updated $ok subscription${if (ok > 1) "s" else ""}"
                 else "Updated $ok, $failed failed",
@@ -555,5 +558,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         const val HOME_PILLS = 10
         const val HOME_RECENT = 5
         const val HOME_RECENT_KEEP = 20
+
+        /** A single http(s) URL: what a subscription link looks like. */
+        val HTTP_URL = Regex("^https?://\\S+$", RegexOption.IGNORE_CASE)
     }
 }

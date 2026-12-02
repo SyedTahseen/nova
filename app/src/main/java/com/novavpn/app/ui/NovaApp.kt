@@ -8,9 +8,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -18,8 +18,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.novavpn.app.MainViewModel
 import com.novavpn.app.data.Region
 import com.novavpn.app.ui.components.LocalNovaToaster
-import com.novavpn.app.ui.components.NovaToaster
 import com.novavpn.app.ui.components.NovaToastHost
+import com.novavpn.app.ui.components.NovaToaster
 import com.novavpn.app.ui.screens.AdvancedSettingsScreen
 import com.novavpn.app.ui.screens.ConnectedScreen
 import com.novavpn.app.ui.screens.HomeScreen

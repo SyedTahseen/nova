@@ -1,7 +1,6 @@
 package com.novavpn.app.data
 
 import android.content.Context
-import com.novavpn.app.core.Countries
 import com.novavpn.app.core.ServerLink
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -46,31 +45,15 @@ object RegionRepository {
             val arr = JSONArray(text)
             List(arr.length()) { i ->
                 val o = arr.getJSONObject(i)
-                val link = o.getString("link")
-                var city = o.getString("city")
-                var country = o.getString("country")
-                var code = o.optString("code", "")
-                var lat = o.optDouble("lat", 0.0)
-                var lon = o.optDouble("lon", 0.0)
-                if (code.isBlank()) {
-                    // Servers saved by an older version had no country: work it out from the name/host.
-                    val host = runCatching { ServerLink.parse(link).host }.getOrNull()
-                    val c = Countries.detect(city, host)
-                    city = Countries.cleanName(city).ifBlank { city }
-                    country = c?.name ?: ""
-                    code = c?.code ?: ""
-                    lat = c?.lat ?: lat
-                    lon = c?.lon ?: lon
-                }
                 Region(
                     id = o.getString("id"),
-                    city = city,
-                    country = country,
-                    code = code,
-                    lat = lat,
-                    lon = lon,
+                    city = o.getString("city"),
+                    country = o.getString("country"),
+                    code = o.optString("code", ""),
+                    lat = o.optDouble("lat", 0.0),
+                    lon = o.optDouble("lon", 0.0),
                     premium = false,
-                    link = link,
+                    link = o.getString("link"),
                     custom = true,
                     group = o.optString("group", "").ifBlank { MANUAL_GROUP },
                     subId = o.optString("subId", "").takeIf { it.isNotBlank() },

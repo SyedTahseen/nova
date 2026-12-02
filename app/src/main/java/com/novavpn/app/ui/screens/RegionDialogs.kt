@@ -1,7 +1,5 @@
 package com.novavpn.app.ui.screens
 
-import com.novavpn.app.ui.components.NovaNote
-import com.novavpn.app.ui.components.NovaDialogText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
@@ -19,9 +17,11 @@ import com.novavpn.app.core.ManualServer
 import com.novavpn.app.data.Region
 import com.novavpn.app.ui.components.NovaChipRow
 import com.novavpn.app.ui.components.NovaDialog
+import com.novavpn.app.ui.components.NovaDialogText
 import com.novavpn.app.ui.components.NovaFieldLabel
-import com.novavpn.app.ui.components.NovaTextField
+import com.novavpn.app.ui.components.NovaNote
 import com.novavpn.app.ui.components.NovaTextButton
+import com.novavpn.app.ui.components.NovaTextField
 import com.novavpn.app.ui.components.NovaTone
 import com.novavpn.app.ui.theme.Nova
 import com.novavpn.app.ui.theme.NovaSpace

@@ -30,11 +30,11 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      # The repo has no Gradle wrapper, so install the version the project needs (AGP 8.7 -> Gradle 8.9+).
+      # The repo has no Gradle wrapper, so install the version the project needs (AGP 8.9 -> Gradle 8.11+).
       # If you commit gradlew later, replace `gradle` below with `./gradlew` and drop gradle-version.
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: 8.10.2
+          gradle-version: 8.11.1
 
       # Xray core, pulled in during the build. Skipped when you commit app/libs/libv2ray.aar yourself.
       - name: Fetch libv2ray.aar (Xray core)
@@ -53,14 +53,24 @@ jobs:
 
       # Root mode's tun2socks helper (hev-socks5-tunnel), built from source with the NDK and packed into the APK.
       # Skipped when you commit app/src/main/jniLibs/<abi>/libhevsockstun.so yourself.
+      - name: Find latest hev release
+        id: hev
+        run: |
+          tag=$(git ls-remote --tags --refs --sort=-v:refname https://github.com/heiher/hev-socks5-tunnel \
+            | sed 's|.*refs/tags/||' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | head -n1)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Latest hev: $tag"
+
       - name: Cache root helper
         uses: actions/cache@v4
         with:
           path: app/src/main/jniLibs
-          key: hev-${{ hashFiles('tools/build_hev.sh') }}
+          key: hev-${{ steps.hev.outputs.tag }}-${{ hashFiles('tools/build_hev.sh') }}
 
       - name: Build root helper
         if: hashFiles('app/src/main/jniLibs/arm64-v8a/libhevsockstun.so') == ''
+        env:
+          HEV_TAG: ${{ steps.hev.outputs.tag }}
         run: bash tools/build_hev.sh
 
       # Optional: sign with your own key. Add these repository secrets to enable it

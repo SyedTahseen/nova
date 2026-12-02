@@ -6,7 +6,7 @@ Three screens from the design: **Home** (map + region chips + slide-to-connect),
 
 1. **Add the Xray core library.** Download `libv2ray.aar` (AndroidLibXrayLite, github.com/2dust/AndroidLibXrayLite → Releases) and put it at:
    `app/libs/libv2ray.aar`
-2. **Add your servers** in `app/src/main/assets/regions.json`. Each region has a `link` share link. The shipped links are placeholders (the app says so when you try to connect) – add real ones here or with the **+** button on the Regions screen.
+2. **Add your servers** with the **+** button on the Regions screen, or bundle some in `app/src/main/assets/regions.json` (ships as an empty list). Each entry has a `link` share link; links on `example.com` or containing `REPLACE` are treated as placeholders and the app refuses to connect to them.
 3. Open the folder in **Android Studio** (Ladybug or newer), let it sync (it will create the Gradle wrapper), then Run on a device. VPN does not work on most emulators.
 
 ## How it works
@@ -19,6 +19,8 @@ Three screens from the design: **Home** (map + region chips + slide-to-connect),
 | Share link → Xray JSON | `core/ServerLink.kt`, `core/XrayConfigBuilder.kt` |
 | Screens | `ui/screens/*` |
 | Orb, slider, map | `ui/components/OrbView.kt`, `SlideToggle.kt`, `ui/map/*` |
+| Base64 as used in links / subscriptions | `core/LenientBase64.kt` |
+| Run code when the screen resumes / stops | `ui/LifecycleEffects.kt` (`OnLifecycleEvent`) |
 
 - The app excludes itself from the VPN (`addDisallowedApplication`) so Xray's own connection to your server doesn't loop.
 - Download/upload speed is sampled each second from this app's own socket counters (that is Xray's traffic).
@@ -30,14 +32,14 @@ Three screens from the design: **Home** (map + region chips + slide-to-connect),
 - **Xray TUN API.** `XrayCore.kt` assumes a recent libv2ray that exposes `Libv2ray.newCoreController(...).startLoop(config, tunFd)` and an Xray `tun` inbound. If your AAR has an older API (`newV2RayPoint`/`runLoop`, SOCKS inbound + tun2socks), adapt `XrayCore.kt` and the inbound in `XrayConfigBuilder.kt`.
 - **Map borders** come from Natural Earth (public domain) via `app/src/main/assets/world.bin`. Generate it once with `python3 tools/generate_world_map.py` and commit it (the GitHub workflow also generates it automatically if it is missing). Without that file the app falls back to a very coarse outline with no borders.
 - **Font** is `NovaFont` in `ui/theme/Type.kt` (system default today); to change it, add the font to `res/font/` and update that value.
-- "Premium regions" is only a grouping; there is no billing or locking. The banner's arrow currently shows a toast.
-- Banner text reads "Europe, USA, Canada" (the mockup says "Europa").
+- "Premium regions" is only a grouping for servers marked `"premium": true` in `regions.json`; there is no billing or locking.
+- The Language row in Settings is a placeholder: it remembers a choice while the screen is open but nothing is translated yet.
 
 ## Supported protocols (share links)
 
 `vless://`, `vmess://` (base64-JSON and URI style), `trojan://`, `ss://` (SIP002 + legacy), `socks5://`, `wireguard://`.
 Transports: tcp, ws, grpc, httpupgrade, xhttp, kcp; security: none / tls / reality.
-Not supported: Shadowsocks plugins, Hysteria / TUIC (need a different core).
+Not supported: Shadowsocks plugins, TUIC. Self-signed servers need a certificate fingerprint (`pcs=` in the link): Xray removed `allowInsecure`.
 
 ## When a connection fails
 

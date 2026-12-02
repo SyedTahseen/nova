@@ -31,13 +31,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 import java.net.InetAddress
 import java.net.InetSocketAddress
@@ -53,6 +53,9 @@ class NovaVpnService : VpnService() {
     private var tun: ParcelFileDescriptor? = null
     private var connectJob: Job? = null
     private var speedJob: Job? = null
+
+    /** Server host -> address the app resolved, handed to Xray so it doesn't resolve the server through its own tunnel. */
+    private val resolvedHosts = HashMap<String, String>()
 
     private var netCallback: ConnectivityManager.NetworkCallback? = null
 
@@ -159,7 +162,7 @@ class NovaVpnService : VpnService() {
             XrayCore.stop()
 
             val server = ServerLink.parse(t.link)
-            if (server.host.endsWith("example.com") || "REPLACE" in t.link) {
+            if (server.host == "example.com" || server.host.endsWith(".example.com") || "REPLACE" in t.link) {
                 error("This is a placeholder server. Add your real server with the + button in Regions.")
             }
             preflight(server)
@@ -176,11 +179,10 @@ class NovaVpnService : VpnService() {
                 val ports = RootProxy.ports()
                 val config = XrayConfigBuilder.build(
                     server, logFile.absolutePath, net.xrayDns, net.mtu, net.ipv6, rootPorts = ports,
+                    serverIp = resolvedHosts[server.host],
                 )
                 XrayCore.start(applicationContext, config, 0)
-
-                delay(600)
-                check(XrayCore.isRunning) { "Xray core failed to start" }
+                awaitCoreRunning()
                 // The core can report "running" without having opened the inbound. Routing traffic to a
                 // port nobody serves would cut the internet, so make sure it is really there first.
                 check(RootProxy.waitListening(ports.socks)) {
@@ -196,7 +198,9 @@ class NovaVpnService : VpnService() {
             } else {
                 // Switched from root mode while connected: take its rules out.
                 RootProxy.clearAsync(applicationContext)
-                val config = XrayConfigBuilder.build(server, logFile.absolutePath, net.xrayDns, net.mtu, net.ipv6)
+                val config = XrayConfigBuilder.build(
+                    server, logFile.absolutePath, net.xrayDns, net.mtu, net.ipv6, serverIp = resolvedHosts[server.host],
+                )
 
                 // Establishing again replaces the previous interface, so a blocking one never has a gap.
                 val pfd = newBuilder(t.label, net).establish() ?: error("VPN permission was revoked")
@@ -205,9 +209,7 @@ class NovaVpnService : VpnService() {
                 runCatching { previous?.close() }
 
                 XrayCore.start(applicationContext, config, pfd.fd)
-
-                delay(600)
-                check(XrayCore.isRunning) { "Xray core failed to start" }
+                awaitCoreRunning()
             }
 
             VpnController.update {
@@ -229,6 +231,12 @@ class NovaVpnService : VpnService() {
             XrayCore.stop()
             return if (detail != null && detail !in reason) "$reason\n$detail" else reason
         }
+    }
+
+    /** Gives the core a moment to come up, then fails the connect if it didn't. */
+    private suspend fun awaitCoreRunning() {
+        delay(CORE_START_WAIT_MS)
+        check(XrayCore.isRunning) { "Xray core failed to start" }
     }
 
     /** Returns the reason once the tunnel stops working. Suspends for as long as it is healthy. */
@@ -329,14 +337,13 @@ class NovaVpnService : VpnService() {
         if (s.isUdpOnly) return
         // Root mode, reconnecting: the rules are still installed and the core is stopped, so a DNS lookup now
         // would be redirected to a port nobody answers on. Xray resolves the server itself once it is up.
-        if (RootProxy.isActive && !isIpLiteral(s.host)) {
-            return
-        }
+        if (RootProxy.isActive && !isIpLiteral(s.host)) return
         val addr = try {
             InetAddress.getByName(s.host)
         } catch (e: UnknownHostException) {
             error("Can't resolve ${s.host}. Check the address and your internet connection.")
         }
+        if (!isIpLiteral(s.host)) addr.hostAddress?.let { resolvedHosts[s.host] = it }
         try {
             Socket().use { it.connect(InetSocketAddress(addr, s.port), 6000) }
         } catch (e: IOException) {
@@ -488,6 +495,7 @@ class NovaVpnService : VpnService() {
         const val WATCH_TICK_MS = 10_000L
         const val PROBE_EVERY_MS = 60_000L
         const val NETWORK_SETTLE_MS = 1_500L
+        const val CORE_START_WAIT_MS = 600L
         const val MAX_RECONNECT_ATTEMPTS = 6
         val RECONNECT_DELAYS_MS = longArrayOf(1_000, 2_000, 4_000, 8_000, 15_000, 30_000)
     }

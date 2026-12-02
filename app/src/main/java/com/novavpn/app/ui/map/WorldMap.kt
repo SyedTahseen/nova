@@ -1,20 +1,7 @@
 package com.novavpn.app.ui.map
 
 import android.content.Context
-import com.novavpn.app.ui.theme.NovaStroke
-import com.novavpn.app.ui.theme.NovaAlpha
-import com.novavpn.app.ui.theme.NovaMapSize
-import kotlinx.coroutines.delay
-import androidx.compose.runtime.produceState
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.Dispatchers
 import android.os.SystemClock
-import com.novavpn.app.ui.Motion
-import com.novavpn.app.ui.Press
-import com.novavpn.app.ui.pressable
-import com.novavpn.app.ui.theme.NovaIconSize
-import com.novavpn.app.ui.theme.NovaShapes
-import com.novavpn.app.ui.theme.NovaType
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloat
@@ -34,10 +21,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -45,7 +32,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -54,19 +40,31 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.novavpn.app.data.Region
-import com.novavpn.app.ui.components.SignalIcon
+import com.novavpn.app.ui.Motion
+import com.novavpn.app.ui.OnLifecycleEvent
+import com.novavpn.app.ui.Press
 import com.novavpn.app.ui.components.PILL_OVERLAY_ALPHA
+import com.novavpn.app.ui.components.SignalIcon
 import com.novavpn.app.ui.components.chipSurface
+import com.novavpn.app.ui.pressable
 import com.novavpn.app.ui.theme.Nova
+import com.novavpn.app.ui.theme.NovaAlpha
+import com.novavpn.app.ui.theme.NovaIconSize
+import com.novavpn.app.ui.theme.NovaMapSize
+import com.novavpn.app.ui.theme.NovaShapes
+import com.novavpn.app.ui.theme.NovaStroke
+import com.novavpn.app.ui.theme.NovaType
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.ln
 import kotlin.math.roundToInt
@@ -217,17 +215,10 @@ fun WorldMap(
     }
 
     // Leaving the app: snap back so it reopens on the selected region.
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) {
-                recenterJob?.cancel()
-                panX = 0f
-                panY = 0f
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    OnLifecycleEvent(Lifecycle.Event.ON_STOP) {
+        recenterJob?.cancel()
+        panX = 0f
+        panY = 0f
     }
 
     BoxWithConstraints(modifier.fillMaxSize().background(Nova.Ocean)) {

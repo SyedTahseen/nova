@@ -8,7 +8,7 @@ data class Region(
     val lat: Double,
     val lon: Double,
     val premium: Boolean,
-    /** vless:// or trojan:// share link for this location's server. */
+    /** Share link for this location's server (vless://, vmess://, trojan://, ss://, socks5://, wireguard://). */
     val link: String,
     /** True for servers the user added themselves (stored on device, can be deleted). */
     val custom: Boolean = false,
