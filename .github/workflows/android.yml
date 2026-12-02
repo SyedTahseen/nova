@@ -89,8 +89,12 @@ jobs:
           fi
 
       # Release build = R8 shrinking + one APK per CPU architecture + a Play Store bundle.
-      - name: Build release APKs and bundle
-        run: gradle assembleRelease bundleRelease --stacktrace
+      - name: Build release APKs (one per CPU architecture)
+        run: gradle assembleRelease --stacktrace
+
+      # Separate run, without ABI splits: Play does its own splitting from the bundle.
+      - name: Build release bundle
+        run: gradle bundleRelease -PnoAbiSplits --stacktrace
 
       - name: Show APK sizes
         run: ls -lh app/build/outputs/apk/release/*.apk

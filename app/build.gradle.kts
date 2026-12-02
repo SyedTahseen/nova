@@ -18,9 +18,11 @@ android {
 
     // The Xray AAR ships a native library per CPU architecture (~4x the size). Build one small
     // APK per ABI instead of a single fat one; each phone only needs the one matching its CPU.
+    // The Play bundle must be built without ABI splits (they are APK-only; with them AGP 8.9 fails in
+    // buildReleasePreBundle: "Sequence contains more than one matching element"). CI passes -PnoAbiSplits for it.
     splits {
         abi {
-            isEnable = true
+            isEnable = !project.hasProperty("noAbiSplits")
             reset()
             include("arm64-v8a", "armeabi-v7a", "x86_64")
             isUniversalApk = false
