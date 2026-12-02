@@ -22,6 +22,7 @@ import com.novavpn.app.ui.components.NovaToastHost
 import com.novavpn.app.ui.components.NovaToaster
 import com.novavpn.app.ui.screens.AdvancedSettingsScreen
 import com.novavpn.app.ui.screens.ConnectedScreen
+import com.novavpn.app.ui.screens.DebugLogScreen
 import com.novavpn.app.ui.screens.HomeScreen
 import com.novavpn.app.ui.screens.NetShieldScreen
 import com.novavpn.app.ui.screens.REGION_ROW_START
@@ -33,10 +34,10 @@ import com.novavpn.app.vpn.VpnController
 import com.novavpn.app.vpn.VpnStatus
 
 /** The screens of the app. Exactly one is shown at a time; Settings and Regions slide over the main screen. */
-private enum class Screen { Home, Connected, Settings, Regions, Apps, Advanced, NetShield }
+private enum class Screen { Home, Connected, Settings, Regions, Apps, Advanced, NetShield, DebugLogs }
 
 /** Pages opened from Settings; they slide over it from the right (right to left). */
-private val SettingsPages = setOf(Screen.Apps, Screen.Advanced, Screen.NetShield)
+private val SettingsPages = setOf(Screen.Apps, Screen.Advanced, Screen.NetShield, Screen.DebugLogs)
 
 @Composable
 fun NovaApp(
@@ -71,7 +72,7 @@ fun NovaApp(
     fun goBack() {
         sub = when (sub) {
             "regions" -> regionsParent
-            "apps", "advanced", "netshield" -> "settings"
+            "apps", "advanced", "netshield", "debuglogs" -> "settings"
             else -> "main"
         }
         openAddOnShow = false
@@ -88,6 +89,7 @@ fun NovaApp(
         "apps" -> Screen.Apps
         "advanced" -> Screen.Advanced
         "netshield" -> Screen.NetShield
+        "debuglogs" -> Screen.DebugLogs
         else -> if (inSession) Screen.Connected else Screen.Home
     }
 
@@ -143,11 +145,14 @@ fun NovaApp(
                         onOpenSplitTunnel = { sub = "apps" },
                         onOpenAdvanced = { sub = "advanced" },
                         onOpenNetShield = { sub = "netshield" },
+                        onOpenDebugLogs = { sub = "debuglogs" },
                     )
 
                     Screen.Advanced -> AdvancedSettingsScreen(vm = vm, onBack = { goBack() })
 
                     Screen.NetShield -> NetShieldScreen(vm = vm, onBack = { goBack() })
+
+                    Screen.DebugLogs -> DebugLogScreen(vm = vm, onBack = { goBack() })
 
                     Screen.Apps -> SplitTunnelScreen(vm = vm, onBack = { goBack() })
 

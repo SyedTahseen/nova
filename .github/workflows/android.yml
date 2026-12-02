@@ -1,10 +1,21 @@
 name: Android CI
 
+# Two speeds:
+#   Test build (every push to main, pull requests, or Run workflow): arm64 only, no R8, no lint. Minutes, not tens of minutes.
+#   Full build (a v* tag, or Run workflow with "Full release build" ticked): all CPU types, R8, lint, and the Play bundle.
 on:
   push:
     branches: [main]
+    tags: ['v*']
+    paths-ignore: ['**.md', 'LICENSE']
   pull_request:
+    paths-ignore: ['**.md', 'LICENSE']
   workflow_dispatch:
+    inputs:
+      full:
+        description: Full release build (all CPU types, R8, bundle)
+        type: boolean
+        default: false
 
 permissions:
   contents: write   # needed to create the release
@@ -12,6 +23,9 @@ permissions:
 concurrency:
   group: android-${{ github.ref }}
   cancel-in-progress: true
+
+env:
+  FULL: ${{ (github.event_name == 'workflow_dispatch' && inputs.full) || startsWith(github.ref, 'refs/tags/v') }}
 
 jobs:
   build:
@@ -31,12 +45,28 @@ jobs:
           java-version: 17
 
       # The repo has no Gradle wrapper, so install the version the project needs (AGP 8.9 -> Gradle 8.11+).
-      # If you commit gradlew later, replace `gradle` below with `./gradlew` and drop gradle-version.
+      # Gradle's caches (dependencies, build cache) are restored and saved automatically.
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.11.1
 
-      # Xray core, pulled in during the build. Skipped when you commit app/libs/libv2ray.aar yourself.
+      # Xray core. Cached per upstream release, so most runs skip the download.
+      # Skipped entirely when you commit app/libs/libv2ray.aar yourself.
+      - name: Find latest libv2ray release
+        if: hashFiles('app/libs/libv2ray.aar') == ''
+        id: xray
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "tag=$(gh release view --repo 2dust/AndroidLibXrayLite --json tagName -q .tagName)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache libv2ray.aar
+        if: hashFiles('app/libs/libv2ray.aar') == ''
+        id: xray-cache
+        uses: actions/cache@v4
+        with:
+          path: app/libs
+          key: libv2ray-${{ steps.xray.outputs.tag }}
+
       - name: Fetch libv2ray.aar (Xray core)
         if: hashFiles('app/libs/libv2ray.aar') == ''
         env:
@@ -46,12 +76,20 @@ jobs:
           gh release download --repo 2dust/AndroidLibXrayLite --pattern 'libv2ray.aar' --dir app/libs
           ls -l app/libs
 
-      # Country borders for the map (Natural Earth). Skipped when app/src/main/assets/world.bin is committed.
+      # Country borders for the map (Natural Earth). Cached; skipped when app/src/main/assets/world.bin is committed.
+      - name: Cache world map
+        id: map-cache
+        uses: actions/cache@v4
+        with:
+          path: app/src/main/assets/world.bin
+          key: world-${{ hashFiles('tools/generate_world_map.py') }}
+
       - name: Generate world map
         if: hashFiles('app/src/main/assets/world.bin') == ''
         run: python3 tools/generate_world_map.py
 
       # Root mode's tun2socks helper (hev-socks5-tunnel), built from source with the NDK and packed into the APK.
+      # Cached per hev release and per set of CPU types, so it is only compiled when hev or the script changes.
       # Skipped when you commit app/src/main/jniLibs/<abi>/libhevsockstun.so yourself.
       - name: Find latest hev release
         id: hev
@@ -65,12 +103,13 @@ jobs:
         uses: actions/cache@v4
         with:
           path: app/src/main/jniLibs
-          key: hev-${{ steps.hev.outputs.tag }}-${{ hashFiles('tools/build_hev.sh') }}
+          key: hev-${{ env.FULL == 'true' && 'all' || 'arm64' }}-${{ steps.hev.outputs.tag }}-${{ hashFiles('tools/build_hev.sh') }}
 
       - name: Build root helper
         if: hashFiles('app/src/main/jniLibs/arm64-v8a/libhevsockstun.so') == ''
         env:
           HEV_TAG: ${{ steps.hev.outputs.tag }}
+          ABIS: ${{ env.FULL == 'true' && 'arm64-v8a armeabi-v7a x86_64' || 'arm64-v8a' }}
         run: bash tools/build_hev.sh
 
       # Optional: sign with your own key. Add these repository secrets to enable it
@@ -88,13 +127,20 @@ jobs:
             echo "KEY_PASSWORD=${{ secrets.KEY_PASSWORD }}" >> "$GITHUB_ENV"
           fi
 
-      # Release build = R8 shrinking + one APK per CPU architecture + a Play Store bundle.
+      # Test build: one arm64 APK, no shrinking, no lint (-PfastBuild, see app/build.gradle.kts).
+      - name: Build test APK (arm64)
+        if: env.FULL != 'true'
+        run: gradle assembleRelease -PfastBuild --build-cache --parallel --stacktrace
+
+      # Full build: R8 shrinking + one APK per CPU architecture + a Play Store bundle.
       - name: Build release APKs (one per CPU architecture)
-        run: gradle assembleRelease --stacktrace
+        if: env.FULL == 'true'
+        run: gradle assembleRelease --build-cache --parallel --stacktrace
 
       # Separate run, without ABI splits: Play does its own splitting from the bundle.
       - name: Build release bundle
-        run: gradle bundleRelease -PnoAbiSplits --stacktrace
+        if: env.FULL == 'true'
+        run: gradle bundleRelease -PnoAbiSplits --build-cache --parallel --stacktrace
 
       - name: Show APK sizes
         run: ls -lh app/build/outputs/apk/release/*.apk
@@ -105,8 +151,8 @@ jobs:
         if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-${{ github.run_number }}
-          name: Build #${{ github.run_number }}
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('build-{0}', github.run_number) }}
+          name: ${{ env.FULL == 'true' && format('Release #{0}', github.run_number) || format('Test build #{0} (arm64)', github.run_number) }}
           prerelease: true
           files: |
             app/build/outputs/apk/release/*.apk
@@ -120,3 +166,4 @@ jobs:
           name: nova-vpn-apks
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
+          retention-days: 7

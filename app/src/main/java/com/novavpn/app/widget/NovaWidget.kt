@@ -13,6 +13,7 @@ import android.widget.RemoteViews
 import androidx.compose.ui.graphics.toArgb
 import com.novavpn.app.MainActivity
 import com.novavpn.app.R
+import com.novavpn.app.data.AppLog
 import com.novavpn.app.data.AppSettings
 import com.novavpn.app.data.Prefs
 import com.novavpn.app.data.Region
@@ -155,6 +156,7 @@ class NovaWidget : AppWidgetProvider() {
         )
 
         private fun toggle(ctx: Context) {
+            AppLog.i(ctx, "widget", "widget tapped (tunnel is ${VpnController.state.value.status})")
             runCatching {
                 if (VpnController.state.value.status != VpnStatus.Disconnected) {
                     VpnController.disconnect(ctx)

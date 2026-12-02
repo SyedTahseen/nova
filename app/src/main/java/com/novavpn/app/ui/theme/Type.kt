@@ -52,6 +52,7 @@ object NovaType {
     val Caption = style(13, 18)                         // subtitles, notes, hints, messages
     val Small = style(12, 16)                           // meta: ping, package name, field labels
     val Label = style(11, 14, FontWeight.SemiBold, 0.6f) // upper-case menu labels
+    val Mono = style(11, 16).copy(fontFamily = FontFamily.Monospace) // debug log lines
 }
 
 /** Material's own text styles (dialogs, menus, default Text) mapped onto [NovaType] so nothing falls back to Material sizes. */

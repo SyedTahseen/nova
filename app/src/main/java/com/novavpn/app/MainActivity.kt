@@ -19,6 +19,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.novavpn.app.data.AppLog
 import com.novavpn.app.data.AppSettings
 import com.novavpn.app.data.Region
 import com.novavpn.app.data.ThemeChoice
@@ -36,14 +37,20 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.StartActivityForResult(),
     ) { result ->
         if (result.resultCode == RESULT_OK) {
+            AppLog.i(this, "app", "VPN permission granted")
             pendingRegion?.let { VpnController.connect(this, it) }
+        } else {
+            AppLog.w(this, "app", "VPN permission was declined")
         }
         pendingRegion = null
     }
 
     private val notificationPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
-    ) { /* VPN works either way; the status notification is just hidden if denied. */ }
+    ) { granted ->
+        // VPN works either way; the status notification is just hidden if denied.
+        AppLog.i(this, "app", "notification permission ${if (granted) "granted" else "denied"}")
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Right colours from the first frame; the Compose side keeps them in sync when the theme changes.
@@ -71,7 +78,10 @@ class MainActivity : ComponentActivity() {
             // Root mode needs no VPN consent, but only auto-connects once root was granted, so no prompt appears at launch.
             (if (AppSettings.rootMode(this)) AppSettings.rootGranted(this) else VpnService.prepare(this) == null)
         ) {
-            vm.region(vm.selectedId.value)?.let { vm.markRecent(it.id); connect(it) }
+            vm.region(vm.selectedId.value)?.let {
+                AppLog.i(this, "app", "auto-connect on app start")
+                vm.markRecent(it.id); connect(it)
+            }
         }
 
         setContent {

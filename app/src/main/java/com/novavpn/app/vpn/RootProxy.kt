@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Process
 import android.util.Log
 import com.novavpn.app.core.XrayConfigBuilder.RootPorts
+import com.novavpn.app.data.AppLog
 import com.novavpn.app.data.AppSettings
 import com.novavpn.app.data.SplitTunnel
 import kotlinx.coroutines.CoroutineScope
@@ -89,15 +90,26 @@ object RootProxy {
         if (verified) return null
         val ok = withContext(Dispatchers.IO) { RootShell.check() }
         if (!ok) {
+            AppLog.w(c, "root", "root access denied or unavailable (su check failed)")
             return "Root access was denied or isn't available. Allow Nova in your root manager " +
                 "(Magisk, KernelSU or APatch) and try again."
         }
         verified = true
+        AppLog.i(c, "root", "root access granted")
         AppSettings.setRootGranted(c.applicationContext, true)
         return null
     }
 
     // --- ports -----------------------------------------------------------------------------
+
+    /** Last lines of the root helper's own logs (tun2socks and the cleanup watchdog), for Debug logs. */
+    fun helperLogs(c: Context): List<String> {
+        val p = Paths(c.applicationContext)
+        fun tail(f: File, label: String): List<String> = runCatching {
+            f.takeIf { it.exists() }?.readLines()?.filter { it.isNotBlank() }?.takeLast(60)?.map { "$label: ${it.take(300)}" }
+        }.getOrNull().orEmpty()
+        return tail(p.hevLog, "hev") + tail(p.wdLog, "watch")
+    }
 
     /** The local SOCKS port and login root mode uses. Kept while rules are installed, so a reconnect reuses them. */
     @Synchronized
@@ -243,6 +255,7 @@ object RootProxy {
         val ok = !result.timedOut && OK in result.output && failures.isEmpty()
         if (!ok) {
             Log.w(TAG, "apply failed: ${result.output.take(400)}")
+            AppLog.i(app, "root", "routing failed: ${result.output.take(300)}")
             verified = false
             clearNow(app, thorough = true)
             return when {
@@ -262,6 +275,7 @@ object RootProxy {
         isActive = true
         AppSettings.setRootDirty(app, true)
         Log.i(TAG, "root routing installed (generation $next)")
+        AppLog.i(app, "root", "routing installed (generation $next)")
         return null
     }
 
@@ -281,6 +295,7 @@ object RootProxy {
             AppSettings.setRootDirty(app, false)
         } else {
             Log.w(TAG, "clear did not confirm: ${result.output.take(200)}")
+            AppLog.i(app, "root", "cleanup did not confirm: ${result.output.take(200)}")
         }
         isActive = false
         lanActive = false

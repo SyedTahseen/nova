@@ -59,6 +59,7 @@ object AppSettings {
     private const val KEY_ROOT_LAN_SHARE = "root_lan_share"
     private const val KEY_ROOT_GRANTED = "root_granted"
     private const val KEY_ROOT_DIRTY = "root_dirty"
+    private const val KEY_VERBOSE_CORE_LOG = "verbose_core_log"
 
     /** MTU values offered in Settings. */
     val MTU_OPTIONS = listOf(1280, 1400, 1500)
@@ -138,6 +139,10 @@ object AppSettings {
     /** True once a root check succeeded, so opening the app or the widget never has to trigger the root prompt first. */
     fun rootGranted(c: Context): Boolean = prefs(c).getBoolean(KEY_ROOT_GRANTED, false)
     fun setRootGranted(c: Context, v: Boolean) = prefs(c).edit().putBoolean(KEY_ROOT_GRANTED, v).apply()
+
+    /** Debug logs: ask the Xray core for a detailed log (every connection it makes). Off by default. Applies on the next connect. */
+    fun verboseCoreLog(c: Context): Boolean = prefs(c).getBoolean(KEY_VERBOSE_CORE_LOG, false)
+    fun setVerboseCoreLog(c: Context, v: Boolean) = prefs(c).edit().putBoolean(KEY_VERBOSE_CORE_LOG, v).apply()
 
     /** True while root mode may have left iptables rules behind (cleared again on disconnect or the next app start). */
     fun rootDirty(c: Context): Boolean = prefs(c).getBoolean(KEY_ROOT_DIRTY, false)

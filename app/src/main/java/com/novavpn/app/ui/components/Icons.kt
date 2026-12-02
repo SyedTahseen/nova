@@ -243,3 +243,28 @@ fun BackArrowIcon(color: Color, modifier: Modifier = Modifier.size(NovaIconSize.
         drawPath(path, color, style = Stroke(strokeWidth.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
     }
 }
+
+/** Share: a square tray with an arrow leaving it upwards. */
+@Composable
+fun ShareIcon(color: Color, modifier: Modifier = Modifier.size(NovaIconSize.Lg)) {
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val st = Stroke(NovaStroke.Emphasis.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        drawPath(
+            Path().apply {
+                moveTo(w * 0.5f, h * 0.64f); lineTo(w * 0.5f, h * 0.12f)
+                moveTo(w * 0.3f, h * 0.32f); lineTo(w * 0.5f, h * 0.12f); lineTo(w * 0.7f, h * 0.32f)
+            },
+            color, style = st,
+        )
+        drawPath(
+            Path().apply {
+                moveTo(w * 0.3f, h * 0.44f); lineTo(w * 0.2f, h * 0.44f)
+                lineTo(w * 0.2f, h * 0.88f); lineTo(w * 0.8f, h * 0.88f)
+                lineTo(w * 0.8f, h * 0.44f); lineTo(w * 0.7f, h * 0.44f)
+            },
+            color, style = st,
+        )
+    }
+}

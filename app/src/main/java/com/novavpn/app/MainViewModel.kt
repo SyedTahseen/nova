@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.novavpn.app.core.Countries
 import com.novavpn.app.core.ServerLink
 import com.novavpn.app.data.AccentChoice
+import com.novavpn.app.data.AppLog
 import com.novavpn.app.data.AppSettings
 import com.novavpn.app.data.DnsChoice
 import com.novavpn.app.data.Prefs
@@ -103,23 +104,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _autoUpdateSubs = MutableStateFlow(AppSettings.autoUpdateSubs(app))
     val autoUpdateSubs: StateFlow<Boolean> = _autoUpdateSubs.asStateFlow()
 
-    fun setTheme(v: ThemeChoice) { _theme.value = v; AppSettings.setTheme(getApplication(), v) }
-    fun setAccent(v: AccentChoice) { _accent.value = v; AppSettings.setAccent(getApplication(), v) }
-    fun setAutoConnect(v: Boolean) { _autoConnect.value = v; AppSettings.setAutoConnect(getApplication(), v) }
-    fun setKillSwitch(v: Boolean) { _killSwitch.value = v; AppSettings.setKillSwitch(getApplication(), v) }
-    fun setAutoReconnect(v: Boolean) { _autoReconnect.value = v; AppSettings.setAutoReconnect(getApplication(), v) }
+    private fun logSetting(name: String, value: Any) = AppLog.i(getApplication(), "settings", "$name changed to $value")
+
+    fun setTheme(v: ThemeChoice) { _theme.value = v; AppSettings.setTheme(getApplication(), v).also { logSetting("Theme", v) } }
+    fun setAccent(v: AccentChoice) { _accent.value = v; AppSettings.setAccent(getApplication(), v).also { logSetting("Accent", v) } }
+    fun setAutoConnect(v: Boolean) { _autoConnect.value = v; AppSettings.setAutoConnect(getApplication(), v).also { logSetting("AutoConnect", v) } }
+    fun setKillSwitch(v: Boolean) { _killSwitch.value = v; AppSettings.setKillSwitch(getApplication(), v).also { logSetting("KillSwitch", v) } }
+    fun setAutoReconnect(v: Boolean) { _autoReconnect.value = v; AppSettings.setAutoReconnect(getApplication(), v).also { logSetting("AutoReconnect", v) } }
 
     // Network settings shape the tunnel interface, so a change while connected re-establishes it.
-    fun setDns(v: DnsChoice) { if (v != _dns.value) { _dns.value = v; AppSettings.setDns(getApplication(), v); reapplyTunnel() } }
-    fun setAllowLan(v: Boolean) { if (v != _allowLan.value) { _allowLan.value = v; AppSettings.setAllowLan(getApplication(), v); reapplyTunnel() } }
-    fun setIpv6(v: Boolean) { if (v != _ipv6.value) { _ipv6.value = v; AppSettings.setIpv6(getApplication(), v); reapplyTunnel() } }
-    fun setMtu(v: Int) { if (v != _mtu.value) { _mtu.value = v; AppSettings.setMtu(getApplication(), v); reapplyTunnel() } }
+    fun setDns(v: DnsChoice) { if (v != _dns.value) { _dns.value = v; AppSettings.setDns(getApplication(), v).also { logSetting("Dns", v) }; reapplyTunnel() } }
+    fun setAllowLan(v: Boolean) { if (v != _allowLan.value) { _allowLan.value = v; AppSettings.setAllowLan(getApplication(), v).also { logSetting("AllowLan", v) }; reapplyTunnel() } }
+    fun setIpv6(v: Boolean) { if (v != _ipv6.value) { _ipv6.value = v; AppSettings.setIpv6(getApplication(), v).also { logSetting("Ipv6", v) }; reapplyTunnel() } }
+    fun setMtu(v: Int) { if (v != _mtu.value) { _mtu.value = v; AppSettings.setMtu(getApplication(), v).also { logSetting("Mtu", v) }; reapplyTunnel() } }
 
-    fun setNetShield(v: Boolean) { if (v != _netShield.value) { _netShield.value = v; AppSettings.setNetShield(getApplication(), v); reapplyTunnel() } }
-    fun setBlockAdult(v: Boolean) { if (v != _blockAdult.value) { _blockAdult.value = v; AppSettings.setBlockAdult(getApplication(), v); reapplyTunnel() } }
+    fun setNetShield(v: Boolean) { if (v != _netShield.value) { _netShield.value = v; AppSettings.setNetShield(getApplication(), v).also { logSetting("NetShield", v) }; reapplyTunnel() } }
+    fun setBlockAdult(v: Boolean) { if (v != _blockAdult.value) { _blockAdult.value = v; AppSettings.setBlockAdult(getApplication(), v).also { logSetting("BlockAdult", v) }; reapplyTunnel() } }
 
     fun setRootLanShare(v: Boolean) {
-        if (v != _rootLanShare.value) { _rootLanShare.value = v; AppSettings.setRootLanShare(getApplication(), v); reapplyTunnel() }
+        if (v != _rootLanShare.value) { _rootLanShare.value = v; AppSettings.setRootLanShare(getApplication(), v).also { logSetting("RootLanShare", v) }; reapplyTunnel() }
     }
 
     /**
@@ -143,14 +146,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun applyRootMode(v: Boolean) {
         _rootMode.value = v
-        AppSettings.setRootMode(getApplication(), v)
+        AppSettings.setRootMode(getApplication(), v).also { logSetting("RootMode", v) }
         if (VpnController.state.value.status != VpnStatus.Disconnected) VpnController.disconnect(getApplication())
     }
 
     fun setAutoUpdateSubs(v: Boolean) {
         if (v == _autoUpdateSubs.value) return
         _autoUpdateSubs.value = v
-        AppSettings.setAutoUpdateSubs(getApplication(), v)
+        AppSettings.setAutoUpdateSubs(getApplication(), v).also { logSetting("AutoUpdateSubs", v) }
         if (v) autoUpdateSubscriptions() // catch up right away on anything that is already due
     }
 
@@ -335,6 +338,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return e.message ?: "Invalid link"
         }
         _regions.update { list -> list.map { if (it.id == id) updated else it } }
+        AppLog.i(getApplication(), "servers", "server edited")
         persist()
         if (key(old.link) != key(link)) {
             _pings.update { it - id }
@@ -371,11 +375,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         if (fresh.isNotEmpty()) {
+            AppLog.i(getApplication(), "servers", "added ${fresh.size} server(s)" + if (dup > 0) ", $dup duplicate(s) skipped" else "")
             _regions.update { it + fresh }
             persist()
             if (_selectedId.value == null) select(fresh.first().id)
             fresh.forEach(::pingOne)
         }
+        if (fresh.isEmpty() && dup == 0) AppLog.w(getApplication(), "servers", "import failed: ${error ?: "invalid link"}")
         return ImportResult(fresh.size, dup, if (fresh.isEmpty() && dup == 0) error else null)
     }
 
@@ -428,6 +434,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "subscription download failed: ${e.javaClass.simpleName}")
+                AppLog.i(getApplication(), "subscription", "download failed: ${e.javaClass.simpleName}")
                 e.message ?: "Couldn't download the subscription"
             } finally {
                 _busy.value = false
@@ -454,6 +461,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         throw e
                     } catch (e: Exception) {
                         Log.w(TAG, "subscription refresh failed: ${e.javaClass.simpleName}")
+                        AppLog.i(getApplication(), "subscription", "refresh failed: ${e.javaClass.simpleName}")
                         failed++
                     }
                 }
@@ -531,6 +539,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun deleteWhere(predicate: (Region) -> Boolean) {
         val ids = _regions.value.filter { it.custom && predicate(it) }.map { it.id }.toSet()
         if (ids.isNotEmpty()) {
+            AppLog.i(getApplication(), "servers", "deleted ${ids.size} server(s)")
             _regions.update { list -> list.filter { it.id !in ids } }
             _pings.update { it - ids }
             if (_selectedId.value in ids) select(_regions.value.firstOrNull()?.id)

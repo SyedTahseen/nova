@@ -26,10 +26,12 @@ object XrayConfigBuilder {
         rootPorts: RootPorts? = null,
         /** The server's address as the app resolved it, so Xray never has to resolve it through its own tunnel. */
         serverIp: String? = null,
+        /** Xray log level: "warning" normally, "info" when verbose logging is on. */
+        logLevel: String = "warning",
     ): String {
         val root = JSONObject()
 
-        val log = JSONObject().put("loglevel", "warning")
+        val log = JSONObject().put("loglevel", logLevel)
         logPath?.let { log.put("error", it) }
         root.put("log", log)
 

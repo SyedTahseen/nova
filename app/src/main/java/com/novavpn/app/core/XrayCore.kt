@@ -5,6 +5,8 @@ import android.util.Log
 import libv2ray.CoreCallbackHandler
 import libv2ray.CoreController
 import libv2ray.Libv2ray
+import com.novavpn.app.data.AppLog
+import com.novavpn.app.data.AppSettings
 import java.io.File
 import java.lang.reflect.InvocationTargetException
 
@@ -31,11 +33,13 @@ object XrayCore {
         val handler = object : CoreCallbackHandler {
             override fun startup(): Long {
                 Log.i(TAG, "core started")
+                AppLog.i(context, "core", "core started")
                 return 0
             }
 
             override fun shutdown(): Long {
                 Log.i(TAG, "core stopped")
+                AppLog.i(context, "core", "core stopped")
                 return 0
             }
 
@@ -50,8 +54,28 @@ object XrayCore {
         controller = c
     }
 
-    /** Xray's error log; recreated on every connect. */
+    /** Xray's error log; recreated on every connect (the previous one is kept, see [archiveLog]). */
     fun logFile(context: Context): File = File(context.filesDir, "xray.log")
+
+    /** The log of the connect attempt before the current one, so a failure is still readable after a retry. */
+    fun previousLogFile(context: Context): File = File(context.filesDir, "xray.prev.log")
+
+    /** Keeps the last log as xray.prev.log and clears the way for a new one. Call before each connect attempt. */
+    fun archiveLog(context: Context) {
+        runCatching {
+            val cur = logFile(context)
+            if (cur.exists() && cur.length() > 0) {
+                val prev = previousLogFile(context)
+                prev.delete()
+                cur.renameTo(prev)
+            } else {
+                cur.delete()
+            }
+        }
+    }
+
+    /** "info" when Debug logs > Detailed core log is on, otherwise "warning". */
+    fun logLevel(context: Context): String = if (AppSettings.verboseCoreLog(context)) "info" else "warning"
 
     /** Last few lines of Xray's error log, for showing the real reason a connection failed. */
     fun logTail(context: Context, lines: Int = 3): String? = runCatching {

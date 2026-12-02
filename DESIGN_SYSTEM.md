@@ -8,7 +8,7 @@ Screens never use raw colours, dp values, font sizes, radii or animation specs.
 | Concern | Where | Rule |
 |---|---|---|
 | Colour | `Nova.*` (Theme.kt) | Light/dark/accent aware. Text on an accent fill is `Nova.OnLime`. Accent text on the page is `Nova.LimeInk`. |
-| Type | `NovaType.*` (Type.kt) | Colour is passed at the call site, never baked into a style. |
+| Type | `NovaType.*` (Type.kt) | Colour is passed at the call site, never baked into a style. `NovaType.Mono` is for log lines only. |
 | Spacing | `NovaSpace.*`, `NovaLayout.*` (Dimens.kt) | 4dp grid. Screen edge = `NovaLayout.ScreenPadding`. |
 | Sizes | `NovaSize.*`, `NovaIconSize.*`, `NovaStroke.*` | 48dp minimum touch target, 56dp row control, 72dp row. |
 | Shape | `NovaShapes.*` (Shape.kt) | Concentric: inner radius = outer radius - gap. |

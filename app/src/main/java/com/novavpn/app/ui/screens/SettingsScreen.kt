@@ -68,6 +68,7 @@ fun SettingsScreen(
     onOpenSplitTunnel: () -> Unit,
     onOpenAdvanced: () -> Unit,
     onOpenNetShield: () -> Unit,
+    onOpenDebugLogs: () -> Unit,
 ) {
     val context = LocalContext.current
     val toaster = LocalNovaToaster.current
@@ -209,6 +210,11 @@ fun SettingsScreen(
             SettingsLinkRow(
                 SettingsGlyph.Alert, "Report an issue",
                 onClick = { Support.reportIssue(context, vm.region(vm.selectedId.value)?.link) },
+            )
+            SettingsLinkRow(
+                SettingsGlyph.Doc, "Debug logs",
+                onClick = onOpenDebugLogs,
+                subtitle = "See what the app and core are doing",
                 divider = false,
             )
         }

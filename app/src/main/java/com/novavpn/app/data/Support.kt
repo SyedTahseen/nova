@@ -27,7 +27,7 @@ object Support {
     )
 
     /** App, device, connection and network settings. Never includes the server address or any key. */
-    private fun diagnostics(c: Context, link: String?): String {
+    fun diagnostics(c: Context, link: String?): String {
         val version = runCatching { c.packageManager.getPackageInfo(c.packageName, 0).versionName }.getOrNull() ?: "?"
         val st = VpnController.state.value
         val server = link?.let {

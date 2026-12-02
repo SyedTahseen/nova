@@ -4,6 +4,9 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// CI passes -PfastBuild for test builds: arm64 only, no R8, no lint. Slower full builds are for releases.
+val fastBuild = project.hasProperty("fastBuild")
+
 android {
     namespace = "com.novavpn.app"
     compileSdk = 36
@@ -24,7 +27,7 @@ android {
         abi {
             isEnable = !project.hasProperty("noAbiSplits")
             reset()
-            include("arm64-v8a", "armeabi-v7a", "x86_64")
+            include(*(if (fastBuild) arrayOf("arm64-v8a") else arrayOf("arm64-v8a", "armeabi-v7a", "x86_64")))
             isUniversalApk = false
         }
     }
@@ -43,8 +46,8 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = true
-            isShrinkResources = true
+            isMinifyEnabled = !fastBuild
+            isShrinkResources = !fastBuild
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -55,6 +58,10 @@ android {
                 signingConfigs.getByName("debug")
             }
         }
+    }
+
+    lint {
+        checkReleaseBuilds = !fastBuild
     }
 
     compileOptions {
