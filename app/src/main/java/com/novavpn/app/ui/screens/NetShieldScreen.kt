@@ -17,15 +17,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.novavpn.app.MainViewModel
 import com.novavpn.app.data.PrivateDns
-import com.novavpn.app.ui.components.SettingsGlyph
-import com.novavpn.app.ui.components.SettingsGroup
-import com.novavpn.app.ui.components.SectionLabel
-import com.novavpn.app.ui.components.SettingsLinkRow
 import com.novavpn.app.ui.components.NovaNote
-import com.novavpn.app.ui.components.SettingsToggleRow
 import com.novavpn.app.ui.components.NovaPageHeader
 import com.novavpn.app.ui.components.NovaScreen
 import com.novavpn.app.ui.components.NovaScrollColumn
+import com.novavpn.app.ui.components.SectionLabel
+import com.novavpn.app.ui.components.SettingsGlyph
+import com.novavpn.app.ui.components.SettingsGroup
+import com.novavpn.app.ui.components.SettingsLinkRow
+import com.novavpn.app.ui.components.SettingsToggleRow
 
 /**
  * NetShield: sends DNS lookups to AdGuard DNS, which refuses to resolve ad, tracker and malware
@@ -42,52 +42,51 @@ fun NetShieldScreen(vm: MainViewModel, onBack: () -> Unit) {
     NovaScreen {
         NovaPageHeader("NetShield", onBack)
         NovaScrollColumn {
-
-        NovaNote(
-            "Blocks ads, trackers and malicious websites while you are connected, by sending DNS lookups " +
-                "to a filtering resolver (AdGuard DNS). Applies right away if you are connected.",
-        )
-
-        if (privateDns) {
-            SectionLabel("NetShield is unavailable")
             NovaNote(
-                "Your device is using a private DNS provider, which overrides the DNS this VPN sets. " +
-                    "Turn Private DNS off, or set it to Automatic, to use NetShield.",
+                "Blocks ads, trackers and malicious websites while you are connected, by sending DNS lookups " +
+                    "to a filtering resolver (AdGuard DNS). Applies right away if you are connected.",
             )
+
+            if (privateDns) {
+                SectionLabel("NetShield is unavailable")
+                NovaNote(
+                    "Your device is using a private DNS provider, which overrides the DNS this VPN sets. " +
+                        "Turn Private DNS off, or set it to Automatic, to use NetShield.",
+                )
+                SettingsGroup {
+                    SettingsLinkRow(
+                        SettingsGlyph.Wifi, "Network settings",
+                        onClick = {
+                            runCatching {
+                                context.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            }
+                        },
+                        divider = false,
+                    )
+                }
+            }
+
             SettingsGroup {
-                SettingsLinkRow(
-                    SettingsGlyph.Wifi, "Network settings",
-                    onClick = {
-                        runCatching {
-                            context.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                        }
-                    },
-                    divider = false,
-                )
-            }
-        }
-
-        SettingsGroup {
-            SettingsToggleRow(
-                SettingsGlyph.Shield, "NetShield", on,
-                { if (!privateDns) vm.setNetShield(it) },
-                divider = on,
-            )
-            if (on) {
                 SettingsToggleRow(
-                    SettingsGlyph.EyeOff, "Block adult content", blockAdult, { vm.setBlockAdult(it) },
-                    subtitle = "Also blocks adult websites",
-                    divider = false,
+                    SettingsGlyph.Shield, "NetShield", on,
+                    { if (!privateDns) vm.setNetShield(it) },
+                    divider = on,
+                )
+                if (on) {
+                    SettingsToggleRow(
+                        SettingsGlyph.EyeOff, "Block adult content", blockAdult, { vm.setBlockAdult(it) },
+                        subtitle = "Also blocks adult websites",
+                        divider = false,
+                    )
+                }
+            }
+
+            if (on) {
+                NovaNote(
+                    "NetShield works on domain names, so it can't block ads served from the same domain as the content, " +
+                        "and apps that use their own encrypted DNS bypass it. While it is on it replaces the DNS server set in Advanced settings.",
                 )
             }
-        }
-
-        if (on) {
-            NovaNote(
-                "NetShield works on domain names, so it can't block ads served from the same domain as the content, " +
-                    "and apps that use their own encrypted DNS bypass it. While it is on it replaces the DNS server set in Advanced settings.",
-            )
-        }
         }
     }
 }

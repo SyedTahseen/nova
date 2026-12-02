@@ -1,7 +1,6 @@
 package com.novavpn.app.core
 
 import android.net.Uri
-import android.util.Base64
 import org.json.JSONObject
 import java.net.URLDecoder
 
@@ -49,18 +48,6 @@ data class ServerLink(
     val mtu: Int? = null,
     val reserved: String? = null,
 ) {
-    /** Human-friendly protocol name for the UI. */
-    val protocolLabel: String
-        get() = when (protocol) {
-            "vless" -> "VLESS"
-            "vmess" -> "VMess"
-            "trojan" -> "Trojan"
-            "shadowsocks" -> "Shadowsocks"
-            "socks" -> "SOCKS"
-            "wireguard" -> "WireGuard"
-            else -> protocol
-        }
-
     /** True when the server is reached over UDP only, so a TCP probe is meaningless. */
     val isUdpOnly: Boolean get() = protocol == "wireguard" || network == "kcp"
 
@@ -68,6 +55,17 @@ data class ServerLink(
         const val SUPPORTED = "vless://, vmess://, trojan://, ss://, socks5://, wireguard://"
 
         private val TRANSPORTS = setOf("tcp", "ws", "grpc", "httpupgrade", "xhttp", "kcp")
+
+        /** Human-friendly protocol name for a link scheme (or an Xray protocol name); null when it is not one we support. */
+        fun protocolLabel(scheme: String): String? = when (scheme.lowercase()) {
+            "vless" -> "VLESS"
+            "vmess" -> "VMess"
+            "trojan" -> "Trojan"
+            "ss", "shadowsocks" -> "Shadowsocks"
+            "socks", "socks4", "socks5", "socks5h" -> "SOCKS"
+            "wireguard", "wg" -> "WireGuard"
+            else -> null
+        }
 
         fun parse(link: String): ServerLink {
             val raw = link.trim()
@@ -133,7 +131,7 @@ data class ServerLink(
             if ('@' in body.substringBefore('?').substringBefore('#')) return parseUri(raw, "vmess")
 
             val json = runCatching {
-                JSONObject(b64(body.substringBefore('#')))
+                JSONObject(decodeBase64Lenient(body.substringBefore('#')))
             }.getOrElse { error("Invalid vmess link (cannot decode)") }
 
             fun s(key: String): String? = json.optString(key, "").takeIf { it.isNotBlank() }
@@ -183,9 +181,9 @@ data class ServerLink(
             if ('@' in body) {
                 val userInfo = body.substringBeforeLast('@')
                 hostPort = body.substringAfterLast('@')
-                creds = if (':' in userInfo) urlDecode(userInfo) else b64(userInfo)
+                creds = if (':' in userInfo) urlDecode(userInfo) else decodeBase64Lenient(userInfo)
             } else {
-                val decoded = runCatching { b64(body) }.getOrElse { error("Invalid ss link (cannot decode)") }
+                val decoded = runCatching { decodeBase64Lenient(body) }.getOrElse { error("Invalid ss link (cannot decode)") }
                 creds = decoded.substringBeforeLast('@')
                 hostPort = decoded.substringAfterLast('@', "")
             }
@@ -213,7 +211,7 @@ data class ServerLink(
             var user: String? = null
             var pass = ""
             uri.userInfo?.takeIf { it.isNotBlank() }?.let { info ->
-                val creds = if (':' in info) info else runCatching { b64(info) }.getOrDefault(info)
+                val creds = if (':' in info) info else runCatching { decodeBase64Lenient(info) }.getOrDefault(info)
                 user = creds.substringBefore(':')
                 pass = creds.substringAfter(':', "")
             }
@@ -282,12 +280,5 @@ data class ServerLink(
         }
 
         private fun urlDecode(s: String) = runCatching { URLDecoder.decode(s, "UTF-8") }.getOrDefault(s)
-
-        /** Base64 that tolerates URL-safe alphabet and missing padding. */
-        private fun b64(s: String): String {
-            var t = s.trim().replace('-', '+').replace('_', '/')
-            while (t.length % 4 != 0) t += "="
-            return String(Base64.decode(t, Base64.DEFAULT), Charsets.UTF_8)
-        }
     }
 }

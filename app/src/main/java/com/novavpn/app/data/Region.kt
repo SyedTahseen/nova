@@ -1,5 +1,7 @@
 package com.novavpn.app.data
 
+import com.novavpn.app.core.ServerLink
+
 data class Region(
     val id: String,
     val city: String,
@@ -19,15 +21,7 @@ data class Region(
 ) {
     /** Protocol shown in grouping/sorting, derived from the share link. */
     val protocolName: String
-        get() = when (link.substringBefore("://").lowercase()) {
-            "vless" -> "VLESS"
-            "vmess" -> "VMess"
-            "trojan" -> "Trojan"
-            "ss" -> "Shadowsocks"
-            "socks", "socks4", "socks5", "socks5h" -> "SOCKS"
-            "wireguard", "wg" -> "WireGuard"
-            else -> "Other"
-        }
+        get() = ServerLink.protocolLabel(link.substringBefore("://")) ?: "Other"
 
     /** "Germany" for a proxy named Germany; "Frankfurt 01, Germany" when the name adds detail. */
     val label: String

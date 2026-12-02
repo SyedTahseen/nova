@@ -11,14 +11,18 @@ import java.net.InetSocketAddress
 import java.net.Socket
 
 object RegionRepository {
+    /** Where the servers the user added by hand are grouped. */
+    const val MANUAL_GROUP = "My servers"
 
-    /** Reads the server list bundled in assets/regions.json. */
-    fun load(context: Context): List<Region> {
-        val text = runCatching {
-            context.assets.open("regions.json").bufferedReader().use { it.readText() }
-        }.getOrDefault("[]")
+    private const val KEY_CUSTOM = "custom_regions"
+    private const val KEY_SUBS = "subscriptions"
+    private const val KEY_SELECTED = "selected_region"
+
+    /** Reads the server list bundled in assets/regions.json. A missing or broken file means an empty list. */
+    fun load(context: Context): List<Region> = runCatching {
+        val text = context.assets.open("regions.json").bufferedReader().use { it.readText() }
         val arr = JSONArray(text)
-        return List(arr.length()) { i ->
+        List(arr.length()) { i ->
             val o = arr.getJSONObject(i)
             Region(
                 id = o.getString("id"),
@@ -31,15 +35,21 @@ object RegionRepository {
                 link = o.getString("link"),
             )
         }
-    }
+    }.getOrDefault(emptyList())
 
-    private const val PREFS = "nova"
-    private const val KEY_CUSTOM = "custom_regions"
+    /** Bundled servers followed by the ones the user added. */
+    fun loadAll(context: Context): List<Region> = load(context) + loadCustom(context)
+
+    /** Id of the server the user picked last, or null if none was ever picked. */
+    fun selectedId(context: Context): String? = Prefs.of(context).getString(KEY_SELECTED, null)
+
+    fun saveSelectedId(context: Context, id: String?) {
+        Prefs.of(context).edit().apply { if (id == null) remove(KEY_SELECTED) else putString(KEY_SELECTED, id) }.apply()
+    }
 
     /** Servers the user added from the Regions screen. */
     fun loadCustom(context: Context): List<Region> {
-        val text = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(KEY_CUSTOM, null) ?: return emptyList()
+        val text = Prefs.of(context).getString(KEY_CUSTOM, null) ?: return emptyList()
         return runCatching {
             val arr = JSONArray(text)
             List(arr.length()) { i ->
@@ -87,16 +97,11 @@ object RegionRepository {
                     .put("link", r.link).put("group", r.group).put("subId", r.subId ?: ""),
             )
         }
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putString(KEY_CUSTOM, arr.toString()).apply()
+        Prefs.of(context).edit().putString(KEY_CUSTOM, arr.toString()).apply()
     }
 
-    const val MANUAL_GROUP = "My servers"
-    private const val KEY_SUBS = "subscriptions"
-
     fun loadSubscriptions(context: Context): List<Subscription> {
-        val text = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(KEY_SUBS, null) ?: return emptyList()
+        val text = Prefs.of(context).getString(KEY_SUBS, null) ?: return emptyList()
         return runCatching {
             val arr = JSONArray(text)
             List(arr.length()) { i ->
@@ -116,7 +121,7 @@ object RegionRepository {
             it.info?.let { info -> o.put("info", infoToJson(info)) }
             arr.put(o)
         }
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_SUBS, arr.toString()).apply()
+        Prefs.of(context).edit().putString(KEY_SUBS, arr.toString()).apply()
     }
 
     private fun infoToJson(i: SubscriptionInfo) = JSONObject().apply {

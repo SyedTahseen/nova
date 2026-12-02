@@ -1,12 +1,12 @@
 # Nova VPN (Android, Jetpack Compose + Xray-core)
 
-Three screens from the design: **Home** (map + region chips + slide-to-connect), **Connected** (plasma orb, timer, live download/upload), **Regions** (search, add, menu, your servers). The app ships with no servers: add yours with the **+** button; the flag and map position come from the proxy name.
+Main screens: **Home** (map + region chips + slide-to-connect), **Connected** (plasma orb, timer, live download/upload), **Regions** (search, add, menu, your servers) and **Settings** (theme and accent, kill switch, auto-reconnect, DNS, NetShield, split tunneling, root mode ...). There is also a home screen widget. The app ships with no servers: add yours with the **+** button; the flag and map position come from the proxy name.
 
 ## Before it will build
 
 1. **Add the Xray core library.** Download `libv2ray.aar` (AndroidLibXrayLite, github.com/2dust/AndroidLibXrayLite → Releases) and put it at:
    `app/libs/libv2ray.aar`
-2. **Add your servers** in `app/src/main/assets/regions.json`. Each region has a `link` share link. The shipped links are placeholders (the app says so when you try to connect) – add real ones here or with the **+** button on the Regions screen.
+2. **Add your servers** with the **+** button on the Regions screen. Optionally, ship a default list in `app/src/main/assets/regions.json` (a JSON array, empty by default; each entry has `id`, `city`, `country`, `code`, `lat`, `lon`, optional `premium`, and a `link` share link). Links on `example.com` or containing `REPLACE` are treated as placeholders and refused with a hint.
 3. Open the folder in **Android Studio** (Ladybug or newer), let it sync (it will create the Gradle wrapper), then Run on a device. VPN does not work on most emulators.
 
 ## How it works
@@ -17,6 +17,8 @@ Three screens from the design: **Home** (map + region chips + slide-to-connect),
 | UI ⇄ service state (status, timer, speed) | `vpn/VpnController.kt` |
 | Only file touching the native lib | `core/XrayCore.kt` |
 | Share link → Xray JSON | `core/ServerLink.kt`, `core/XrayConfigBuilder.kt` |
+| Root mode (iptables instead of VpnService) | `vpn/RootProxy.kt`, `vpn/RedirectRelay.kt`, `vpn/RootShell.kt` |
+| Saved settings, servers, subscriptions | `data/AppSettings.kt`, `data/RegionRepository.kt`, `data/SplitTunnel.kt` (all in one preferences file, `data/Prefs.kt`) |
 | Screens | `ui/screens/*` |
 | Orb, slider, map | `ui/components/OrbView.kt`, `SlideToggle.kt`, `ui/map/*` |
 
@@ -49,7 +51,7 @@ Once connected it sends one real request through the tunnel; if that fails an or
 
 - **Subscription URL** – downloads the list (plain or base64 links), groups the servers under the subscription name; "Update subscriptions" in the ⋮ menu refreshes them.
 - **Import from clipboard** – one or many links; a single http(s) URL is offered as a subscription.
-- **Scan QR code** – Google code scanner (needs Google Play services; no camera permission in the app).
+- **Scan QR code** – in-app scanner (CameraX + ML Kit, works offline) that also reads QR codes from an image in the album; the camera permission is requested when the scanner opens.
 - **Manual input** – paste a link, or fill in protocol / address / port / ID / transport / security fields.
 
 The ⋮ menu has Test, Sort (default / fastest / name), Group by (source / country / protocol / none) and Delete (unreachable, duplicates, manual servers, subscriptions, all).
@@ -57,21 +59,6 @@ Subscription URLs may be plain http, so cleartext traffic is allowed in the mani
 
 ## Design system (keep new screens consistent)
 
-Everything visual comes from `ui/theme/` and `ui/components/`. Don't type colours, sizes or radii in a screen.
-
-| Need | Use | Where |
-|---|---|---|
-| Colour | `Nova.Lime`, `Nova.TextMuted`, `Nova.Card` … | `theme/Theme.kt` |
-| Text | `Text(..., style = NovaType.Body)` (Display, ScreenTitle, Title, Heading, Body, Secondary, Caption, Small, Label …) | `theme/Type.kt` |
-| Corners | `NovaShapes.Card / Pill / Control / Field / Small` | `theme/Shape.kt` |
-| Spacing | `NovaSpace.S / M / L / Xl` | `theme/Shape.kt` |
-| Lime button | `PrimaryButton` | `components/NovaUi.kt` |
-| Empty state | `EmptyStateCard` | `components/NovaUi.kt` |
-| Icon pill (search, add, back) | `NovaIconPill` | `components/NovaUi.kt` |
-| Headings | `SectionHeader`, `SectionLabel` | `components/NovaUi.kt` |
-| Menus | `NovaMenuItem`, `NovaSubMenuItem`, `NovaMenuBack`, `NovaMenuLabel` | `components/NovaUi.kt` |
-| Forms / dialogs | `NovaTextField`, `NovaChipRow`, `NovaFieldLabel`, `NovaDialog` | `components/NovaUi.kt` |
-| Pill / chip surface | `Modifier.chipSurface(shape)` | `components/PillSurface.kt` |
-
-Rule of thumb: if a screen needs something that isn't in this table, add it here first, then use it.
-The app is dark-only; adding a light theme later means giving `Nova` light values and switching in `NovaTheme`.
+Everything visual comes from `ui/theme/` and `ui/components/`; screens never type colours, sizes, radii or animation specs.
+See [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) for the tokens and components, and run `python3 tools/check_design_tokens.py` (CI does too) to catch violations.
+The app supports a light and a dark theme and several accent colours (`Nova` in `theme/Theme.kt`).

@@ -1,7 +1,6 @@
 package com.novavpn.app
 
 import android.app.Application
-import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.novavpn.app.core.Countries
@@ -9,24 +8,26 @@ import com.novavpn.app.core.ServerLink
 import com.novavpn.app.data.AccentChoice
 import com.novavpn.app.data.AppSettings
 import com.novavpn.app.data.DnsChoice
+import com.novavpn.app.data.Prefs
 import com.novavpn.app.data.Region
 import com.novavpn.app.data.RegionRepository
 import com.novavpn.app.data.Subscription
 import com.novavpn.app.data.SubscriptionClient
 import com.novavpn.app.data.ThemeChoice
+import com.novavpn.app.data.enumOrDefault
 import com.novavpn.app.vpn.RootProxy
 import com.novavpn.app.vpn.VpnController
-import com.novavpn.app.widget.NovaWidget
 import com.novavpn.app.vpn.VpnStatus
+import com.novavpn.app.widget.NovaWidget
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
@@ -50,9 +51,7 @@ data class ImportResult(
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
 
-    private val prefs = app.getSharedPreferences("nova", Context.MODE_PRIVATE)
-
-    private val bundled: List<Region> = RegionRepository.load(app)
+    private val prefs = Prefs.of(app)
 
     private val _subs = MutableStateFlow(RegionRepository.loadSubscriptions(app))
     val subscriptions: StateFlow<List<Subscription>> = _subs.asStateFlow()
@@ -95,9 +94,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _rootMode = MutableStateFlow(AppSettings.rootMode(app))
     val rootMode: StateFlow<Boolean> = _rootMode.asStateFlow()
 
-    private val _rootLanShare = MutableStateFlow(AppSettings.rootLanShare(app))
-    val rootLanShare: StateFlow<Boolean> = _rootLanShare.asStateFlow()
-
     private val _autoUpdateSubs = MutableStateFlow(AppSettings.autoUpdateSubs(app))
     val autoUpdateSubs: StateFlow<Boolean> = _autoUpdateSubs.asStateFlow()
 
@@ -121,10 +117,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * that root access is granted ([onResult] gets null on success, otherwise a message). The tunnel is
      * built differently in each mode, so an active session ends; the next connect uses the new mode.
      */
-    fun setRootLanShare(v: Boolean) {
-        if (v != _rootLanShare.value) { _rootLanShare.value = v; AppSettings.setRootLanShare(getApplication(), v); reapplyTunnel() }
-    }
-
     fun setRootMode(v: Boolean, onResult: (String?) -> Unit = {}) {
         if (v == _rootMode.value) { onResult(null); return }
         if (!v) {
@@ -162,11 +154,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // --- servers ------------------------------------------------------------------------------
 
-    private val _regions = MutableStateFlow(bundled + RegionRepository.loadCustom(app))
+    private val _regions = MutableStateFlow(RegionRepository.loadAll(app))
     val regions: StateFlow<List<Region>> = _regions.asStateFlow()
 
     private val _selectedId = MutableStateFlow(
-        prefs.getString(KEY_SELECTED, null)?.takeIf { id -> _regions.value.any { it.id == id } }
+        RegionRepository.selectedId(app)?.takeIf { id -> _regions.value.any { it.id == id } }
             ?: _regions.value.firstOrNull()?.id,
     )
     /** Null while the server list is empty. */
@@ -175,14 +167,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _pings = MutableStateFlow<Map<String, Int?>>(emptyMap())
     val pings: StateFlow<Map<String, Int?>> = _pings.asStateFlow()
 
-    private val _sort = MutableStateFlow(
-        runCatching { SortMode.valueOf(prefs.getString(KEY_SORT, "") ?: "") }.getOrDefault(SortMode.Default),
-    )
+    private val _sort = MutableStateFlow(enumOrDefault(prefs.getString(KEY_SORT, null), SortMode.Default))
     val sort: StateFlow<SortMode> = _sort.asStateFlow()
 
-    private val _group = MutableStateFlow(
-        runCatching { GroupMode.valueOf(prefs.getString(KEY_GROUP, "") ?: "") }.getOrDefault(GroupMode.Source),
-    )
+    private val _group = MutableStateFlow(enumOrDefault(prefs.getString(KEY_GROUP, null), GroupMode.Source))
     val groupMode: StateFlow<GroupMode> = _group.asStateFlow()
 
     /** True while a subscription is downloading. */
@@ -260,10 +248,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             .forEach { sub ->
                 viewModelScope.launch {
-                    runCatching {
-                        val fetched = SubscriptionClient.fetch(sub.url)
-                        applySubscription(sub.copy(updatedAt = System.currentTimeMillis(), info = fetched.info), fetched.links)
-                    } // offline or server down: keep what we have
+                    runCatching { refreshSubscription(sub) } // offline or server down: keep what we have
                 }
             }
     }
@@ -273,7 +258,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun select(id: String?) {
         _selectedId.value = id
-        prefs.edit().apply { if (id == null) remove(KEY_SELECTED) else putString(KEY_SELECTED, id) }.apply()
+        RegionRepository.saveSelectedId(getApplication(), id)
         NovaWidget.refresh(getApplication()) // the widget shows the selected server
     }
 
@@ -345,7 +330,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun importText(text: String): ImportResult {
         val t = text.trim()
         if (t.isEmpty()) return ImportResult(0, 0, "Nothing to import")
-        if (Regex("^https?://\\S+$", RegexOption.IGNORE_CASE).matches(t)) {
+        if (HTTP_URL.matches(t)) {
             return ImportResult(0, 0, null, subscriptionUrl = t)
         }
         val raw = t.lines().map { it.trim() }.filter { it.isNotEmpty() }
@@ -403,7 +388,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Downloads [url] and adds (or updates) its servers. [onResult] gets null on success, else an error. */
     fun addSubscription(name: String, url: String, onResult: (String?) -> Unit) {
         val u = url.trim()
-        if (!Regex("^https?://\\S+$", RegexOption.IGNORE_CASE).matches(u)) {
+        if (!HTTP_URL.matches(u)) {
             onResult("Enter a valid http:// or https:// URL")
             return
         }
@@ -441,8 +426,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             var failed = 0
             subs.forEach { sub ->
                 try {
-                    val fetched = SubscriptionClient.fetch(sub.url)
-                    applySubscription(sub.copy(updatedAt = System.currentTimeMillis(), info = fetched.info), fetched.links)
+                    refreshSubscription(sub)
                     ok++
                 } catch (e: Exception) {
                     failed++
@@ -454,6 +438,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 else "Updated $ok, $failed failed",
             )
         }
+    }
+
+    /** Re-downloads [sub] and replaces its servers and plan details. Throws when the download or the list is bad. */
+    private suspend fun refreshSubscription(sub: Subscription) {
+        val fetched = SubscriptionClient.fetch(sub.url)
+        applySubscription(sub.copy(updatedAt = System.currentTimeMillis(), info = fetched.info), fetched.links)
     }
 
     /** Replaces all servers of [sub] with [links], keeping ids (and so selection) for unchanged links. */
@@ -539,11 +529,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun hostOf(url: String) = runCatching { URI(url).host }.getOrNull()?.removePrefix("www.") ?: "Subscription"
 
     private companion object {
-        const val KEY_SELECTED = "selected_region"
         const val KEY_SORT = "sort_mode"
         const val KEY_GROUP = "group_mode"
         const val KEY_RECENT = "recent_regions"
         const val KEY_PILLS = "home_pills"
+        val HTTP_URL = Regex("^https?://\\S+$", RegexOption.IGNORE_CASE)
         const val HOME_PILLS = 10
         const val HOME_RECENT = 5
         const val HOME_RECENT_KEEP = 20

@@ -28,13 +28,13 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.ui.Alignment
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
@@ -217,14 +217,6 @@ fun sidePanelTransition(entering: Boolean): ContentTransform =
 fun screenTransition(): ContentTransform = ContentTransform(
     fadeIn(tween(Motion.Medium, delayMillis = Motion.Overlap, easing = Motion.Enter)),
     fadeOut(tween(Motion.Short, easing = Motion.Exit)),
-    0f,
-    SizeTransform(clip = false),
-)
-
-/** Small content swap (a label, a header, a status line). */
-fun fadeTransition(): ContentTransform = ContentTransform(
-    fadeIn(tween(Motion.Short, delayMillis = Motion.Overlap / 2, easing = Motion.Enter)),
-    fadeOut(tween(Motion.Fast)),
     0f,
     SizeTransform(clip = false),
 )
