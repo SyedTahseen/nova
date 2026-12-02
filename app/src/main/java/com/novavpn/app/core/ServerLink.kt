@@ -36,6 +36,14 @@ data class ServerLink(
     val pinnedCertSha256: String? = null,
     /** Names the server certificate must be valid for when it differs from the SNI (link parameter `vcn`). */
     val verifyByName: String? = null,
+    /** TLS Encrypted Client Hello config (link parameter `ech`), passed to Xray as `echConfigList`. */
+    val ech: String? = null,
+    /** XHTTP `extra` settings as a JSON object (padding, xmux, downloadSettings ...). */
+    val xhttpExtra: String? = null,
+    /** Hysteria2: Salamander obfuscation password; null = no obfuscation. */
+    val obfsPassword: String? = null,
+    /** Hysteria2: UDP port-hopping range such as "20000-30000". */
+    val hopPorts: String? = null,
     /** Display name from the link (#fragment / vmess "ps"). */
     val name: String? = null,
     /** Shadowsocks cipher, or VMess security. */
@@ -54,10 +62,10 @@ data class ServerLink(
     val reserved: String? = null,
 ) {
     /** True when the server is reached over UDP only, so a TCP probe is meaningless. */
-    val isUdpOnly: Boolean get() = protocol == "wireguard" || network == "kcp"
+    val isUdpOnly: Boolean get() = protocol == "wireguard" || protocol == "hysteria" || network == "kcp"
 
     companion object {
-        const val SUPPORTED = "vless://, vmess://, trojan://, ss://, socks5://, wireguard://"
+        const val SUPPORTED = "vless://, vmess://, trojan://, ss://, hysteria2://, socks5://, wireguard://"
 
         private val TRANSPORTS = setOf("tcp", "ws", "grpc", "httpupgrade", "xhttp", "kcp")
 
@@ -70,6 +78,7 @@ data class ServerLink(
                 "vmess" -> parseVmess(raw)
                 "ss" -> parseShadowsocks(raw)
                 "socks", "socks5", "socks5h", "socks4" -> parseSocks(raw)
+                "hysteria2", "hy2" -> parseHysteria2(raw)
                 "wireguard", "wg" -> parseWireGuard(raw)
                 else -> error("Unsupported protocol: $scheme (supported: $SUPPORTED)")
             }
@@ -110,6 +119,8 @@ data class ServerLink(
                 allowInsecure = q("allowInsecure") == "1" || q("insecure") == "1",
                 pinnedCertSha256 = q("pcs") ?: q("pinnedPeerCertSha256"),
                 verifyByName = q("vcn") ?: q("verifyPeerCertByName"),
+                ech = q("ech"),
+                xhttpExtra = cleanExtra(q("extra")),
                 name = uri.fragment?.takeIf { it.isNotBlank() },
                 method = q("encryption")?.takeIf { scheme == "vmess" },
                 encryption = if (scheme == "vless") (q("encryption") ?: "none") else "none",
@@ -190,6 +201,12 @@ data class ServerLink(
             val password = creds.substringAfter(':')
             val (host, port) = splitHostPort(hostPort, 8388)
 
+            // Extended links (SIP002 + v2rayN style) may carry a transport: ss://...?type=ws&security=tls&path=/x
+            val qu = Uri.parse("http://x/?$query")
+            fun q(key: String): String? = qu.getQueryParameter(key)?.takeIf { it.isNotBlank() }
+            val security = (q("security") ?: "none").lowercase()
+            if (security == "reality") require(q("pbk") != null) { "Reality link is missing the public key (pbk)" }
+
             return ServerLink(
                 protocol = "shadowsocks",
                 host = host,
@@ -197,6 +214,25 @@ data class ServerLink(
                 secret = password,
                 method = method,
                 name = name,
+                network = normalizeNetwork(q("type")),
+                security = security,
+                sni = q("sni") ?: q("peer"),
+                fingerprint = q("fp"),
+                alpn = q("alpn"),
+                publicKey = q("pbk"),
+                shortId = q("sid"),
+                spiderX = q("spx"),
+                path = q("path"),
+                hostHeader = q("host"),
+                serviceName = q("serviceName"),
+                allowInsecure = q("allowInsecure") == "1" || q("insecure") == "1",
+                pinnedCertSha256 = q("pcs") ?: q("pinnedPeerCertSha256"),
+                verifyByName = q("vcn") ?: q("verifyPeerCertByName"),
+                ech = q("ech"),
+                xhttpExtra = cleanExtra(q("extra")),
+                headerType = q("headerType"),
+                mode = q("mode"),
+                seed = q("seed"),
             )
         }
 
@@ -248,7 +284,74 @@ data class ServerLink(
             )
         }
 
+        // --- hysteria2:// -----------------------------------------------------------------------
+
+        /** hy2://auth@host:port?sni=&insecure=&pinSHA256=&obfs=salamander&obfs-password=&mport=20000-30000#name */
+        private fun parseHysteria2(raw: String): ServerLink {
+            var body = raw.substringAfter("://")
+            val name = body.substringAfter('#', "").takeIf { it.isNotBlank() }?.let(::urlDecode)
+            body = body.substringBefore('#')
+            val query = body.substringAfter('?', "")
+            body = body.substringBefore('?').trimEnd('/')
+            require('@' in body) { "Hysteria2 link has no auth/password" }
+            val auth = urlDecode(body.substringBeforeLast('@'))
+            val hostPort = body.substringAfterLast('@').trim()
+            require(hostPort.isNotEmpty()) { "Link has no host" }
+
+            val host: String
+            val portSpec: String
+            if (hostPort.startsWith("[")) {
+                val end = hostPort.indexOf(']')
+                require(end > 0) { "Bad IPv6 address" }
+                host = hostPort.substring(1, end)
+                portSpec = hostPort.substring(end + 1).removePrefix(":")
+            } else {
+                val i = hostPort.lastIndexOf(':')
+                host = if (i > 0) hostPort.substring(0, i) else hostPort
+                portSpec = if (i > 0) hostPort.substring(i + 1) else ""
+            }
+            // The port part can be a list or a range: 443 | 20000-30000 | 443,20000-30000
+            val parts = portSpec.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+            val ranges = parts.filter { '-' in it }
+
+            val qu = Uri.parse("http://x/?$query")
+            fun q(key: String): String? = qu.getQueryParameter(key)?.takeIf { it.isNotBlank() }
+
+            val hop = (listOfNotNull(q("mport")) + ranges).firstOrNull { Regex("""\d+-\d+""").matches(it.trim()) }?.trim()
+            val port = parts.firstNotNullOfOrNull { it.toIntOrNull() }
+                ?: ranges.firstOrNull()?.substringBefore('-')?.toIntOrNull()
+                ?: 443
+            val obfsPassword = if (q("obfs")?.lowercase() == "salamander") (q("obfs-password") ?: "") else null
+
+            return ServerLink(
+                protocol = "hysteria",
+                host = host,
+                port = port,
+                secret = auth,
+                network = "hysteria",
+                security = "tls",
+                sni = q("sni") ?: q("peer"),
+                alpn = q("alpn"),
+                allowInsecure = q("insecure") == "1" || q("insecure") == "true" || q("allowInsecure") == "1",
+                pinnedCertSha256 = q("pinSHA256")?.replace(":", "")?.lowercase() ?: q("pcs"),
+                obfsPassword = obfsPassword,
+                hopPorts = hop,
+                name = name,
+            )
+        }
+
         // --- helpers ----------------------------------------------------------------------------
+
+        /** The `extra` link parameter: a JSON object, possibly still percent-encoded. */
+        private fun cleanExtra(raw: String?): String? {
+            val t = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+            fun ok(s: String) = runCatching { JSONObject(s) }.isSuccess
+            if (ok(t)) return t
+            val decoded = urlDecode(t)
+            if (ok(decoded)) return decoded
+            error("The link's XHTTP extra settings aren't valid JSON")
+        }
+
 
         private fun normalizeNetwork(t: String?): String {
             val n = when (val v = (t ?: "tcp").lowercase()) {

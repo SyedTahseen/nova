@@ -110,7 +110,7 @@ internal fun ManualDialog(
                 if (tab == "Link") {
                     NovaDialogText(
                         if (editing && !hasFields) "This link has settings the form can't show, so it is edited as a link."
-                        else "Paste a vless, vmess, trojan, ss, socks or wireguard link.",
+                        else "Paste a vless, vmess, trojan, ss, hysteria2, socks or wireguard link.",
                     )
                     NovaTextField(link, { link = it; error = null }, "vless://, vmess://, trojan://, ss://…", false, KeyboardType.Uri)
                     NovaTextField(linkName, { linkName = it }, "Name (optional)", true, KeyboardType.Text)

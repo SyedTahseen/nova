@@ -227,7 +227,7 @@ fun RegionsScreen(
                 item {
                     EmptyStateCard(
                         title = "No servers yet",
-                        message = "Add a vless, vmess, trojan, ss, socks or wireguard link. The flag and location are taken from the proxy name, e.g. Germany.",
+                        message = "Add a vless, vmess, trojan, ss, hysteria2, socks or wireguard link. The flag and location are taken from the proxy name, e.g. Germany.",
                         actionLabel = "Add server",
                         onAction = { showManual = true },
                         modifier = Modifier.padding(top = NovaSpace.Xxl),

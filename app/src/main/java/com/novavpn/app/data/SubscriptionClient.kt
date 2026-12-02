@@ -11,7 +11,7 @@ import java.net.URLDecoder
 /** Downloads a subscription URL and extracts the share links inside it. */
 object SubscriptionClient {
 
-    private val SCHEMES = listOf("vless", "vmess", "trojan", "ss", "socks", "socks5", "wireguard", "wg")
+    private val SCHEMES = listOf("vless", "vmess", "trojan", "ss", "socks", "socks5", "wireguard", "wg", "hysteria2", "hy2")
     private const val MAX_BYTES = 4 * 1024 * 1024
 
     /** The servers in a subscription plus whatever the provider says about the plan. */

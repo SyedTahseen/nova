@@ -26,6 +26,7 @@ data class Region(
             "ss" -> "Shadowsocks"
             "socks", "socks4", "socks5", "socks5h" -> "SOCKS"
             "wireguard", "wg" -> "WireGuard"
+            "hysteria2", "hy2" -> "Hysteria2"
             else -> "Other"
         }
 

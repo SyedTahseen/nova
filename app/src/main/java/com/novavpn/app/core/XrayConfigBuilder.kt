@@ -152,6 +152,11 @@ object XrayConfigBuilder {
                 out.put("settings", JSONObject().put("servers", JSONArray().put(srv)))
             }
 
+            "hysteria" -> {
+                // Hysteria2: the proxy protocol is trivial; auth, obfuscation and port hopping live in the transport.
+                out.put("settings", JSONObject().put("version", 2).put("address", s.host).put("port", s.port))
+            }
+
             "wireguard" -> {
                 val peer = JSONObject()
                     .put("publicKey", s.publicKey ?: "")
@@ -215,8 +220,10 @@ object XrayConfigBuilder {
                 val tls = JSONObject().put("serverName", s.sni ?: s.host)
                 s.pinnedCertSha256?.let { tls.put("pinnedPeerCertSha256", csv(it)) }
                 s.verifyByName?.let { tls.put("verifyPeerCertByName", csv(it)) }
-                tls.put("fingerprint", s.fingerprint ?: "chrome")
-                s.alpn?.let { a ->
+                // uTLS fingerprints don't apply to Hysteria2's QUIC.
+                if (s.protocol != "hysteria") tls.put("fingerprint", s.fingerprint ?: "chrome")
+                s.ech?.let { tls.put("echConfigList", it) }
+                (s.alpn ?: if (s.protocol == "hysteria") "h3" else null)?.let { a ->
                     tls.put("alpn", JSONArray().also { arr -> a.split(',').forEach { arr.put(it.trim()) } })
                 }
                 ss.put("tlsSettings", tls)
@@ -251,7 +258,20 @@ object XrayConfigBuilder {
                 val x = JSONObject().put("path", s.path ?: "/")
                 (s.hostHeader ?: s.sni)?.let { x.put("host", it) }
                 s.mode?.let { x.put("mode", it) }
+                s.xhttpExtra?.let { x.put("extra", JSONObject(it)) }
                 ss.put("xhttpSettings", x)
+            }
+
+            "hysteria" -> {
+                ss.put("hysteriaSettings", JSONObject().put("version", 2).put("auth", s.secret))
+                val fm = JSONObject()
+                s.obfsPassword?.let {
+                    fm.put("udp", JSONArray().put(JSONObject().put("type", "salamander").put("settings", JSONObject().put("password", it))))
+                }
+                s.hopPorts?.let {
+                    fm.put("quicParams", JSONObject().put("udpHop", JSONObject().put("ports", it).put("interval", "30")))
+                }
+                if (fm.length() > 0) ss.put("finalmask", fm)
             }
 
             "kcp" -> {

@@ -37,7 +37,7 @@ Three screens from the design: **Home** (map + region chips + slide-to-connect),
 
 ## Supported protocols (share links)
 
-`vless://`, `vmess://` (base64-JSON and URI style), `trojan://`, `ss://` (SIP002 + legacy), `socks5://`, `wireguard://`.
+`vless://`, `vmess://` (base64-JSON and URI style), `trojan://`, `ss://` (SIP002 + legacy), `hysteria2://` (also `hy2://`), `socks5://`, `wireguard://`.
 Transports: tcp, ws, grpc, httpupgrade, xhttp, kcp; security: none / tls / reality.
 Not supported: Shadowsocks plugins, TUIC. Self-signed servers need a certificate fingerprint (`pcs=` in the link): Xray removed `allowInsecure`.
 

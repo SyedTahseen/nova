@@ -23,6 +23,7 @@ import com.novavpn.app.core.ServerLink
 import com.novavpn.app.core.XrayConfigBuilder
 import com.novavpn.app.core.XrayCore
 import com.novavpn.app.data.AppSettings
+import com.novavpn.app.data.Prefs
 import com.novavpn.app.data.SplitTunnel
 import com.novavpn.app.widget.NovaWidget
 import kotlinx.coroutines.CancellationException
@@ -74,25 +75,50 @@ class NovaVpnService : VpnService() {
                 val link = intent.getStringExtra(VpnController.EXTRA_LINK)
                 val label = intent.getStringExtra(VpnController.EXTRA_LABEL) ?: "Nova VPN"
                 val id = intent.getStringExtra(VpnController.EXTRA_ID)
-                // startForegroundService() obliges us to call startForeground() quickly, even if we then quit.
-                enterForeground(notification("Connecting…", label))
-                if (link == null) {
-                    stopForeground(STOP_FOREGROUND_REMOVE)
-                    stopSelf()
-                    return START_NOT_STICKY
-                }
-                watchNetwork()
-                val target = Target(id, label, link)
-                val previous = connectJob
-                connectJob = scope.launch {
-                    previous?.cancelAndJoin()
-                    runSession(target)
-                }
+                if (link != null) rememberTarget(id, label, link)
+                begin(id, label, link)
             }
 
             VpnController.ACTION_STOP -> disconnect()
+
+            // Started by the system, not by the app: Always-on VPN (after boot, or after the process died).
+            null, VpnService.SERVICE_INTERFACE -> {
+                val prefs = Prefs.of(this)
+                val link = prefs.getString(KEY_LAST_LINK, null)
+                if (link == null) {
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
+                begin(prefs.getString(KEY_LAST_ID, null), prefs.getString(KEY_LAST_LABEL, null) ?: "Nova VPN", link)
+            }
         }
         return START_NOT_STICKY
+    }
+
+    /** Enters the foreground and starts (or switches) the session for [link]. */
+    private fun begin(id: String?, label: String, link: String?) {
+        // startForegroundService() obliges us to call startForeground() quickly, even if we then quit.
+        enterForeground(notification("Connecting…", label))
+        if (link == null) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return
+        }
+        watchNetwork()
+        val target = Target(id, label, link)
+        val previous = connectJob
+        connectJob = scope.launch {
+            previous?.cancelAndJoin()
+            runSession(target)
+        }
+    }
+
+    /** What Always-on VPN reconnects to: the server the user connected to last. */
+    private fun rememberTarget(id: String?, label: String, link: String) {
+        Prefs.of(this).edit()
+            .putString(KEY_LAST_LINK, link).putString(KEY_LAST_LABEL, label)
+            .apply { if (id == null) remove(KEY_LAST_ID) else putString(KEY_LAST_ID, id) }
+            .apply()
     }
 
     // --- session: connect, watch, reconnect -----------------------------------------------------
@@ -280,6 +306,13 @@ class NovaVpnService : VpnService() {
 
     private fun newBuilder(label: String, net: TunnelNetwork.Config = TunnelNetwork.load(applicationContext)): Builder {
         val builder = Builder().setSession(label)
+        // The settings button of Android's VPN screen (and the key icon's dialog) opens the app.
+        builder.setConfigureIntent(
+            PendingIntent.getActivity(
+                this, 0, Intent(this, MainActivity::class.java),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            ),
+        )
         TunnelNetwork.apply(builder, net)
         // Split tunneling; also keeps Xray's own outbound sockets out of the tunnel.
         SplitTunnel.apply(builder, applicationContext)
@@ -489,6 +522,9 @@ class NovaVpnService : VpnService() {
 
     private companion object {
         const val TAG = "NovaVpnService"
+        const val KEY_LAST_ID = "last_target_id"
+        const val KEY_LAST_LABEL = "last_target_label"
+        const val KEY_LAST_LINK = "last_target_link"
         const val CHANNEL_ID = "vpn_status"
         const val NOTIF_ID = 1
         const val PROBE_URL = "https://www.gstatic.com/generate_204"
